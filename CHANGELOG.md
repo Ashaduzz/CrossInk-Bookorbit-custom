@@ -70,6 +70,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - Number settings that can go above 127, such as Line Spacing, now wrap back to their lowest value after the highest. Stepping them used to skip past the top and land on a wrong, very low value.
 - A settings file that cannot be opened for saving is now reported in the log.
 - The front Left and Right buttons now move through the end-of-book screen. They used to turn the page on the press instead, so only the side buttons reached the list.
+- A bookmark keeps its chapter title intact when the title is too long for the reader to store in full (past about 23 letters in Cyrillic or Greek, or 15 characters in Chinese or Japanese). The cut could fall in the middle of a character, which the bookmark list showed as a stray symbol and BookOrbit stored as `�`. Bookmarks saved before this update show correctly on the reader too (from CrossInk-Bookorbit `6e12c188`).
 - Syncing from the reader menu while the chapter is still being laid out, or while later chapters are being prepared, now closes those half-written files first, so the restart that follows cannot leave a damaged chapter cache.
 
 ## [v2.0.0+bookorbit.1] - 2026-11-26
