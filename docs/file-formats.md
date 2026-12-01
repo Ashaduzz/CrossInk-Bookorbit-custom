@@ -1437,6 +1437,16 @@ Binary layout (the device's byte order):
 - `[37-42]` BSSID (6 bytes)
 - `[43]` channel (`uint8_t`)
 
+## Home cover thumbs (`epub_<hash>/thumb_<W>x<H>_fit_v2.bmp`)
+
+The BookOrbit Home draws each book's cover from a thumb sized for its slot, kept in the
+book's cache folder as `thumb_<W>x<H>_fit_v2.bmp` (1-bit BMP, the cover scaled to fit the
+box). On the X4 Classic in portrait the hero cover is 129x194 and the shelf rows are 33x50
+(`BookPrep::homeCoverSize`). The reader makes both after a few seconds on a page, the sleep
+sync makes them for the five newest downloads, and Home makes a missing one in the
+background, one per paint. A book whose cover picture cannot be decoded is marked Missing
+and keeps the book icon. Deleting the files only makes them again.
+
 ## `glyph_cache.bin`
 
 `/.crosspoint/glyph_cache.bin` (S3 scalable fonts only) keeps the letters drawn in the last
