@@ -69,6 +69,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - A damaged recent-books, Wi-Fi or reader state file on the SD card no longer crashes the reader or leaves it restarting at boot. Saved text that is too long or cut short is now rejected, and the reader carries on without that file.
 - Number settings that can go above 127, such as Line Spacing, now wrap back to their lowest value after the highest. Stepping them used to skip past the top and land on a wrong, very low value.
 - A settings file that cannot be opened for saving is now reported in the log.
+- The front Left and Right buttons now move through the end-of-book screen. They used to turn the page on the press instead, so only the side buttons reached the list.
 - Syncing from the reader menu while the chapter is still being laid out, or while later chapters are being prepared, now closes those half-written files first, so the restart that follows cannot leave a damaged chapter cache.
 
 ## [v2.0.0+bookorbit.1] - 2026-11-26
