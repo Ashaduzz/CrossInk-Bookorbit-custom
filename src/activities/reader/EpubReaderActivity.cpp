@@ -4229,7 +4229,10 @@ void EpubReaderActivity::loop() {
     return;
   }
 
-  const auto side = readerButtonShortcuts.update(mappedInput, mappedInput.buttonSampleTime());
+  // The end-of-book menu reads Left/Right itself (star row, list). A front page turn fires on
+  // the press and suppresses the release, so it would swallow the key the menu waits for.
+  const auto side = endOfBookMenuOpen ? ReaderButtonShortcuts::Result{}
+                                      : readerButtonShortcuts.update(mappedInput, mappedInput.buttonSampleTime());
   if (ReaderButtonShortcuts::shouldConsume(side, mappedInput)) {
     if (side.triggered) {
       if (side.longPress) {
