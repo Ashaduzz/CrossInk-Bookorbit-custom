@@ -1143,19 +1143,21 @@ bool LibraryActivity::isFinishedRow(const int row) {
   return finished;
 }
 
-uint8_t LibraryActivity::ratingForRow(const int row) {
+int LibraryActivity::ratingForRow(const int row) {
 #if CROSSINK_APP_BOOK_RATINGS
-  if (!listStars.any() || rowScratch.path.empty() || !FsHelpers::hasEpubExtension(rowScratch.path)) return 0;
+  // Only EPUBs can be rated; one not rated yet shows five empty stars.
+  if (rowScratch.path.empty() || !FsHelpers::hasEpubExtension(rowScratch.path)) return -1;
+  if (!listStars.any()) return 0;
   // Recent rows carry the full path; index rows have the path hash the ratings keep.
-  if (sort == Sort::RecentlyRead) return listStars.starsForBook(rowScratch.path);
+  if (sort == Sort::RecentlyRead) return listStars.quartersForBook(rowScratch.path);
   library::ClixRecord record{};
   uint64_t pathHash = 0;
   const uint16_t ordinal = ordinalForRow(row);
   if (ordinal == UINT16_MAX || !index.readRecord(ordinal, record) || !index.readPathHash(record, pathHash)) return 0;
-  return listStars.starsFor(pathHash);
+  return listStars.quartersFor(pathHash);
 #else
   (void)row;
-  return 0;
+  return -1;
 #endif
 }
 
@@ -1237,7 +1239,8 @@ void LibraryActivity::provideRow(void* user, const uint16_t row, fui::ListItem& 
   }
   const UIIcon icon = self->isFinishedRow(row) ? UIIcon::BookCheck : UITheme::getFileIcon(self->rowScratch.path);
   item.icon = listIconFor(icon, 32);
-  item.valueIcon = RatingStarsIcon::forStars(self->ratingForRow(row));
+  const int rating = self->ratingForRow(row);
+  item.valueIcon = rating >= 0 ? RatingStarsIcon::forQuarters(static_cast<uint8_t>(rating)) : nullptr;
   item.actionValue = static_cast<int16_t>(row);
   if (!SETTINGS.libraryListExpanded) return;
   if (self->sort == Sort::DateAdded) {
@@ -1567,8 +1570,10 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
     }
     renderer.maskRoundedRectOutsideCorners(x, y, coverWidth, coverHeight, GRID_COVER_CORNER_RADIUS, Color::White);
     renderer.drawRoundedRect(x, y, coverWidth, coverHeight, 2, GRID_COVER_CORNER_RADIUS, true);
-    // A rated book's stars sit on a small white pill at the foot of its cover.
-    const fui::BitmapRef* stars = available ? RatingStarsIcon::forStars(ratingForRow(row)) : nullptr;
+    // A book's stars (five empty ones when it is not rated) sit on a small white pill at the
+    // foot of its cover.
+    const int rating = available ? ratingForRow(row) : -1;
+    const fui::BitmapRef* stars = rating >= 0 ? RatingStarsIcon::forQuarters(static_cast<uint8_t>(rating)) : nullptr;
     if (stars) {
       constexpr int16_t pad = 3;
       const int16_t pillWidth = static_cast<int16_t>(stars->width + 2 * pad);

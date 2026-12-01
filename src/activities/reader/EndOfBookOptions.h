@@ -17,9 +17,10 @@ class MappedInputManager;
 // plain-title look and behavior.
 //
 // An EPUB with BookOrbit set up also gets this fork's "Rate this book" row (spec Phase O1)
-// above the list: five stars, filled from the rating saved on the card. The list's first
-// row stays selected, so Confirm still opens it; the star row is the row before it (Up, or
-// Left). There Left and Right take a star away or add one, and Confirm saves the rating
+// above the list: five stars, filled from the rating saved on the card, a quarter star at a
+// time. The list's first row stays selected, so Confirm still opens it; the star row is the
+// row before it (Up, or Left). There Left and Right take a quarter star away or add one (held,
+// a whole star), a tap on a star picks the quarter tapped, and Confirm saves the rating
 // (BookRatings), which BookOrbit gets straight away on Wi-Fi or at the next sleep sync. A
 // book already rated asks "You rated this book. Keep it?": Confirm on those stars keeps them.
 class EndOfBookOptions {
@@ -91,11 +92,11 @@ class EndOfBookOptions {
   // selector is -1 while the star row has the focus. The stars are drawn, not text: the UI
   // fonts carry no star glyph.
   bool ratingShown = false;
-  std::atomic<uint8_t> stars{0};
+  std::atomic<uint8_t> quarters{0};  // the picked rating, in quarter stars
   std::atomic<bool> starsSaved{false};
   // A book already rated (here, in the Library, or in BookOrbit): the row asks whether to keep
   // that rating. Confirm on the unchanged stars keeps it; Left/Right change it, then Save.
-  std::atomic<uint8_t> savedValue{0};
+  std::atomic<uint8_t> savedValue{0};  // in quarter stars
   std::atomic<bool> askKeep{false};
   std::atomic<bool> ratingKept{false};
   bool keepingRating() const;

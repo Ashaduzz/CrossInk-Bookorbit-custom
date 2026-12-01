@@ -147,7 +147,9 @@ class LibraryActivity final : public Activity {
   // value slot.
   BookRatings::ListStars listStars;
 #endif
-  uint8_t ratingForRow(int row);
+  // The row's rating in quarter stars (0: not rated yet), or -1 for a book that cannot be
+  // rated (not an EPUB): it shows no stars.
+  int ratingForRow(int row);
   RecentBadgeWork recentBadgeWork;
   uint32_t recentBadgeIdleSince = 0;
   bool isFinishedRow(int row);

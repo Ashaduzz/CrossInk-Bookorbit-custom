@@ -13,6 +13,7 @@ using BookRatings::Table;
 
 constexpr char HASH_A[] = "0123456789abcdef0123456789abcdef";
 constexpr char HASH_B[] = "fedcba9876543210fedcba9876543210";
+const std::string VERSION = std::string(BookRatings::VERSION_LINE) + "\n";
 
 std::string hashNumber(const size_t n) {
   char hash[BookRatings::HASH_LENGTH + 1];
@@ -32,23 +33,115 @@ std::string serialized(const Table& table) {
 }
 
 TEST(BookRatingsTest, ReadsAndWritesTheFile) {
-  const std::string text = std::string(HASH_A) + " 4 1 0\n" + HASH_B + " 2 0 1234567890123\r\n";
+  const std::string text = VERSION + HASH_A + " 4.25 1 0\n" + HASH_B + " 2 0 1234567890123\r\n";
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
   ASSERT_EQ(table->count, 2u);
   EXPECT_STREQ(table->entries[0].hash, HASH_A);
-  EXPECT_EQ(table->entries[0].stars, 4);
+  EXPECT_EQ(table->entries[0].quarters, 17);
   EXPECT_TRUE(table->entries[0].pending);
   EXPECT_EQ(table->entries[0].bookId, 0);
-  EXPECT_EQ(table->entries[1].stars, 2);
+  EXPECT_EQ(table->entries[1].quarters, 8);
   EXPECT_FALSE(table->entries[1].pending);
+  EXPECT_FALSE(table->entries[1].checkExact);
   EXPECT_EQ(table->entries[1].bookId, 1234567890123LL);
-  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4 1 0\n" + HASH_B + " 2 0 1234567890123\n");
+  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4.25 1 0\n" + HASH_B + " 2 0 1234567890123\n");
+}
+
+TEST(BookRatingsTest, QuarterStars) {
+  char text[BookRatings::STARS_TEXT_LENGTH + 1];
+  EXPECT_STREQ(BookRatings::formatStars(0, text, sizeof(text)), "0");
+  EXPECT_STREQ(BookRatings::formatStars(1, text, sizeof(text)), "0.25");
+  EXPECT_STREQ(BookRatings::formatStars(10, text, sizeof(text)), "2.5");
+  EXPECT_STREQ(BookRatings::formatStars(19, text, sizeof(text)), "4.75");
+  EXPECT_STREQ(BookRatings::formatStars(20, text, sizeof(text)), "5");
+  const std::string lines = VERSION + HASH_A + " 0.5 0 1\n" + HASH_B + " 3.50 0 2\n" + HASH_A + " 3.75 0 3\n" + HASH_A +
+                            " 5.25 0 4\n" + HASH_A + " 3.3 0 5\n" + HASH_A + " 3. 0 6\n" + HASH_A + " .5 0 7\n";
+  auto table = std::make_unique<Table>();
+  BookRatings::parse(lines.c_str(), lines.size(), *table);
+  ASSERT_EQ(table->count, 3u);  // past 5 stars, a fraction not in quarters, a bare dot: skipped
+  EXPECT_EQ(table->entries[0].quarters, 2);
+  EXPECT_EQ(table->entries[1].quarters, 14);
+  EXPECT_EQ(table->entries[2].quarters, 15);
+  // BookOrbit's numbers, to the nearest quarter star.
+  EXPECT_EQ(BookRatings::quartersFromRating(0.0f), 0);
+  EXPECT_EQ(BookRatings::quartersFromRating(0.25f), 1);
+  EXPECT_EQ(BookRatings::quartersFromRating(3.5f), 14);
+  EXPECT_EQ(BookRatings::quartersFromRating(4.3f), 17);
+  EXPECT_EQ(BookRatings::quartersFromRating(5.0f), 20);
+  EXPECT_EQ(BookRatings::quartersFromRating(7.0f), 20);
+  EXPECT_EQ(BookRatings::quartersFromRating(-1.0f), 0);
+  // BookOrbit's lists round half up, as JavaScript's Math.round does.
+  EXPECT_EQ(BookRatings::roundedStars(1), 0);
+  EXPECT_EQ(BookRatings::roundedStars(2), 1);
+  EXPECT_EQ(BookRatings::roundedStars(10), 3);
+  EXPECT_EQ(BookRatings::roundedStars(17), 4);
+  EXPECT_EQ(BookRatings::roundedStars(19), 5);
+}
+
+TEST(BookRatingsTest, AnOlderFileHasItsWholeStarsReadAgain) {
+  // Before quarter stars: no version line, and a whole star from BookOrbit may be its half
+  // star rounded. Those are marked to be read exactly; a rating still to be sent is ours.
+  const std::string text = std::string(HASH_A) + " 4 0 9\n" + HASH_B + " 3 1 0\n";
+  auto table = std::make_unique<Table>();
+  BookRatings::parse(text.c_str(), text.size(), *table);
+  ASSERT_EQ(table->count, 2u);
+  EXPECT_TRUE(table->entries[0].checkExact);
+  EXPECT_FALSE(table->entries[1].checkExact);
+  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4 2 9\n" + HASH_B + " 3 1 0\n");
+  // Written back with the version line, it reads the same.
+  const std::string written = VERSION + serialized(*table);
+  BookRatings::parse(written.c_str(), written.size(), *table);
+  ASSERT_EQ(table->count, 2u);
+  EXPECT_TRUE(table->entries[0].checkExact);
+  EXPECT_TRUE(table->entries[1].pending);
+  // The exact value read: the mark goes.
+  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 9, 14));
+  EXPECT_FALSE(table->entries[0].checkExact);
+  EXPECT_EQ(table->entries[0].quarters, 14);
+}
+
+TEST(BookRatingsTest, WholeStarsFromBookOrbitKeepTheExactRating) {
+  auto table = std::make_unique<Table>();
+  bool needExact = false;
+  // Not on the card and rated there: taken in whole stars, the exact value to follow.
+  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
+  EXPECT_TRUE(needExact);
+  ASSERT_EQ(table->count, 1u);
+  EXPECT_EQ(table->entries[0].quarters, 16);
+  EXPECT_TRUE(table->entries[0].checkExact);
+  // Still unread next time: asked for again.
+  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
+  EXPECT_TRUE(needExact);
+  // The exact 3.5, then BookOrbit's list says 4 again: 3.5 rounds to it, so it stays.
+  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 0, 14));
+  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
+  EXPECT_FALSE(needExact);
+  EXPECT_EQ(table->entries[0].quarters, 14);
+  // Changed in BookOrbit to 2 (or 1.75): taken, and read exactly.
+  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 2, 0x1, needExact));
+  EXPECT_TRUE(needExact);
+  EXPECT_EQ(table->entries[0].quarters, 8);
+  // Cleared there: cleared here, nothing to read.
+  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 0, 0x1, needExact));
+  EXPECT_FALSE(needExact);
+  EXPECT_EQ(table->entries[0].quarters, 0);
+  EXPECT_FALSE(table->entries[0].checkExact);
+  // A quarter star here rounds to none there: it stays.
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 1, 0));
+  table->entries[1].pending = false;
+  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_B, 0, 0, needExact));
+  EXPECT_EQ(table->entries[1].quarters, 1);
+  // Rated here and not sent yet: ours is newer, whatever the list says.
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 19, 0));
+  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_B, 1, 0, needExact));
+  EXPECT_FALSE(needExact);
+  EXPECT_EQ(table->entries[1].quarters, 19);
 }
 
 TEST(BookRatingsTest, KeepsTheBooksPathHash) {
   // Lines from before the path hash read as before; a path hash follows the id when known.
-  const std::string text = std::string(HASH_A) + " 4 1 0\n" + HASH_B + " 2 0 77 00ff00ff00ff00FF\n";
+  const std::string text = VERSION + HASH_A + " 4 1 0\n" + HASH_B + " 2 0 77 00ff00ff00ff00FF\n";
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
   ASSERT_EQ(table->count, 2u);
@@ -56,9 +149,9 @@ TEST(BookRatingsTest, KeepsTheBooksPathHash) {
   EXPECT_EQ(table->entries[1].bookId, 77);
   EXPECT_EQ(table->entries[1].pathHash, 0x00ff00ff00ff00ffULL);
   EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4 1 0\n" + HASH_B + " 2 0 77 00ff00ff00ff00ff\n");
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0x00ff00ff00ff00ffULL), 2);
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0x1234), 0);
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0), 0);  // unknown places never match
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0x00ff00ff00ff00ffULL), 8);
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0x1234), 0);
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0), 0);  // unknown places never match
 
   // A path hash that is too short, too long or not hex: the line is skipped.
   const std::string bad = std::string(HASH_A) + " 4 1 0 00ff\n" + HASH_A + " 4 1 0 00ff00ff00ff00ff0\n" + HASH_A +
@@ -69,34 +162,34 @@ TEST(BookRatingsTest, KeepsTheBooksPathHash) {
 
 TEST(BookRatingsTest, RatingAndServerRatingsRecordWhereTheBookIs) {
   auto table = std::make_unique<Table>();
-  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 3, 0, 0xabc));
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 12, 0, 0xabc));
   EXPECT_EQ(table->entries[0].pathHash, 0xabcu);
   // Rated again from a screen that does not know the path: the place it had is kept.
-  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 4, 0));
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 17, 0));
   EXPECT_EQ(table->entries[0].pathHash, 0xabcu);
   // A rating waiting to be sent keeps its stars, but the book's new place is recorded.
-  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 0, 1, 0xdef));
-  EXPECT_EQ(table->entries[0].stars, 4);
+  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 0, 4, 0xdef));
+  EXPECT_EQ(table->entries[0].quarters, 17);
   EXPECT_EQ(table->entries[0].pathHash, 0xdefu);
-  EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 0, 1, 0xdef));
+  EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 0, 4, 0xdef));
   // Rated in BookOrbit and never here: it shows in the lists.
-  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_B, 0, 5, 0x123));
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0x123), 5);
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0xdef), 4);
+  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_B, 0, 18, 0x123));
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0x123), 18);
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0xdef), 17);
 }
 
 TEST(BookRatingsTest, ListShowsTheNewestRatingForAPlace) {
   // A book replaced at the same path: its old entry stays until it ages out, but the list
   // shows the newer one.
   auto table = std::make_unique<Table>();
-  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 2, 0, 0x55));
-  ASSERT_TRUE(BookRatings::takeServerRating(*table, HASH_B, 0, 5, 0x55));
-  EXPECT_EQ(BookRatings::starsForPath(*table, 0x55), 5);
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 8, 0, 0x55));
+  ASSERT_TRUE(BookRatings::takeServerRating(*table, HASH_B, 0, 20, 0x55));
+  EXPECT_EQ(BookRatings::quartersForPath(*table, 0x55), 20);
 }
 
 TEST(BookRatingsTest, SkipsMalformedLines) {
   const std::string good = std::string(HASH_A) + " 3 0 7";
-  const std::string text = std::string("short 3 0 7\n") + HASH_B + " 6 0 7\n" + HASH_B + " 3 2 7\n" + HASH_B +
+  const std::string text = std::string("short 3 0 7\n") + HASH_B + " 6 0 7\n" + HASH_B + " 3 3 7\n" + HASH_B +
                            " 3 0 x\n" + HASH_B + " 3 0\n" + "zz" + std::string(30, '0') + " 3 0 7\n" + good;
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
@@ -114,12 +207,12 @@ TEST(BookRatingsTest, RatingMakesTheEntryNewestAndPending) {
   ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 1, 0));
   ASSERT_EQ(table->count, 2u);
   EXPECT_STREQ(table->entries[1].hash, HASH_B);
-  EXPECT_EQ(table->entries[1].stars, 1);
+  EXPECT_EQ(table->entries[1].quarters, 1);
   EXPECT_TRUE(table->entries[1].pending);
   EXPECT_EQ(table->entries[1].bookId, 42);
   EXPECT_EQ(BookRatings::find(*table, "FEDCBA9876543210FEDCBA9876543210"), 1);
   EXPECT_FALSE(BookRatings::rate(*table, "not a hash", 3, 0));
-  EXPECT_FALSE(BookRatings::rate(*table, HASH_A, 6, 0));
+  EXPECT_FALSE(BookRatings::rate(*table, HASH_A, 21, 0));
 }
 
 TEST(BookRatingsTest, AFullTableDropsTheOldestSentRatingFirst) {
@@ -144,28 +237,38 @@ TEST(BookRatingsTest, ServerRatingNeverOverwritesOneWaitingToBeSent) {
   EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 9, 0));
   EXPECT_EQ(table->count, 0u);
   // Rated there: the end screen starts from it.
-  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 9, 4));
+  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 9, 17));
   ASSERT_EQ(table->count, 1u);
-  EXPECT_EQ(table->entries[0].stars, 4);
+  EXPECT_EQ(table->entries[0].quarters, 17);
   EXPECT_FALSE(table->entries[0].pending);
   EXPECT_EQ(table->entries[0].bookId, 9);
   // Cleared there: cleared here.
   EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 9, 0));
-  EXPECT_EQ(table->entries[0].stars, 0);
+  EXPECT_EQ(table->entries[0].quarters, 0);
   EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 9, 0));
   // Rated here since: ours is newer and waits for the sync.
   ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 2, 0));
-  EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 9, 5));
-  EXPECT_EQ(table->entries[0].stars, 2);
+  EXPECT_FALSE(BookRatings::takeServerRating(*table, HASH_A, 9, 20));
+  EXPECT_EQ(table->entries[0].quarters, 2);
   EXPECT_TRUE(table->entries[0].pending);
 }
 
 TEST(BookRatingsTest, StarsStayWithinZeroToFive) {
-  EXPECT_EQ(BookRatings::stepStars(0, false), 0);
-  EXPECT_EQ(BookRatings::stepStars(0, true), 1);
-  EXPECT_EQ(BookRatings::stepStars(4, true), 5);
-  EXPECT_EQ(BookRatings::stepStars(5, true), 5);
-  EXPECT_EQ(BookRatings::stepStars(5, false), 4);
+  // A press: a quarter star.
+  EXPECT_EQ(BookRatings::stepQuarters(0, false), 0);
+  EXPECT_EQ(BookRatings::stepQuarters(0, true), 1);
+  EXPECT_EQ(BookRatings::stepQuarters(19, true), 20);
+  EXPECT_EQ(BookRatings::stepQuarters(20, true), 20);
+  EXPECT_EQ(BookRatings::stepQuarters(20, false), 19);
+  // Held: to the next whole star that way.
+  EXPECT_EQ(BookRatings::stepQuarters(0, true, true), 4);
+  EXPECT_EQ(BookRatings::stepQuarters(9, true, true), 12);
+  EXPECT_EQ(BookRatings::stepQuarters(9, false, true), 8);
+  EXPECT_EQ(BookRatings::stepQuarters(8, false, true), 4);
+  EXPECT_EQ(BookRatings::stepQuarters(18, true, true), 20);
+  EXPECT_EQ(BookRatings::stepQuarters(20, true, true), 20);
+  EXPECT_EQ(BookRatings::stepQuarters(2, false, true), 0);
+  EXPECT_EQ(BookRatings::stepQuarters(0, false, true), 0);
 }
 
 TEST(BookRatingsTest, RefusesEntriesItCannotWrite) {
@@ -173,9 +276,9 @@ TEST(BookRatingsTest, RefusesEntriesItCannotWrite) {
   char line[BookRatings::MAX_LINE_LENGTH];
   EXPECT_EQ(BookRatings::serializeLine(entry, line, sizeof(line)), 0u);  // no hash
   memcpy(entry.hash, HASH_A, sizeof(HASH_A));
-  entry.stars = 6;
+  entry.quarters = 21;
   EXPECT_EQ(BookRatings::serializeLine(entry, line, sizeof(line)), 0u);
-  entry.stars = 5;
+  entry.quarters = 19;
   entry.bookId = INT64_MAX;
   entry.pathHash = UINT64_MAX;  // the longest line there is
   const size_t length = BookRatings::serializeLine(entry, line, sizeof(line));
