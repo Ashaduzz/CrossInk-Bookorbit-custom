@@ -75,6 +75,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - The front Left and Right buttons now move through the end-of-book screen. They used to turn the page on the press instead, so only the side buttons reached the list.
 - A bookmark keeps its chapter title intact when the title is too long for the reader to store in full (past about 23 letters in Cyrillic or Greek, or 15 characters in Chinese or Japanese). The cut could fall in the middle of a character, which the bookmark list showed as a stray symbol and BookOrbit stored as `�`. Bookmarks saved before this update show correctly on the reader too (from CrossInk-Bookorbit `6e12c188`).
 - Custom SD fonts whose files carry wrong style information now get the right regular, bold and italic faces: the file name decides when it says which style it is (from CrossInk `fe3f579d`). The font list is rebuilt once after the update.
+- The settings list no longer takes twice the memory it needs: Recap After Time Away and Performance Mode were missing from its size, so it grew to double when built.
 - Syncing from the reader menu while the chapter is still being laid out, or while later chapters are being prepared, now closes those half-written files first, so the restart that follows cannot leave a damaged chapter cache.
 
 ## [v2.0.0+bookorbit.1] - 2026-11-26
