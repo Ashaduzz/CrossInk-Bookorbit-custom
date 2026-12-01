@@ -42,6 +42,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - Holding Confirm in a book now toggles the page's bookmark by default (Settings > Controls > Front Buttons > Long-press Menu). A reader updated with it set to Off gets the new default once; choosing Off again keeps it.
 - Check for Updates now reads only this repository's releases, never agosez/CrossInk-Bookorbit or upstream CrossInk.
 - What's New now points to this repository's releases page for the full changelog.
+- The messages for a book that cannot be opened, or a chapter with broken markup, now name Little Library instead of CrossInk.
 - The reader is now **Little Library**: the boot screen and the plain built-in sleep screen show that name with an open-book logo instead of CrossInk and its drop. Your own boot and sleep pictures are untouched.
 - Screens that need Wi-Fi reuse a connection that is already up, and joining a saved network no longer shows a "connecting" page.
 - Joining a network by hand in Settings > System > WiFi Networks now leaves Wi-Fi on when Wi-Fi at Home is on.
