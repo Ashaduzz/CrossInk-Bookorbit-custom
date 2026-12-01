@@ -417,6 +417,31 @@ void ListStars::reload() {
   LOG_INF("RATE", "List stars: %u rated books", static_cast<unsigned>(shown));
 }
 
+void relocate(const std::string& oldPath, const std::string& newPath) {
+  const uint64_t from = pathHashOf(oldPath);
+  const uint64_t to = pathHashOf(newPath);
+  if (from == to) return;
+  if (Storage.exists(PATH)) {
+    auto table = load();
+    bool moved = false;
+    for (size_t i = 0; table && i < table->count; ++i) {
+      if (table->entries[i].pathHash != from) continue;
+      table->entries[i].pathHash = to;
+      moved = true;
+    }
+    if (moved && save(*table)) LOG_INF("RATE", "Rating follows %s -> %s", oldPath.c_str(), newPath.c_str());
+  }
+  size_t count = 0;
+  auto records = loadHashes(count);
+  bool moved = false;
+  for (size_t i = 0; records && i < count; ++i) {
+    if (records[i].pathHash != from) continue;
+    records[i].pathHash = to;
+    moved = true;
+  }
+  if (moved) saveHashes(records.get(), count);
+}
+
 void prepareSync(bool (*stop)()) {
   if (!BOOKORBIT_STORE.hasCredentials()) return;
   const unsigned long startMs = millis();

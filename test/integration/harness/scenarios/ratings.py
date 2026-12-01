@@ -13,7 +13,7 @@ from pathlib import Path
 
 from formats import read_progress_bin
 from server import FRESH_BOOK, admin_book, load_seed, request_json, sim_device
-from sim import LIBRARY, SimFs, needs, presses, run_simulator, sd_card, sleep_sync
+from sim import LIBRARY, UI_THEME_BOOKORBIT, SimFs, needs, presses, run_simulator, sd_card, sleep_sync
 
 from .downloads import PSRAM_SIM_ENVS, finished
 
@@ -21,6 +21,13 @@ RATINGS_FILE = "book_ratings.txt"
 RUN_TIMEOUT_S = 40
 SHORT_PWRBTN_LIBRARY = 33  # CrossPointSettings::SHORT_PWRBTN::LIBRARY
 LIBRARY_SORT_TITLE = 1
+
+
+def only_book_path(fs: SimFs) -> str:
+    """The SD path of the card's one EPUB, wherever the device scan filed it."""
+    books = [p for p in fs.fs.rglob("*.epub") if ".crosspoint" not in p.parts]
+    assert len(books) == 1, f"expected one book on the card: {books}"
+    return "/" + books[0].relative_to(fs.fs).as_posix()
 
 
 def path_hash(sd_path: str) -> str:
@@ -138,11 +145,11 @@ def scenario_book_rated_from_library_menu() -> None:
             fs.update_settings(shortPwrBtn=SHORT_PWRBTN_LIBRARY, librarySortMethod=LIBRARY_SORT_TITLE)
             script = ";".join([
                 "5000:POWER:120",        # the Library, sorted by title: the one book is selected
-                "9000:CONFIRM:900",      # held: the book's menu, Rate Book first
-                "11500:CONFIRM:120",     # Rate Book: the picker starts on "No rating"
-                *presses(12500, "DOWN:120", 4, 400),
-                "15000:CONFIRM:120",     # four stars
-                "19000:QUIT",
+                "9000:CONFIRM:1500",     # held past 1 s: the book's menu, Rate Book first
+                "12000:CONFIRM:120",     # Rate Book: the picker starts on "No rating"
+                *presses(13000, "DOWN:120", 4, 400),
+                "15500:CONFIRM:120",     # four stars
+                "19500:QUIT",
             ])
             output = run_simulator(fs, script, choice="none", timeout_s=RUN_TIMEOUT_S)
             assert f"Rating saved: 4 stars for {book['hash']}" in output, \
@@ -155,6 +162,7 @@ def scenario_book_rated_from_library_menu() -> None:
 
             # Sent at once when the Library had Wi-Fi up, else by the next sleep sync.
             fs.enable_sync_on_sleep()
+            fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)  # no book open: the BookOrbit Home's sync
             output += sleep_sync(fs)
             assert f"Rating sent: book {book_id}, 4 stars" in output, \
                 f"the Library's rating never reached BookOrbit:\n{output[-3000:]}"
@@ -167,7 +175,8 @@ def scenario_book_rated_from_library_menu() -> None:
 def scenario_ratings_pulled_for_books_on_the_card() -> None:
     """A book on the card, never opened, rated in BookOrbit: the sleep sync hashes the
     Library's books offline and brings their BookOrbit ratings down, so the Library shows
-    the stars. A rating cleared in BookOrbit is cleared on the card at the next sync."""
+    the stars, and the rating follows the book when the device scan files it. A rating
+    cleared in BookOrbit is cleared on the card at the next sync."""
     manifest, library = load_seed()
     book = library[FRESH_BOOK["rating_pull"]]
     _, book_id = admin_book(manifest, book)
@@ -177,14 +186,17 @@ def scenario_ratings_pulled_for_books_on_the_card() -> None:
         with sd_card(manifest) as fs:
             fs.place(LIBRARY / book["file"], sim_path)
             fs.enable_sync_on_sleep()
+            # With no book open, the sleep sync runs for the BookOrbit Home.
+            fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
             output = sleep_sync(fs)
             assert "Book hashes: 1 books, 1 newly hashed" in output, \
                 f"the sleep sync did not hash the Library's book:\n{output[-3000:]}"
             assert f"Rating from BookOrbit: {book['hash']}, 5 stars" in output, \
                 f"the sleep sync did not bring the rating down:\n{output[-3000:]}"
             line = ratings_line(fs, book["hash"])
-            assert line is not None and line.split()[1:3] == ["5", "0"] and line.split()[-1] == path_hash(sim_path), \
-                f"the pulled rating was not kept with the book's place: {line!r}"
+            assert line is not None and line.split()[1:3] == ["5", "0"], f"the pulled rating was not kept: {line!r}"
+            assert line.split()[-1] == path_hash(only_book_path(fs)), \
+                f"the rating does not name the book's place ({only_book_path(fs)}): {line!r}"
 
             set_server_rating(manifest, book_id, None)
             output = sleep_sync(fs)

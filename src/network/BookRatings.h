@@ -273,6 +273,10 @@ class ListStars {
   size_t shown = 0;
 };
 
+// A book moved on the card (Move Finished Books, the device scan filing it, a rename): its
+// stars and its known hash follow it to the new path.
+void relocate(const std::string& oldPath, const std::string& newPath);
+
 // The sleep sync's offline step, before Wi-Fi: hashes the Library's EPUBs that it has not
 // hashed yet (a bounded number per sync), so the online step can ask BookOrbit about them.
 // `stop` (or nullptr) ends it between books.
