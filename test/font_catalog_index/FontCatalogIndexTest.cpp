@@ -25,7 +25,7 @@ int main() {
   put("/.fonts/Vector/Vector-Regular.OTF", "Vector 0");
   put("/.fonts/Vector/Vector-Bold.ttf", "Vector 0");
   put("/.fonts/Vector/Vector-Italic.ttf", "Vector 0");
-  put("/.fonts/Vector/Vector_black-Oblique.TtC", "Vector 0");
+  put("/.fonts/Vector/Vector_black-Oblique.TtF", "Vector 0");
   put("/.fonts/Vector/Zeta_BoldItalic.ttf", "Vector 0");
   put("/.fonts/Vector/Another-Bold.ttf", "invalid");
   // Keep metadata for unrecognized names, including misleading family names.
@@ -89,7 +89,7 @@ int main() {
   assert(bitmap->availableSizes() == std::vector<uint8_t>({10, 14}));
   const auto* vector = registry.findFamily("Vector");
   assert(vector && vector->isScalable() && vector->files.size() == 4);
-  const char* names[] = {"Vector-Regular.OTF", "Vector-Bold.ttf", "Vector-Italic.ttf", "Vector_black-Oblique.TtC"};
+  const char* names[] = {"Vector-Regular.OTF", "Vector-Bold.ttf", "Vector-Italic.ttf", "Vector_black-Oblique.TtF"};
   for (uint8_t style = 0; style < 4; ++style) {
     const auto* file = vector->findFile(0, style);
     assert(file && file->path == std::string("/.fonts/Vector/") + names[style]);
