@@ -953,7 +953,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::setRating(const int64_t bookId, 
     } else if (quarters % 4 == 0) {
       doc["rating"] = quarters / 4;
     } else {
-      // A quarter star is exact in binary (4.25), so the JSON number is too.
+      // A half star is exact in binary (4.5), so the JSON number is too.
       doc["rating"] = static_cast<double>(quarters) / 4.0;
     }
     if (!body.build(doc)) return LOW_MEMORY;

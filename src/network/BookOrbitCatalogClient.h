@@ -90,8 +90,8 @@ struct BookOrbitBookDetail {
   std::string title;
   std::string author;
   std::vector<BookOrbitCatalogFile> files;
-  // This account's rating of the book in quarter stars (BookRatings: 4.25 stars is 17); 0
-  // when it has none.
+  // This account's rating of the book in quarter stars (BookRatings: 4 stars is 16); 0 when
+  // it has none. BookOrbit sends whole stars here, rounded half up.
   uint8_t ratingQuarters = 0;
 };
 

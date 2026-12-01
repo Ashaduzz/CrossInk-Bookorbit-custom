@@ -45,10 +45,6 @@ constexpr size_t HASHES_PER_SYNC = 400;
 constexpr size_t MAX_HASHED_BOOKS = UINT16_MAX;
 // Hashes per book-states request: ~4 KB up, ~40 KB of results down.
 constexpr size_t PULL_BATCH = 100;
-// Exact ratings read per sync from the books' details (one request each, plus one lookup of
-// their BookOrbit ids): BookOrbit's book-states list rounds to whole stars. More wait for the
-// next sync.
-constexpr size_t EXACT_PER_SYNC = 8;
 
 struct HashRecord {
   uint64_t pathHash;
@@ -150,16 +146,8 @@ std::unique_ptr<Table> load() {
   char chunk[MAX_LINE_LENGTH * 2];
   size_t kept = 0;
   bool readFailed = false;
-  bool firstLine = true;
-  bool versioned = false;
-  // The format line, or else the first entry.
   const auto takeLine = [&](const char* begin, const char* end) {
-    if (firstLine && isVersionLine(begin, end)) {
-      versioned = true;
-    } else if (parseLine(begin, end, table->entries[table->count])) {
-      ++table->count;
-    }
-    firstLine = false;
+    if (parseLine(begin, end, table->entries[table->count])) ++table->count;
   };
   while (table->count < MAX_ENTRIES) {
     const int read = file.read(chunk + kept, sizeof(chunk) - kept);
@@ -189,7 +177,6 @@ std::unique_ptr<Table> load() {
   }
   file.close();
   if (readFailed) LOG_ERR("RATE", "Could not read %s to the end", PATH);
-  if (!versioned) markOlderRatings(*table);
   return table;
 }
 
@@ -200,8 +187,7 @@ bool save(const Table& table) {
   }
   HalFile file;
   if (!Storage.openFileForWrite("RATE", TEMP_PATH, file)) return false;
-  constexpr size_t versionLength = sizeof(VERSION_LINE) - 1;
-  bool written = file.write(VERSION_LINE, versionLength) == versionLength && file.write("\n", 1) == 1;
+  bool written = true;
   char line[MAX_LINE_LENGTH];
   for (size_t i = 0; i < table.count && written; ++i) {
     const size_t length = serializeLine(table.entries[i], line, sizeof(line));
@@ -281,13 +267,16 @@ bool sendPending(Table& table, bool (*stop)()) {
       LOG_INF("RATE", "Rating for %s stays on the card: BookOrbit does not know the book", entry.hash);
       continue;
     }
-    const auto error = BookOrbitSyncClient::setRating(entry.bookId, entry.quarters);
+    // BookOrbit keeps half stars and refuses anything finer.
+    const uint8_t sent = sendableQuarters(entry.quarters);
+    const auto error = BookOrbitSyncClient::setRating(entry.bookId, sent);
     if (error == BookOrbitSyncClient::OK) {
       entry.pending = false;
+      entry.quarters = sent;
       changed = true;
       char stars[STARS_TEXT_LENGTH + 1];
       LOG_INF("RATE", "Rating sent: book %lld, %s stars", static_cast<long long>(entry.bookId),
-              formatStars(entry.quarters, stars, sizeof(stars)));
+              formatStars(sent, stars, sizeof(stars)));
     } else if (error == BookOrbitSyncClient::NOT_FOUND) {
       // The book left the library: its id can never take the rating. Look it up again.
       LOG_INF("RATE", "Rating not sent: BookOrbit has no book %lld", static_cast<long long>(entry.bookId));
@@ -334,89 +323,7 @@ bool pullRating(Table& table, const std::string& path) {
   char stars[STARS_TEXT_LENGTH + 1];
   LOG_INF("RATE", "Rating from BookOrbit: book %lld, %s stars", static_cast<long long>(bookId),
           formatStars(detail.ratingQuarters, stars, sizeof(stars)));
-  return takeServerRating(table, hash.c_str(), bookId, detail.ratingQuarters, pathHashOf(path));
-}
-
-struct ExactLookup {
-  Table* table;
-  const char* const* hashes;
-  int64_t* ids;
-  size_t count;
-};
-
-// The exact ratings of the entries marked checkExact (BookOrbit's book-states list gave them
-// in whole stars), the open book's first, at most EXACT_PER_SYNC: their BookOrbit ids in one
-// match-check, then each book's details. True when the table changed.
-bool readExactRatings(Table& table, const char* openHash, bool (*stop)()) {
-  const char* hashes[EXACT_PER_SYNC];
-  int64_t ids[EXACT_PER_SYNC] = {};
-  size_t count = 0;
-  const int open = openHash != nullptr ? find(table, openHash) : -1;
-  if (open >= 0 && table.entries[open].checkExact && !table.entries[open].pending) {
-    hashes[count++] = table.entries[open].hash;
-  }
-  for (size_t i = table.count; i > 0 && count < EXACT_PER_SYNC; --i) {  // newest first
-    const Entry& entry = table.entries[i - 1];
-    if (!entry.checkExact || entry.pending || static_cast<int>(i - 1) == open) continue;
-    hashes[count++] = entry.hash;
-  }
-  if (count == 0) return false;
-  for (size_t i = 0; i < count; ++i) {
-    const int found = find(table, hashes[i]);
-    ids[i] = found >= 0 ? table.entries[found].bookId : 0;
-  }
-  bool changed = false;
-  size_t unknown = 0;
-  for (size_t i = 0; i < count; ++i) unknown += ids[i] == 0 ? 1 : 0;
-  if (unknown > 0) {
-    BookOrbitSyncClient::MatchQuery queries[EXACT_PER_SYNC];
-    size_t queued = 0;
-    for (size_t i = 0; i < count; ++i) {
-      if (ids[i] == 0) queries[queued++] = {hashes[i], nullptr, nullptr};
-    }
-    ExactLookup lookup{&table, hashes, ids, count};
-    char libraryVersion[BookOrbitSyncClient::LIBRARY_VERSION_SIZE] = {};
-    const auto error = BookOrbitSyncClient::matchCheck(
-        SETTINGS.getEffectiveDeviceName(), queries, queued,
-        [](const char* hash, const int64_t bookId, int64_t, void* context) {
-          auto* found = static_cast<ExactLookup*>(context);
-          for (size_t i = 0; i < found->count; ++i) {
-            if (found->ids[i] == 0 && strncasecmp(found->hashes[i], hash, HASH_LENGTH + 1) == 0) found->ids[i] = bookId;
-          }
-        },
-        &lookup, libraryVersion);
-    if (error != BookOrbitSyncClient::OK) {
-      LOG_INF("RATE", "Exact ratings: no BookOrbit ids (err=%d); they wait for the next sync", static_cast<int>(error));
-      return false;
-    }
-    for (size_t i = 0; i < count; ++i) {
-      if (ids[i] != 0) continue;
-      // BookOrbit does not know the book: there is no exact rating to read.
-      const int found = find(table, hashes[i]);
-      if (found >= 0) table.entries[found].checkExact = false;
-      changed = true;
-    }
-  }
-  size_t read = 0;
-  for (size_t i = 0; i < count; ++i) {
-    if (ids[i] == 0) continue;
-    if (stop && stop()) break;
-    BookOrbitBookDetail detail;
-    if (!BookOrbitCatalogClient::fetchBookDetail(ids[i], detail)) {
-      LOG_INF("RATE", "Exact rating: could not read book %lld from BookOrbit", static_cast<long long>(ids[i]));
-      break;  // the server or the network is down: the rest would fail the same way
-    }
-    // hashes[i] points into the table, which takeServerRating may reorder: copy it first.
-    char hash[HASH_LENGTH + 1];
-    memcpy(hash, hashes[i], sizeof(hash));
-    char stars[STARS_TEXT_LENGTH + 1];
-    LOG_INF("RATE", "Rating from BookOrbit: book %lld, %s stars", static_cast<long long>(ids[i]),
-            formatStars(detail.ratingQuarters, stars, sizeof(stars)));
-    changed = takeServerRating(table, hash, ids[i], detail.ratingQuarters) || changed;
-    ++read;
-  }
-  LOG_INF("RATE", "Exact ratings: read %u of %u", static_cast<unsigned>(read), static_cast<unsigned>(count));
-  return changed;
+  return takeServerQuarters(table, hash.c_str(), bookId, detail.ratingQuarters, pathHashOf(path));
 }
 
 struct PullBatch {
@@ -438,18 +345,17 @@ void takePulled(const char* hash, const uint8_t stars, void* context) {
     if (stars > 0) ++batch->rated;
     const int before = find(*batch->table, batch->hashes[i]);
     const uint8_t oldQuarters = before >= 0 ? batch->table->entries[before].quarters : 0;
-    bool needExact = false;
-    if (takeServerWholeStars(*batch->table, batch->hashes[i], stars, batch->records[i]->pathHash, needExact)) {
+    if (takeServerQuarters(*batch->table, batch->hashes[i], 0, static_cast<uint8_t>(stars * QUARTERS_PER_STAR),
+                           batch->records[i]->pathHash)) {
       batch->changed = true;
       const int after = find(*batch->table, batch->hashes[i]);
       const uint8_t newQuarters = after >= 0 ? batch->table->entries[after].quarters : 0;
       if (newQuarters != oldQuarters) {
         char text[STARS_TEXT_LENGTH + 1];
-        LOG_INF("RATE", "Rating from BookOrbit: %s, %s stars%s", batch->hashes[i],
-                formatStars(newQuarters, text, sizeof(text)), needExact ? " (rounded; the exact one follows)" : "");
+        LOG_INF("RATE", "Rating from BookOrbit: %s, %s stars", batch->hashes[i],
+                formatStars(newQuarters, text, sizeof(text)));
       }
     }
-    // The open book's rating is settled here unless its exact value is still to be read.
     if (batch->openHash != nullptr && strncasecmp(batch->openHash, hash, HASH_LENGTH + 1) == 0) {
       batch->openAnswered = true;
     }
@@ -767,12 +673,6 @@ void syncWithBookOrbit(const std::string& openBookPath, bool (*stop)()) {
   }
   // The open book not hashed yet (it came in since): asked about by its BookOrbit id.
   if (!openAnswered && !(stop && stop())) changed = pullRating(*table, openBookPath) || changed;
-  // BookOrbit's list rounds to whole stars: a rating it changed, and every older whole-star
-  // one once, is read exactly from the book's details.
-  if (!(stop && stop())) {
-    changed = readExactRatings(*table, isHash(openHash.c_str(), openHash.size()) ? openHash.c_str() : nullptr, stop) ||
-              changed;
-  }
   if (changed) save(*table);
 }
 

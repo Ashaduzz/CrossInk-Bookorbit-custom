@@ -433,25 +433,24 @@ You can mark books as finished from **Browse Files** without opening them.
 ### Rate This Book
 
 With BookOrbit set up, the end-of-book screen of an EPUB shows **Rate this book** and five
-stars above the list of what to read next. Ratings go in quarter stars, like BookOrbit's: a
-star fills from the left, so 3.5 shows three full stars and half of the fourth. The list's
-first row stays selected, so Confirm still opens it. Press **Up** (or **Left**) from that row
-to reach the stars, then **Left** and **Right** to take away or add a quarter star (hold the
-button to move a whole star), and **Confirm** to save. On a touch screen, tap a star: the
-left quarter of a star gives a quarter, its right edge the whole star. The label then reads
-**Rating saved**.
+stars above the list of what to read next. Ratings go in half stars, like BookOrbit's: 3.5
+shows three full stars and half of the fourth. The list's first row stays selected, so
+Confirm still opens it. Press **Up** (or **Left**) from that row to reach the stars, then
+**Left** and **Right** to take away or add half a star (hold the button to move a whole
+star), and **Confirm** to save. On a touch screen, tap a star: its left half gives half of
+it. The label then reads **Rating saved**.
 
 **Rate Book** in the Library's and Browse Files' book menu (hold Select on a book) offers No
-rating, then 0.25 to 5 stars in quarter steps. In both lists every EPUB shows five stars at
+rating, then 0.5 to 5 stars in half steps. In both lists every EPUB shows five stars at
 the right of its row, empty until it is rated and filled to its rating after that; in the
 Library's grid they sit on a small pill at the foot of the cover.
 
 The rating is saved on the SD card at once, in `.crosspoint/book_ratings.txt`, and goes to
 BookOrbit straight away when Wi-Fi is already on, otherwise with the next sleep sync. No
 stars clears the rating there too. The sleep sync also reads BookOrbit's ratings of the books
-on the card, so a book you rated in BookOrbit shows its stars here, half and quarter stars
-included; a rating saved on the reader and not yet sent wins over BookOrbit's until it goes
-out. BookOrbit keeps a book's
+on the card, so a book you rated in BookOrbit shows its stars here. BookOrbit gives readers
+whole stars only (3.5 comes down as 4), but a half star you gave on the reader stays as it
+is. A rating saved on the reader and not yet sent wins over BookOrbit's until it goes out. BookOrbit keeps a book's
 rating unchanged when its rating field is locked in the book's metadata, without saying so.
 Ratings need the X4 Classic or another PSRAM board.
 

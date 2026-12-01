@@ -12,21 +12,19 @@
 #include <string>
 
 // Book ratings (spec Phase O1). The end-of-book screen, and Rate Book in the Library's and
-// the file browser's book menu, rate a book from a quarter star to 5 stars, in quarter steps
-// as BookOrbit keeps them (it stores the exact value a reader sends); the rating is saved on the
+// the file browser's book menu, rate a book from half a star to 5 stars, in half steps as
+// BookOrbit keeps them (3.11 stores 0.5 to 5; it refuses quarters); the rating is saved on the
 // card at once and sent to BookOrbit (PUT /plugin/catalog/books/:bookId/rating) straight away
 // when Wi-Fi is on, otherwise by the next sleep sync. The sleep sync also brings BookOrbit's
 // ratings of the books on the card down (POST /plugin/book-states), so the lists and the end
 // screen show a book already rated there.
 //
 // /.crosspoint/book_ratings.txt, one line per book:
-// "<hash> <stars> <flag> <bookId>[ <pathHash>]\n", after a first line naming the format
-// (VERSION_LINE). hash is the book's KOReader partial MD5 (32 hex digits), the identity
-// BookOrbit matches, so a rating follows the book when it moves (Move Finished Books to
-// /Read/). stars is 0 to 5 in quarter steps, written "4", "4.25", "4.5" or "4.75" (0: no
-// rating). flag is 1 while BookOrbit does not have the rating yet (pending), 2 when it came
-// from BookOrbit's whole-star list and its exact value is still to be read, else 0. bookId
-// is BookOrbit's id (0 until known). pathHash (16 hex digits, left
+// "<hash> <stars> <pending> <bookId>[ <pathHash>]\n". hash is the book's KOReader partial MD5
+// (32 hex digits), the identity BookOrbit matches, so a rating follows the book when it moves
+// (Move Finished Books to /Read/). stars is 0 to 5, written "4" or "4.5" (0: no rating; the
+// format also reads quarters, "4.25"), pending is 1 until BookOrbit has it, bookId is
+// BookOrbit's id (0 until known). pathHash (16 hex digits, left
 // out while unknown) is the 64-bit FNV-1a hash of the book's path, the Library index's own
 // key, so a list finds a row's stars without hashing the book; the sleep sync follows a book
 // that moved. The newest line is last; past MAX_ENTRIES the oldest sent ones go first.
@@ -41,23 +39,19 @@ constexpr uint8_t MAX_STARS = 5;
 // Ratings are kept in quarter stars: 0 (no rating) to 20 (5 stars).
 constexpr uint8_t QUARTERS_PER_STAR = 4;
 constexpr uint8_t MAX_QUARTERS = MAX_STARS * QUARTERS_PER_STAR;
+// The pickers' step, in quarters: half a star, the finest rating BookOrbit keeps.
+constexpr uint8_t STEP_QUARTERS = 2;
 // The longest stars text, "4.75".
 constexpr size_t STARS_TEXT_LENGTH = 4;
 constexpr size_t PATH_HASH_LENGTH = 16;
 // The longest line serializeLine() writes: hash, three spaces, the stars, one flag, a signed
 // 64-bit id (20 characters), a space and the path hash, and the newline, plus its terminator.
 constexpr size_t MAX_LINE_LENGTH = HASH_LENGTH + 3 + STARS_TEXT_LENGTH + 1 + 20 + 1 + PATH_HASH_LENGTH + 1;
-// The file's first line since quarter stars. A file without it is older: its whole stars may
-// be BookOrbit's half stars rounded, so the sync reads their exact values once.
-constexpr char VERSION_LINE[] = "#ratings 2";
 
 struct Entry {
   char hash[HASH_LENGTH + 1] = {};
   uint8_t quarters = 0;  // quarter stars, 0 to MAX_QUARTERS
   bool pending = false;
-  // Not pending, and taken from BookOrbit's whole-star list (POST /plugin/book-states rounds):
-  // the sync reads the exact rating from the book's details.
-  bool checkExact = false;
   int64_t bookId = 0;
   uint64_t pathHash = 0;  // 0: not known yet
 };
@@ -77,7 +71,8 @@ inline bool isHash(const char* text, const size_t length) {
   return true;
 }
 
-// The whole stars BookOrbit's own lists show for a rating (they round half up: 4.5 is 5).
+// The whole stars BookOrbit's reader API gives for a rating: it keeps half stars, but its
+// book-states list and book details round half up (4.5 is 5).
 inline uint8_t roundedStars(const uint8_t quarters) {
   return static_cast<uint8_t>((quarters + QUARTERS_PER_STAR / 2) / QUARTERS_PER_STAR);
 }
@@ -87,6 +82,12 @@ inline uint8_t quartersFromRating(const float rating) {
   if (!(rating > 0.0f)) return 0;  // also NaN
   if (rating >= MAX_STARS) return MAX_QUARTERS;
   return static_cast<uint8_t>(rating * QUARTERS_PER_STAR + 0.5f);
+}
+
+// The rating BookOrbit can take: to the nearest half star, a quarter rounding up.
+inline uint8_t sendableQuarters(const uint8_t quarters) {
+  const unsigned halves = (quarters + 1u) / 2u;
+  return static_cast<uint8_t>(halves * 2u > MAX_QUARTERS ? MAX_QUARTERS : halves * 2u);
 }
 
 // "4", "4.25", "4.5" or "4.75" (into a buffer of at least STARS_TEXT_LENGTH + 1). Returns
@@ -125,14 +126,6 @@ inline bool parseStars(const char* begin, const char* end, uint8_t& quarters) {
   return true;
 }
 
-// True for the file's format line.
-inline bool isVersionLine(const char* begin, const char* end) {
-  if (begin == nullptr || end < begin) return false;
-  if (end > begin && end[-1] == '\r') --end;
-  const size_t length = static_cast<size_t>(end - begin);
-  return length == sizeof(VERSION_LINE) - 1 && memcmp(begin, VERSION_LINE, length) == 0;
-}
-
 // One line, without its newline (a trailing '\r' is tolerated). False when malformed.
 inline bool parseLine(const char* begin, const char* end, Entry& out) {
   if (begin == nullptr || end < begin) return false;
@@ -148,7 +141,7 @@ inline bool parseLine(const char* begin, const char* end, Entry& out) {
   // flag, space, at least one id digit
   if (end - starsEnd < 4) return false;
   const char flag = starsEnd[1];
-  if ((flag != '0' && flag != '1' && flag != '2') || starsEnd[2] != ' ') return false;
+  if ((flag != '0' && flag != '1') || starsEnd[2] != ' ') return false;
   char id[24] = {};
   const char* idBegin = starsEnd + 3;
   // An optional path hash follows the id after one more space.
@@ -184,42 +177,23 @@ inline bool parseLine(const char* begin, const char* end, Entry& out) {
   out.hash[HASH_LENGTH] = '\0';
   out.quarters = quarters;
   out.pending = flag == '1';
-  out.checkExact = flag == '2';
   out.bookId = static_cast<int64_t>(strtoll(id, nullptr, 10));
   out.pathHash = pathHash;
   return true;
 }
 
-// A file from before quarter stars (no VERSION_LINE): its whole stars that BookOrbit gave may
-// be its half stars rounded, so each is read again, exactly, from BookOrbit.
-inline void markOlderRatings(Table& table) {
-  for (size_t i = 0; i < table.count; ++i) {
-    Entry& entry = table.entries[i];
-    if (!entry.pending && entry.quarters > 0 && entry.quarters % QUARTERS_PER_STAR == 0) entry.checkExact = true;
-  }
-}
-
 // The file's text, line by line. Malformed lines and lines past MAX_ENTRIES are skipped.
-// A file without VERSION_LINE first has its older ratings marked (markOlderRatings).
 inline void parse(const char* text, const size_t length, Table& out) {
   out.count = 0;
   if (text == nullptr) return;
   const char* cursor = text;
   const char* end = text + length;
-  bool versioned = false;
-  bool first = true;
   while (cursor < end && out.count < MAX_ENTRIES) {
     const char* newline = static_cast<const char*>(memchr(cursor, '\n', static_cast<size_t>(end - cursor)));
     const char* lineEnd = newline ? newline : end;
-    if (first && isVersionLine(cursor, lineEnd)) {
-      versioned = true;
-    } else if (parseLine(cursor, lineEnd, out.entries[out.count])) {
-      ++out.count;
-    }
-    first = false;
+    if (parseLine(cursor, lineEnd, out.entries[out.count])) ++out.count;
     cursor = newline ? newline + 1 : end;
   }
-  if (!versioned) markOlderRatings(out);
 }
 
 // One entry's line, newline included. Returns its length, 0 when it does not fit.
@@ -230,7 +204,7 @@ inline size_t serializeLine(const Entry& entry, char* buffer, const size_t size)
   }
   char stars[STARS_TEXT_LENGTH + 1];
   formatStars(entry.quarters, stars, sizeof(stars));
-  const unsigned flag = entry.pending ? 1u : (entry.checkExact ? 2u : 0u);
+  const unsigned flag = entry.pending ? 1u : 0u;
   const int written =
       entry.pathHash == 0
           ? snprintf(buffer, size, "%s %s %u %lld\n", entry.hash, stars, flag, static_cast<long long>(entry.bookId))
@@ -293,16 +267,15 @@ inline bool rate(Table& table, const char* hash, const uint8_t quarters, const i
   entry.hash[HASH_LENGTH] = '\0';
   entry.quarters = quarters;
   entry.pending = true;
-  entry.checkExact = false;
   entry.bookId = keptId;
   entry.pathHash = keptPath;
   return true;
 }
 
-// BookOrbit's exact rating for the book, in quarter stars (0: none), from its details. A
-// rating still waiting to be sent is newer and stays; otherwise the server's wins. A book
-// with no entry gets one only when it is rated there. A known path hash is recorded either
-// way. True when the table changed.
+// BookOrbit's rating for the book, in quarter stars (0: none). A rating still waiting to be
+// sent is newer and stays; otherwise the server's wins. A book with no entry gets one only
+// when it is rated there. A known path hash is recorded either way. True when the table
+// changed.
 inline bool takeServerRating(Table& table, const char* hash, const int64_t bookId, const uint8_t quarters,
                              const uint64_t pathHash = 0) {
   if (hash == nullptr || !isHash(hash, strnlen(hash, HASH_LENGTH + 1)) || quarters > MAX_QUARTERS) return false;
@@ -314,7 +287,6 @@ inline bool takeServerRating(Table& table, const char* hash, const int64_t bookI
     entry.hash[HASH_LENGTH] = '\0';
     entry.quarters = quarters;
     entry.pending = false;
-    entry.checkExact = false;
     entry.bookId = bookId;
     entry.pathHash = pathHash;
     return true;
@@ -323,40 +295,32 @@ inline bool takeServerRating(Table& table, const char* hash, const int64_t bookI
   const bool pathChanged = pathHash != 0 && entry.pathHash != pathHash;
   if (pathChanged) entry.pathHash = pathHash;
   if (entry.pending) return pathChanged;
-  const bool changed =
-      pathChanged || entry.quarters != quarters || entry.checkExact || (bookId != 0 && entry.bookId != bookId);
+  const bool changed = pathChanged || entry.quarters != quarters || (bookId != 0 && entry.bookId != bookId);
   entry.quarters = quarters;
-  entry.checkExact = false;
   if (bookId != 0) entry.bookId = bookId;
   return changed;
 }
 
-// BookOrbit's rating for the book from its book-states list, which rounds to whole stars
-// (0: none). A rating on the card that rounds to the same stars stays as it is: it is the
-// exact one. A different one is taken in whole stars and marked, so the sync reads its exact
-// value from the book's details (needExact). A rating still waiting to be sent stays. True
-// when the table changed.
-inline bool takeServerWholeStars(Table& table, const char* hash, const uint8_t stars, const uint64_t pathHash,
-                                 bool& needExact) {
-  needExact = false;
-  if (hash == nullptr || !isHash(hash, strnlen(hash, HASH_LENGTH + 1)) || stars > MAX_STARS) return false;
+// BookOrbit's rating for the book as its reader API gives it (book-states, book details),
+// in quarter stars: whole stars, rounded half up, though BookOrbit keeps half stars. A
+// rating on the card that rounds to the same stars stays as it is: it is the exact one (a
+// half star given here). A fraction from the server is exact and taken as it is. A rating
+// still waiting to be sent stays. True when the table changed.
+inline bool takeServerQuarters(Table& table, const char* hash, const int64_t bookId, const uint8_t quarters,
+                               const uint64_t pathHash = 0) {
+  if (hash == nullptr || !isHash(hash, strnlen(hash, HASH_LENGTH + 1)) || quarters > MAX_QUARTERS) return false;
   const int found = find(table, hash);
-  if (found >= 0) {
+  if (found >= 0 && quarters % QUARTERS_PER_STAR == 0) {
     Entry& entry = table.entries[found];
-    if (entry.pending || roundedStars(entry.quarters) == stars) {
+    if (entry.pending || roundedStars(entry.quarters) == quarters / QUARTERS_PER_STAR) {
       const bool pathChanged = pathHash != 0 && entry.pathHash != pathHash;
+      const bool idChanged = !entry.pending && bookId != 0 && entry.bookId != bookId;
       if (pathChanged) entry.pathHash = pathHash;
-      needExact = !entry.pending && entry.checkExact;
-      return pathChanged;
+      if (idChanged) entry.bookId = bookId;
+      return pathChanged || idChanged;
     }
   }
-  const bool changed = takeServerRating(table, hash, 0, static_cast<uint8_t>(stars * QUARTERS_PER_STAR), pathHash);
-  const int entry = find(table, hash);
-  if (stars > 0 && entry >= 0) {
-    table.entries[entry].checkExact = true;
-    needExact = true;
-  }
-  return changed;
+  return takeServerRating(table, hash, bookId, quarters, pathHash);
 }
 
 // The rating a list shows for the book at this path hash, in quarter stars (0: none, or not
@@ -370,8 +334,8 @@ inline uint8_t quartersForPath(const Table& table, const uint64_t pathHash) {
   return 0;
 }
 
-// The star pickers: a press adds or takes away a quarter star; `whole` (a held button) goes
-// to the next whole star that way. Always within 0 to 5 stars.
+// The star pickers: a press adds or takes away half a star (STEP_QUARTERS); `whole` (a held
+// button) goes to the next whole star that way. Always within 0 to 5 stars.
 inline uint8_t stepQuarters(const uint8_t quarters, const bool more, const bool whole = false) {
   int next;
   if (whole) {
@@ -379,7 +343,9 @@ inline uint8_t stepQuarters(const uint8_t quarters, const bool more, const bool 
     next = more ? (star + 1) * QUARTERS_PER_STAR
                 : (quarters % QUARTERS_PER_STAR != 0 ? star : star - 1) * QUARTERS_PER_STAR;
   } else {
-    next = quarters + (more ? 1 : -1);
+    // From a quarter (an older rating), to the half star that way.
+    const int half = quarters / STEP_QUARTERS * STEP_QUARTERS;
+    next = more ? half + STEP_QUARTERS : (half == quarters ? half - STEP_QUARTERS : half);
   }
   if (next < 0) return 0;
   return next > MAX_QUARTERS ? MAX_QUARTERS : static_cast<uint8_t>(next);
@@ -426,8 +392,7 @@ void relocate(const std::string& oldPath, const std::string& newPath);
 void prepareSync(bool (*stop)());
 // The sleep sync's step, on its Wi-Fi: sends every rating still waiting, then brings
 // BookOrbit's ratings of the books on the card down (and the open book's, by its id, when
-// that fails), reading the exact value of a changed one from the book's details (a bounded
-// number per sync). `stop` (or nullptr) ends it between requests.
+// that fails). `stop` (or nullptr) ends it between requests.
 void syncWithBookOrbit(const std::string& openBookPath, bool (*stop)());
 
 }  // namespace BookRatings

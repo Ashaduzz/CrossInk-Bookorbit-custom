@@ -6,7 +6,7 @@
 
 // A book's rating as a row of five stars for a list row's value slot (ListItem::valueIcon)
 // and the Library grid's covers: outlined stars, filled from the left up to the rating, a
-// quarter star at a time (4.25 stars: four full stars and a quarter of the fifth). A book
+// quarter star at a time (3.5 stars: three full stars and half of the fourth). A book
 // with no rating shows five empty stars. The UI fonts have no star glyph, so the stars are
 // drawn once into small 1-bit bitmaps (~3.7 KB of static RAM, built only with
 // CROSSINK_APP_BOOK_RATINGS).

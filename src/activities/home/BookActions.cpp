@@ -105,9 +105,10 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
 
 std::vector<std::string> ratingOptions() {
   std::vector<std::string> options;
-  options.reserve(BookRatings::MAX_QUARTERS + 1);
+  options.reserve(BookRatings::MAX_QUARTERS / BookRatings::STEP_QUARTERS + 1);
   options.emplace_back(tr(STR_RATING_NONE));
-  for (uint8_t quarters = 1; quarters <= BookRatings::MAX_QUARTERS; ++quarters) {
+  for (uint8_t quarters = BookRatings::STEP_QUARTERS; quarters <= BookRatings::MAX_QUARTERS;
+       quarters += BookRatings::STEP_QUARTERS) {
     if (quarters == BookRatings::QUARTERS_PER_STAR) {
       options.emplace_back(tr(STR_RATING_ONE_STAR));
       continue;
@@ -124,15 +125,21 @@ std::vector<std::string> ratingOptions() {
 uint8_t savedRating(const std::string& fullPath) {
 #if CROSSINK_APP_BOOK_RATINGS
   const std::string hash = KOReaderDocumentId::calculate(fullPath);
-  if (BookRatings::isHash(hash.c_str(), hash.size())) return BookRatings::savedQuarters(hash);
+  if (BookRatings::isHash(hash.c_str(), hash.size())) {
+    // An older quarter-star rating opens on the half star above it.
+    return static_cast<uint8_t>((BookRatings::savedQuarters(hash) + BookRatings::STEP_QUARTERS - 1) /
+                                BookRatings::STEP_QUARTERS);
+  }
 #else
   (void)fullPath;
 #endif
   return 0;
 }
 
-bool saveRating(const GfxRenderer& renderer, const std::string& fullPath, const uint8_t quarters) {
+bool saveRating(const GfxRenderer& renderer, const std::string& fullPath, const uint8_t option) {
 #if CROSSINK_APP_BOOK_RATINGS
+  const uint8_t quarters =
+      static_cast<uint8_t>(std::min<unsigned>(option * BookRatings::STEP_QUARTERS, BookRatings::MAX_QUARTERS));
   const std::string hash = KOReaderDocumentId::calculate(fullPath);
   if (BookRatings::isHash(hash.c_str(), hash.size()) && BookRatings::saveQuarters(hash, fullPath, quarters)) {
     drawToast(renderer, tr(STR_EOB_RATING_SAVED));
@@ -141,7 +148,7 @@ bool saveRating(const GfxRenderer& renderer, const std::string& fullPath, const 
   LOG_ERR("BookActions", "Could not rate %s", fullPath.c_str());
 #else
   (void)fullPath;
-  (void)quarters;
+  (void)option;
 #endif
   drawToast(renderer, tr(STR_RATING_NOT_SAVED));
   return false;

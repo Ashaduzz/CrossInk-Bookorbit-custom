@@ -47,7 +47,7 @@ constexpr int QUARTERS_PER_STAR = 4;
 constexpr unsigned long WHOLE_STAR_HOLD_MS = 500;
 
 // Fills the part of the star outline (xs, ys) left of cutX, one scanline at a time: a partly
-// filled star of a quarter-star rating. Even-odd, as fillPolygon fills the whole star.
+// filled star of a half-star rating. Even-odd, as fillPolygon fills the whole star.
 void fillStarLeftOf(GfxRenderer& renderer, const int* xs, const int* ys, const int cutX) {
   int top = ys[0];
   int bottom = ys[0];
@@ -305,7 +305,7 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
   if (uiReady.load(std::memory_order_acquire)) {
     const fui::InputSnapshot snap = touchSnapshotFrom(input);
     if (ratingShown && snap.touchReleased) {
-      // A tap on a star rates the book at once: up to the quarter of the star tapped.
+      // A tap on a star rates the book at once: its left half gives half that star.
       const Layout at = layout();
       const int size = starSize();
       const int gap = size / 3;
@@ -315,8 +315,8 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
         const int within = (snap.touchX - left) % (size + gap);
         if (star < STAR_COUNT && within < size) {
           selector.store(-1, std::memory_order_relaxed);
-          const int quarter = std::min(QUARTERS_PER_STAR, within * QUARTERS_PER_STAR / size + 1);
-          quarters.store(static_cast<uint8_t>(star * QUARTERS_PER_STAR + quarter), std::memory_order_relaxed);
+          const int part = within * 2 < size ? BookRatings::STEP_QUARTERS : QUARTERS_PER_STAR;
+          quarters.store(static_cast<uint8_t>(star * QUARTERS_PER_STAR + part), std::memory_order_relaxed);
           saveStars();
           return Action::Redraw;
         }
@@ -335,22 +335,38 @@ EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputMana
 
   const int selectedIndex = selector.load(std::memory_order_relaxed);
   if (ratingShown && selectedIndex < 0) {
-    // The star row: Left and Right pick a quarter star at a time (held, a whole star), Confirm
+    // The star row: Left and Right pick half a star at a time (held, a whole star), Confirm
     // saves.
     if (input.wasReleased(MappedInputManager::Button::Confirm)) {
       saveStars();
       return Action::Redraw;
     }
-    const bool more = input.wasReleased(MappedInputManager::Button::Right);
-    if (more || input.wasReleased(MappedInputManager::Button::Left)) {
-      // 0 to 5 stars: no star is "no rating", which saving clears on BookOrbit too.
-      const bool whole = input.getHeldTime() >= WHOLE_STAR_HOLD_MS;
-      const uint8_t next = BookRatings::stepQuarters(quarters.load(std::memory_order_relaxed), more, whole);
-      quarters.store(next, std::memory_order_relaxed);
+    // 0 to 5 stars: no star is "no rating", which saving clears on BookOrbit too.
+    const auto step = [this](const bool more, const bool whole) {
+      quarters.store(BookRatings::stepQuarters(quarters.load(std::memory_order_relaxed), more, whole),
+                     std::memory_order_relaxed);
       starsSaved.store(false, std::memory_order_relaxed);
       ratingKept.store(false, std::memory_order_relaxed);
       // Back on the stars it had: the row asks again whether to keep them.
       askKeep.store(keepingRating(), std::memory_order_relaxed);
+    };
+    // Held: a whole star at once, and another every WHOLE_STAR_HOLD_MS; the release then adds
+    // nothing more.
+    const bool holdingMore = input.isPressed(MappedInputManager::Button::Right);
+    if (holdingMore || input.isPressed(MappedInputManager::Button::Left)) {
+      const auto due = static_cast<uint8_t>(std::min<unsigned long>(input.getHeldTime() / WHOLE_STAR_HOLD_MS, 255));
+      if (due > holdSteps) {
+        holdSteps = due;
+        step(holdingMore, true);
+        return Action::Redraw;
+      }
+    }
+    const bool more = input.wasReleased(MappedInputManager::Button::Right);
+    if (more || input.wasReleased(MappedInputManager::Button::Left)) {
+      const bool held = holdSteps > 0;
+      holdSteps = 0;
+      if (held) return Action::None;
+      step(more, false);
       return Action::Redraw;
     }
   }

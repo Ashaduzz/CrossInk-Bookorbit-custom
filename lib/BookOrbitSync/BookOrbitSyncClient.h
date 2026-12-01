@@ -144,9 +144,9 @@ class BookOrbitSyncClient {
   /**
    * Rate a book for this account (PUT /plugin/catalog/books/:bookId/rating, BookOrbit 2.0.1
    * and later), the call BookOrbit's own KOReader plugin makes. Ratings are per user. quarters
-   * is the rating in quarter stars, 1 to 20 (sent as 0.25 to 5; BookOrbit keeps the exact
-   * value), or 0 to clear the rating (sent as null). A book whose rating field is locked in its
-   * metadata keeps its rating: the server ignores the change and still answers 2xx.
+   * is the rating in quarter stars, 1 to 20, sent as 0.25 to 5: BookOrbit 3.11 keeps half stars
+   * and answers a quarter with HTTP 500, so callers send halves. 0 clears the rating (null). A book whose rating field
+   * is locked in its metadata keeps its rating: the server ignores the change and still answers 2xx.
    * @return OK on success, NOT_FOUND when the server has no such book, error code on failure
    */
   static Error setRating(int64_t bookId, uint8_t quarters);

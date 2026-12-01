@@ -589,7 +589,7 @@ bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBook
 
   outDetail.id = doc["id"] | bookId;
   outDetail.title = std::string(doc["title"] | "");
-  // null when unrated; BookOrbit keeps the exact value a reader sent (4.25), to a quarter star.
+  // null when unrated. BookOrbit keeps half stars but gives this rounded half up (4.5 is 5).
   outDetail.ratingQuarters = BookRatings::quartersFromRating(doc["rating"] | 0.0f);
   JsonArrayConst authors = doc["authors"].as<JsonArrayConst>();
   if (!authors.isNull() && authors.size() > 0) {

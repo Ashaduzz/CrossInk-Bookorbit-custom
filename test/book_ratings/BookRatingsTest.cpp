@@ -13,7 +13,6 @@ using BookRatings::Table;
 
 constexpr char HASH_A[] = "0123456789abcdef0123456789abcdef";
 constexpr char HASH_B[] = "fedcba9876543210fedcba9876543210";
-const std::string VERSION = std::string(BookRatings::VERSION_LINE) + "\n";
 
 std::string hashNumber(const size_t n) {
   char hash[BookRatings::HASH_LENGTH + 1];
@@ -33,19 +32,18 @@ std::string serialized(const Table& table) {
 }
 
 TEST(BookRatingsTest, ReadsAndWritesTheFile) {
-  const std::string text = VERSION + HASH_A + " 4.25 1 0\n" + HASH_B + " 2 0 1234567890123\r\n";
+  const std::string text = std::string(HASH_A) + " 4.5 1 0\n" + HASH_B + " 2 0 1234567890123\r\n";
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
   ASSERT_EQ(table->count, 2u);
   EXPECT_STREQ(table->entries[0].hash, HASH_A);
-  EXPECT_EQ(table->entries[0].quarters, 17);
+  EXPECT_EQ(table->entries[0].quarters, 18);
   EXPECT_TRUE(table->entries[0].pending);
   EXPECT_EQ(table->entries[0].bookId, 0);
   EXPECT_EQ(table->entries[1].quarters, 8);
   EXPECT_FALSE(table->entries[1].pending);
-  EXPECT_FALSE(table->entries[1].checkExact);
   EXPECT_EQ(table->entries[1].bookId, 1234567890123LL);
-  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4.25 1 0\n" + HASH_B + " 2 0 1234567890123\n");
+  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4.5 1 0\n" + HASH_B + " 2 0 1234567890123\n");
 }
 
 TEST(BookRatingsTest, QuarterStars) {
@@ -55,8 +53,9 @@ TEST(BookRatingsTest, QuarterStars) {
   EXPECT_STREQ(BookRatings::formatStars(10, text, sizeof(text)), "2.5");
   EXPECT_STREQ(BookRatings::formatStars(19, text, sizeof(text)), "4.75");
   EXPECT_STREQ(BookRatings::formatStars(20, text, sizeof(text)), "5");
-  const std::string lines = VERSION + HASH_A + " 0.5 0 1\n" + HASH_B + " 3.50 0 2\n" + HASH_A + " 3.75 0 3\n" + HASH_A +
-                            " 5.25 0 4\n" + HASH_A + " 3.3 0 5\n" + HASH_A + " 3. 0 6\n" + HASH_A + " .5 0 7\n";
+  const std::string lines = std::string(HASH_A) + " 0.5 0 1\n" + HASH_B + " 3.50 0 2\n" + HASH_A + " 3.75 0 3\n" +
+                            HASH_A + " 5.25 0 4\n" + HASH_A + " 3.3 0 5\n" + HASH_A + " 3. 0 6\n" + HASH_A +
+                            " .5 0 7\n";
   auto table = std::make_unique<Table>();
   BookRatings::parse(lines.c_str(), lines.size(), *table);
   ASSERT_EQ(table->count, 3u);  // past 5 stars, a fraction not in quarters, a bare dot: skipped
@@ -77,71 +76,48 @@ TEST(BookRatingsTest, QuarterStars) {
   EXPECT_EQ(BookRatings::roundedStars(10), 3);
   EXPECT_EQ(BookRatings::roundedStars(17), 4);
   EXPECT_EQ(BookRatings::roundedStars(19), 5);
+  // BookOrbit keeps half stars: a quarter goes as the half above it.
+  EXPECT_EQ(BookRatings::sendableQuarters(0), 0);
+  EXPECT_EQ(BookRatings::sendableQuarters(1), 2);
+  EXPECT_EQ(BookRatings::sendableQuarters(14), 14);
+  EXPECT_EQ(BookRatings::sendableQuarters(15), 16);
+  EXPECT_EQ(BookRatings::sendableQuarters(20), 20);
 }
 
-TEST(BookRatingsTest, AnOlderFileHasItsWholeStarsReadAgain) {
-  // Before quarter stars: no version line, and a whole star from BookOrbit may be its half
-  // star rounded. Those are marked to be read exactly; a rating still to be sent is ours.
-  const std::string text = std::string(HASH_A) + " 4 0 9\n" + HASH_B + " 3 1 0\n";
+TEST(BookRatingsTest, BookOrbitsWholeStarsKeepAHalfStarGivenHere) {
+  // BookOrbit keeps half stars but its reader API answers in whole stars, rounded half up.
   auto table = std::make_unique<Table>();
-  BookRatings::parse(text.c_str(), text.size(), *table);
-  ASSERT_EQ(table->count, 2u);
-  EXPECT_TRUE(table->entries[0].checkExact);
-  EXPECT_FALSE(table->entries[1].checkExact);
-  EXPECT_EQ(serialized(*table), std::string(HASH_A) + " 4 2 9\n" + HASH_B + " 3 1 0\n");
-  // Written back with the version line, it reads the same.
-  const std::string written = VERSION + serialized(*table);
-  BookRatings::parse(written.c_str(), written.size(), *table);
-  ASSERT_EQ(table->count, 2u);
-  EXPECT_TRUE(table->entries[0].checkExact);
-  EXPECT_TRUE(table->entries[1].pending);
-  // The exact value read: the mark goes.
-  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 9, 14));
-  EXPECT_FALSE(table->entries[0].checkExact);
-  EXPECT_EQ(table->entries[0].quarters, 14);
-}
-
-TEST(BookRatingsTest, WholeStarsFromBookOrbitKeepTheExactRating) {
-  auto table = std::make_unique<Table>();
-  bool needExact = false;
-  // Not on the card and rated there: taken in whole stars, the exact value to follow.
-  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
-  EXPECT_TRUE(needExact);
+  // Not on the card and rated there: taken in whole stars.
+  EXPECT_TRUE(BookRatings::takeServerQuarters(*table, HASH_A, 0, 16, 0x1));
   ASSERT_EQ(table->count, 1u);
   EXPECT_EQ(table->entries[0].quarters, 16);
-  EXPECT_TRUE(table->entries[0].checkExact);
-  // Still unread next time: asked for again.
-  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
-  EXPECT_TRUE(needExact);
-  // The exact 3.5, then BookOrbit's list says 4 again: 3.5 rounds to it, so it stays.
-  EXPECT_TRUE(BookRatings::takeServerRating(*table, HASH_A, 0, 14));
-  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_A, 4, 0x1, needExact));
-  EXPECT_FALSE(needExact);
+  // 3.5 given here and sent; BookOrbit then says 4: 3.5 rounds to it, so it stays.
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_A, 14, 0));
+  table->entries[0].pending = false;
+  EXPECT_FALSE(BookRatings::takeServerQuarters(*table, HASH_A, 0, 16, 0x1));
   EXPECT_EQ(table->entries[0].quarters, 14);
-  // Changed in BookOrbit to 2 (or 1.75): taken, and read exactly.
-  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 2, 0x1, needExact));
-  EXPECT_TRUE(needExact);
+  // The id it gives is recorded.
+  EXPECT_TRUE(BookRatings::takeServerQuarters(*table, HASH_A, 9, 16, 0x1));
+  EXPECT_EQ(table->entries[0].bookId, 9);
+  EXPECT_EQ(table->entries[0].quarters, 14);
+  // Changed in BookOrbit to 2: taken.
+  EXPECT_TRUE(BookRatings::takeServerQuarters(*table, HASH_A, 0, 8, 0x1));
   EXPECT_EQ(table->entries[0].quarters, 8);
-  // Cleared there: cleared here, nothing to read.
-  EXPECT_TRUE(BookRatings::takeServerWholeStars(*table, HASH_A, 0, 0x1, needExact));
-  EXPECT_FALSE(needExact);
+  // A fraction from the server is exact: taken as it is.
+  EXPECT_TRUE(BookRatings::takeServerQuarters(*table, HASH_A, 0, 10, 0x1));
+  EXPECT_EQ(table->entries[0].quarters, 10);
+  // Cleared there: cleared here.
+  EXPECT_TRUE(BookRatings::takeServerQuarters(*table, HASH_A, 0, 0, 0x1));
   EXPECT_EQ(table->entries[0].quarters, 0);
-  EXPECT_FALSE(table->entries[0].checkExact);
-  // A quarter star here rounds to none there: it stays.
-  ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 1, 0));
-  table->entries[1].pending = false;
-  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_B, 0, 0, needExact));
-  EXPECT_EQ(table->entries[1].quarters, 1);
-  // Rated here and not sent yet: ours is newer, whatever the list says.
-  ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 19, 0));
-  EXPECT_FALSE(BookRatings::takeServerWholeStars(*table, HASH_B, 1, 0, needExact));
-  EXPECT_FALSE(needExact);
-  EXPECT_EQ(table->entries[1].quarters, 19);
+  // Rated here and not sent yet: ours is newer, whatever BookOrbit says.
+  ASSERT_TRUE(BookRatings::rate(*table, HASH_B, 18, 0));
+  EXPECT_FALSE(BookRatings::takeServerQuarters(*table, HASH_B, 0, 4, 0));
+  EXPECT_EQ(table->entries[1].quarters, 18);
 }
 
 TEST(BookRatingsTest, KeepsTheBooksPathHash) {
   // Lines from before the path hash read as before; a path hash follows the id when known.
-  const std::string text = VERSION + HASH_A + " 4 1 0\n" + HASH_B + " 2 0 77 00ff00ff00ff00FF\n";
+  const std::string text = std::string(HASH_A) + " 4 1 0\n" + HASH_B + " 2 0 77 00ff00ff00ff00FF\n";
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
   ASSERT_EQ(table->count, 2u);
@@ -189,7 +165,7 @@ TEST(BookRatingsTest, ListShowsTheNewestRatingForAPlace) {
 
 TEST(BookRatingsTest, SkipsMalformedLines) {
   const std::string good = std::string(HASH_A) + " 3 0 7";
-  const std::string text = std::string("short 3 0 7\n") + HASH_B + " 6 0 7\n" + HASH_B + " 3 3 7\n" + HASH_B +
+  const std::string text = std::string("short 3 0 7\n") + HASH_B + " 6 0 7\n" + HASH_B + " 3 2 7\n" + HASH_B +
                            " 3 0 x\n" + HASH_B + " 3 0\n" + "zz" + std::string(30, '0') + " 3 0 7\n" + good;
   auto table = std::make_unique<Table>();
   BookRatings::parse(text.c_str(), text.size(), *table);
@@ -254,12 +230,15 @@ TEST(BookRatingsTest, ServerRatingNeverOverwritesOneWaitingToBeSent) {
 }
 
 TEST(BookRatingsTest, StarsStayWithinZeroToFive) {
-  // A press: a quarter star.
+  // A press: half a star.
   EXPECT_EQ(BookRatings::stepQuarters(0, false), 0);
-  EXPECT_EQ(BookRatings::stepQuarters(0, true), 1);
-  EXPECT_EQ(BookRatings::stepQuarters(19, true), 20);
+  EXPECT_EQ(BookRatings::stepQuarters(0, true), 2);
+  EXPECT_EQ(BookRatings::stepQuarters(18, true), 20);
   EXPECT_EQ(BookRatings::stepQuarters(20, true), 20);
-  EXPECT_EQ(BookRatings::stepQuarters(20, false), 19);
+  EXPECT_EQ(BookRatings::stepQuarters(20, false), 18);
+  // From an older quarter: to the half star that way.
+  EXPECT_EQ(BookRatings::stepQuarters(15, true), 16);
+  EXPECT_EQ(BookRatings::stepQuarters(15, false), 14);
   // Held: to the next whole star that way.
   EXPECT_EQ(BookRatings::stepQuarters(0, true, true), 4);
   EXPECT_EQ(BookRatings::stepQuarters(9, true, true), 12);
