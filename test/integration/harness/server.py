@@ -63,6 +63,9 @@ FRESH_BOOK = {
     "home_most_read": 78,
     "home_finished_latest": 79,
     "home_finished_earlier": 80,
+    "home_rate_these": 84,
+    "home_favourite_best": 85,
+    "home_favourite_next": 86,
 }
 
 

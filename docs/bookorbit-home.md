@@ -232,6 +232,9 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Reading speed | Pages an hour over all your reading and in the current book, how the book compares with your usual pace, and its seconds per page. Selecting it opens Reading Stats. |
 | Finished this year | How many books you finished this year (BookOrbit's count when it knows more), with the latest of them and the day each was finished. Selecting a book opens it. |
 | Most read | The books in your recent list with the most reading time, up to five, with their time. Selecting a book opens it. |
+| Rate these | Finished books in your recent list that have no rating yet, up to five, and how many there are. Selecting one opens the star picker; once rated, it leaves the list. |
+| Your favourites | Your highest-rated books on the card, up to five, with their stars. Selecting one opens it. |
+| Ratings summary | How many books on the card are rated, their average, and a chart of how many got each number of stars (a half star counts with the star above it). |
 | Next badge | The server's next badge and how far along you are. |
 | Discover, Recently added, Want to Read, Collection, SmartScope | A shelf of your BookOrbit library, with its covers. |
 | Catalog | The server's catalog, with links to its authors and series in the larger sizes. |

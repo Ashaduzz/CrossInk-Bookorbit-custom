@@ -27,3 +27,6 @@ home_download = download
 home_pin = pin
 home_words = vocabulary
 home_chart = chart-bar
+home_star = star
+home_heart = heart
+home_stars = stars

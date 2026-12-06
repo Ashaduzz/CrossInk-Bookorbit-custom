@@ -29,6 +29,10 @@ const BookOrbitHomeWidget& thisMonth();
 const BookOrbitHomeWidget& readingSpeed();
 const BookOrbitHomeWidget& finishedThisYear();
 const BookOrbitHomeWidget& mostRead();
+// ratings/: the stars given to the books on the card.
+const BookOrbitHomeWidget& rateThese();
+const BookOrbitHomeWidget& favourites();
+const BookOrbitHomeWidget& ratingsSummary();
 // library/: the server's books, what the card holds, and the sync that links them.
 const BookOrbitHomeWidget& shelf();
 const BookOrbitHomeWidget& catalog();

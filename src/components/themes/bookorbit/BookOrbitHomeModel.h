@@ -68,6 +68,11 @@ class BookOrbitHomeModel {
   // The recent books' own stats, for the tiles that rank them: load() leaves them unread.
   void loadRecentStats();
 
+  // The ratings on the card, for the ratings tiles: load() leaves them unread. favourites
+  // also finds the highest-rated books in the Library index, toRate the finished recent
+  // books with no rating.
+  void loadRatings(bool favourites, bool toRate);
+
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
   // Where the snapshot keeps the shelf listing that source; -1 before a sync fetched it.
@@ -142,6 +147,25 @@ class BookOrbitHomeModel {
     uint16_t finishedThisYear = 0;  // all of them, past the kRanked shown
   };
   RecentStats recentStats;
+
+  // What loadRatings() read. Quarters are BookRatings' quarter stars, 0 to 20.
+  struct Ratings {
+    static constexpr int kListed = 5;
+    struct Book {
+      std::string path;
+      std::string title;
+      uint8_t quarters = 0;
+    };
+    uint16_t rated = 0;          // every rated book on the card
+    uint32_t quarterSum = 0;     // for the average
+    uint16_t byStars[5] = {};    // 1 to 5 stars, a half star counted with the star above
+    uint8_t favouriteCount = 0;  // highest first
+    Book favourites[kListed];
+    uint8_t toRateCount = 0;   // finished recent books with no rating, most recent first
+    uint16_t toRateTotal = 0;  // all of them, past the kListed listed
+    Book toRate[kListed];
+  };
+  Ratings ratings;
 
  private:
   void computeRows();

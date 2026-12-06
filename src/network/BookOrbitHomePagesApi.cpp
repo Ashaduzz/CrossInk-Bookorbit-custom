@@ -13,6 +13,7 @@
 #include <cstring>
 #include <vector>
 
+#include "AppCapabilities.h"
 #include "BookOrbitHomePagesStore.h"
 #include "BookOrbitHomeStore.h"
 #include "CrossPointSettings.h"
@@ -391,6 +392,12 @@ void sendPages(WebServer& server, const bool canPreview, const bool canRefresh) 
   json.append("],\"widgets\":[");
   for (int widget = 0; widget < static_cast<int>(Widget::Count); widget++) {
     if (static_cast<Widget>(widget) == Widget::Shelf) continue;
+#if !CROSSINK_APP_BOOK_RATINGS
+    // Only the boards that keep ratings can show them.
+    if (static_cast<Widget>(widget) >= Widget::RateThese && static_cast<Widget>(widget) <= Widget::RatingsSummary) {
+      continue;
+    }
+#endif
     json.append(widget > 0 ? ",{\"id\":" : "{\"id\":");
     appendNumber(json, static_cast<unsigned>(widget));
     json.append(",\"name\":");

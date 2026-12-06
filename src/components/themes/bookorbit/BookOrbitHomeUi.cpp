@@ -94,6 +94,9 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   bool showsBook = false;
   bool showsSeries = false;
   bool showsRecent = false;
+  bool showsRatings = false;
+  bool showsFavourites = false;
+  bool showsToRate = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
@@ -107,12 +110,16 @@ void BookOrbitHomeUi::layOut(const Source& source) {
                   widget == Widget::WordsLookedUp || widget == Widget::NextInSeries;
       showsSeries = showsSeries || widget == Widget::NextInSeries;
       showsRecent = showsRecent || widget == Widget::FinishedThisYear || widget == Widget::MostRead;
+      showsFavourites = showsFavourites || widget == Widget::Favourites;
+      showsToRate = showsToRate || widget == Widget::RateThese;
+      showsRatings = showsRatings || showsFavourites || showsToRate || widget == Widget::RatingsSummary;
     }
   }
   if (showsCard) model.loadCard();
   if (showsDevice) model.loadDevice();
   if (showsBook) model.loadCurrentBook(showsSeries);
   if (showsRecent) model.loadRecentStats();
+  if (showsRatings) model.loadRatings(showsFavourites, showsToRate);
 
   buildStops();
   repaintRequested = true;

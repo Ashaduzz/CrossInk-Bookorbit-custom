@@ -21,6 +21,8 @@
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/PeekPage.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
+#include "network/BookRatings.h"
 #include "network/FirmwareVersion.h"
 #include "network/UpdateNotice.h"
 #include "util/BookContentId.h"
@@ -353,6 +355,83 @@ void BookOrbitHomeModel::loadRecentStats() {
   }
   LOG_INF("HOME", "Home recent stats: most read %u, finished this year %u",
           static_cast<unsigned>(recentStats.mostReadCount), static_cast<unsigned>(recentStats.finishedThisYear));
+}
+
+void BookOrbitHomeModel::loadRatings(const bool favourites, const bool toRate) {
+  ratings = Ratings{};
+#if CROSSINK_APP_BOOK_RATINGS
+  // ~28 KB on the heap while Home opens, freed when this returns.
+  BookRatings::ListStars stars;
+  stars.reload();
+  const BookRatings::Table* table = stars.loaded();
+  if (table == nullptr) return;
+
+  // The rated books, best first, then the most recently rated: the candidates for the list.
+  constexpr int kCandidates = Ratings::kListed + 3;
+  const BookRatings::Entry* best[kCandidates] = {};
+  int bestCount = 0;
+  for (size_t i = table->count; i > 0; i--) {
+    const BookRatings::Entry& entry = table->entries[i - 1];
+    if (entry.quarters == 0) continue;
+    ratings.rated++;
+    ratings.quarterSum += entry.quarters;
+    const uint8_t whole = BookRatings::roundedStars(entry.quarters);
+    if (whole >= 1 && whole <= 5) ratings.byStars[whole - 1]++;
+    if (!favourites || entry.pathHash == 0) continue;
+    int at = bestCount;
+    while (at > 0 && best[at - 1]->quarters < entry.quarters) at--;
+    if (at >= kCandidates) continue;
+    for (int j = std::min(bestCount, kCandidates - 1); j > at; j--) best[j] = best[j - 1];
+    best[at] = &entry;
+    if (bestCount < kCandidates) bestCount++;
+  }
+
+  // Their titles and paths, from one pass over the Library index; a book no longer on the
+  // card is left out.
+  if (bestCount > 0 && Storage.exists(library::libraryIndexPath())) {
+    library::LibraryIndexFile index;
+    if (index.open(library::libraryIndexPath())) {
+      Ratings::Book found[kCandidates];
+      int foundCount = 0;
+      library::ClixRecord record{};
+      std::string author;
+      for (uint16_t ordinal = 0; ordinal < index.bookCount() && foundCount < bestCount; ordinal++) {
+        uint64_t pathHash = 0;
+        if (!index.readRecord(ordinal, record) || !index.readPathHash(record, pathHash)) continue;
+        for (int c = 0; c < bestCount; c++) {
+          if (best[c]->pathHash != pathHash || !found[c].path.empty()) continue;
+          if (index.readPath(record, found[c].path)) {
+            index.readDisplayText(record, found[c].title, author);
+            found[c].quarters = best[c]->quarters;
+            foundCount++;
+          }
+          break;
+        }
+      }
+      for (int c = 0; c < bestCount && ratings.favouriteCount < Ratings::kListed; c++) {
+        if (!found[c].path.empty()) ratings.favourites[ratings.favouriteCount++] = std::move(found[c]);
+      }
+    }
+  }
+
+  // Finished books in the recent list with no rating yet: one small stats file a book.
+  if (toRate) {
+    for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
+      if (!FsHelpers::hasEpubExtension(book.path) || stars.quartersForBook(book.path) != 0) continue;
+      if (!RecentBookData::loadStats(book).isCompleted) continue;
+      ratings.toRateTotal++;
+      if (ratings.toRateCount >= Ratings::kListed) continue;
+      Ratings::Book& listed = ratings.toRate[ratings.toRateCount++];
+      listed.path = book.path;
+      listed.title = BookOrbitHomeText::bookTitle(book);
+    }
+  }
+  LOG_INF("HOME", "Home ratings: %u rated, %u favourites, %u to rate", static_cast<unsigned>(ratings.rated),
+          static_cast<unsigned>(ratings.favouriteCount), static_cast<unsigned>(ratings.toRateTotal));
+#else
+  (void)favourites;
+  (void)toRate;
+#endif
 }
 
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {

@@ -114,6 +114,7 @@ class HomeActivity final : public Activity {
   const HomeMenuItem initialMenuItem;
   std::string initialBookPath;
 
+  void promptRateBook(const std::string& path);
   void onSelectBook(const std::string& path);
   void onFileBrowserOpen();
   void onContinueReading();

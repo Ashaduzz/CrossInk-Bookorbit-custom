@@ -68,6 +68,14 @@ class BookOrbitHomeUi final {
   const BookOrbitHomeBook* catalogBook(const int arg) const { return model.catalogBook(arg); }
   // Where the current book's series goes next on the card; empty when it goes nowhere there.
   const std::string& nextInSeriesPath() const { return model.book.nextPath; }
+  // The book behind a RateBook or OpenRatedBook stop; empty when there is none.
+  const std::string& ratedBookPath(const Stop& stop) const {
+    static const std::string kNone;
+    const auto& r = model.ratings;
+    if (stop.action == Action::RateBook && stop.arg < r.toRateCount) return r.toRate[stop.arg].path;
+    if (stop.action == Action::OpenRatedBook && stop.arg < r.favouriteCount) return r.favourites[stop.arg].path;
+    return kNone;
+  }
 
   // The shelves the shown pages list and the covers they draw, at which sizes. Rescaling
   // a dithered 1-bit image aliases badly, so thumbnails are generated at each of them.

@@ -74,6 +74,12 @@ const BookOrbitHomeWidget* find(const BookOrbitHomePages::Widget widget) {
       return &finishedThisYear();
     case Widget::MostRead:
       return &mostRead();
+    case Widget::RateThese:
+      return &rateThese();
+    case Widget::Favourites:
+      return &favourites();
+    case Widget::RatingsSummary:
+      return &ratingsSummary();
   }
   return nullptr;
 }
