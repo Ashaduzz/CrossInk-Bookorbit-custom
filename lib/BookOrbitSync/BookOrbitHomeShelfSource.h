@@ -21,7 +21,7 @@ constexpr int BOOKORBIT_HOME_SHELF_KIND_COUNT = 6;
 // The kind a saved shelf lists on this board. Where Download Missing Books fills "Just
 // downloaded", it stands in for "Recently added", which the picker no longer offers; the C3
 // reads it back as "Recently added".
-inline BookOrbitHomeShelfKind homeShelfKindOnThisBoard(const BookOrbitHomeShelfKind kind) {
+constexpr BookOrbitHomeShelfKind homeShelfKindOnThisBoard(const BookOrbitHomeShelfKind kind) {
 #if CROSSINK_APP_NEW_BOOKS_SHELF
   if (kind == BookOrbitHomeShelfKind::RECENTLY_ADDED) return BookOrbitHomeShelfKind::NEW_ON_READER;
 #else

@@ -36,6 +36,7 @@ PAGES = {
     "files":    ("FilesPageHtml",    "Files - Little Library",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
     "settings": ("SettingsPageHtml", "Settings - Little Library", "settings", '<script src="/plugin-host.js"></script>'),
     "fonts":    ("FontsPageHtml",    "Fonts - Little Library",           "fonts",    ""),
+    "home-pages": ("HomePagesPageHtml", "Home Screen - Little Library", "homescreen", ""),
 }
 
 PRESERVE_TAGS = "pre|code|textarea|script|style"
@@ -149,7 +150,7 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
     values = {
         "title": title, "v": v, "head_extra": head_extra,
         "styles": page_css, "body": page_html, "script": script,
-        "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "",
+        "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "", "cls_homescreen": "",
     }
     values[f"cls_{active}"] = ' class="active"'
     html = minify_html(render(base, values))

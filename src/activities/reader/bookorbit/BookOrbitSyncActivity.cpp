@@ -44,7 +44,7 @@
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
-#include "components/themes/bookorbit/BookOrbitHomeLayout.h"
+#include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
 #include "network/BookOrbitAutoDownload.h"
 #include "network/BookRatings.h"
@@ -348,9 +348,17 @@ void BookOrbitSyncActivity::runSleepSync() {
   const bool homeShown = wifiConnectedForSleepSync && bookOrbitHome;
   const bool refreshHome = homeShown && state != SYNC_FAILED;
   if (homeShown && !refreshHome) LOG_INF("BookOrbit", "Sleep sync failed: the Home snapshot stays as it was");
-  const auto homeCoverSizes = BookOrbitHomeLayout::coverSizes(renderer);
+  // On the heap: the loop task's stack holds the TLS session. The "Just downloaded" shelf
+  // needs it even when the snapshot itself stays as it was.
+  const std::unique_ptr<BookOrbitHomeStore::CoverPlan> homeCovers =
+      homeShown ? makeUniqueNoThrow<BookOrbitHomeStore::CoverPlan>() : nullptr;
+  if (homeShown && !homeCovers) LOG_ERR("BookOrbit", "Cannot allocate the Home plan: the snapshot waits");
+  const bool planned = homeCovers != nullptr;
+  if (planned) BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *homeCovers);
   bool newBooksShelfRefreshed = false;
-  if (refreshHome && !sleepSyncWakeRequested()) BookOrbitHomeStore::refresh(&sleepSyncWakeRequested, homeCoverSizes);
+  if (refreshHome && planned && !sleepSyncWakeRequested()) {
+    BookOrbitHomeStore::refresh(&sleepSyncWakeRequested, *homeCovers);
+  }
   if (refreshHome && !sleepSyncWakeRequested()) BookOrbitDeviceScan::run(&sleepSyncWakeRequested);
 #if CROSSINK_APP_SLEEP_UPDATE_CHECK
   // The quiet update check, before the downloads so a long download never crowds it out.
@@ -371,13 +379,13 @@ void BookOrbitSyncActivity::runSleepSync() {
     if (downloads.downloaded > 0) library::invalidateLibraryIndex();
     // The "Just downloaded" shelf is this device's own list: it takes in the new books even
     // when the open book's sync failed and the rest of the snapshot stays as it was.
-    if (homeShown && downloads.downloaded > 0 && !sleepSyncWakeRequested()) {
-      newBooksShelfRefreshed = BookOrbitHomeStore::refreshNewBooksShelf(&sleepSyncWakeRequested, homeCoverSizes);
+    if (planned && downloads.downloaded > 0 && !sleepSyncWakeRequested()) {
+      newBooksShelfRefreshed = BookOrbitHomeStore::refreshNewBooksShelf(&sleepSyncWakeRequested, *homeCovers);
     }
   }
   SavedWifiConnect::disconnect();
-  if ((refreshHome || newBooksShelfRefreshed) && !sleepSyncWakeRequested()) {
-    BookOrbitHomeStore::decodePendingCovers(&sleepSyncWakeRequested, homeCoverSizes);
+  if (planned && (refreshHome || newBooksShelfRefreshed) && !sleepSyncWakeRequested()) {
+    BookOrbitHomeStore::decodePendingCovers(&sleepSyncWakeRequested, *homeCovers);
   }
   // Offline, behind the sleep screen: the Library index and the newest books' first-open
   // work (book.bin, CSS, Home thumbs), so neither waits on a "Loading" screen later.
