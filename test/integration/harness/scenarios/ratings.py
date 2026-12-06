@@ -121,7 +121,7 @@ def scenario_book_rating_prefilled_from_bookorbit() -> None:
     try:
         with sd_card(manifest) as fs:
             fs.enable_sync_on_sleep()
-            sim_path = fs.open_book(book, progress=(2, 0, 10))
+            fs.open_book(book, progress=(2, 0, 10))
             output = sleep_sync(fs)
             assert (f"Rating from BookOrbit: {book['hash']}, 4 stars" in output
                     or f"Rating from BookOrbit: book {book_id}, 4 stars" in output), \
@@ -130,7 +130,8 @@ def scenario_book_rating_prefilled_from_bookorbit() -> None:
             assert line is not None and line.split()[1:3] == ["4", "0"], \
                 f"the rating was not kept on the card: {line!r}"
 
-            finished(fs, sim_path)
+            # The sleep sync's device scan files the book where the catalog would put it.
+            finished(fs, only_book_path(fs))
             output = run_simulator(fs, "9000:LEFT:120;10500:CONFIRM:120;12500:QUIT", choice="none",
                                    timeout_s=RUN_TIMEOUT_S, wake_into_reader=True)
             assert "Rate this book: 4 stars on the card" in output, \

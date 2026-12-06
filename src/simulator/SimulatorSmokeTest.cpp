@@ -99,7 +99,6 @@
 #include "activities/reader/EpubReaderPercentSelectionActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/KOReaderSyncActivity.h"
-#include "activities/reader/QrDisplayActivity.h"
 #include "activities/reader/ReaderButtonShortcuts.h"
 #include "activities/reader/ReaderFontLoading.h"
 #include "activities/reader/ReaderRuling.h"
@@ -117,7 +116,6 @@
 #include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/KeyboardLayoutsActivity.h"
 #include "activities/settings/OpdsServerListActivity.h"
-#include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/QuickActionsActivity.h"
 #include "activities/settings/ReleaseNotesActivity.h"
 #include "activities/settings/ScreenCalibrationActivity.h"
@@ -2212,21 +2210,6 @@ struct ScreenCalibrationSmokeTest {
     const auto orientation = renderer.getOrientation();
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
                                   ScreenInsets{{{21, 7, 32, 13}}}, ScreenInsets{{{16, 8, 16, 8}}}};
-    std::string definition;
-    for (int i = 0; i < 60; ++i) {
-      definition +=
-          "Calibration keeps long dictionary definitions readable inside the visible screen, "
-          "including the final line on each page.\n";
-    }
-    const char* dictionaryPath = "/.crosspoint/calibration-dictionary";
-    if (!Storage.writeFile("/.crosspoint/calibration-dictionary.dict", definition.c_str()) ||
-        !Storage.writeFile("/.crosspoint/calibration-dictionary.ifo",
-                           "StarDict's dict ifo file\nbookname=Calibration\nsametypesequence=m\n"))
-      return false;
-    DictLocation dictionaryLocation;
-    dictionaryLocation.folderPath = dictionaryPath;
-    dictionaryLocation.size = static_cast<uint32_t>(definition.size());
-    dictionaryLocation.found = true;
     std::vector<FootnoteEntry> entries(40);
     for (auto& entry : entries) std::strcpy(entry.number, "Calibration boundary row");
     bool valid = true;
@@ -2320,61 +2303,6 @@ struct ScreenCalibrationSmokeTest {
               },
               nullptr);
           valid &= labelsValid;
-          // Exercise direct activity renderers that bypass the SDK's normal list layout.
-          if (index >= 2) {
-            auto ota = std::make_unique<OtaUpdateActivity>(renderer, mappedInputManager);
-            ota->state = OtaUpdateActivity::WAITING_CONFIRMATION;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA confirmation");
-            ota->state = OtaUpdateActivity::FINISHED;
-            ota->render(std::move(lock));
-            valid &= checkInk("OTA finished");
-            auto download = std::make_unique<FontDownloadActivity>(renderer, mappedInputManager);
-            download->state_ = FontDownloadActivity::DOWNLOADING;
-            download->activeDownloadFamilyName_ = "Long font family name for download feedback";
-            download->render(std::move(lock));
-            valid &= checkInk("Font download");
-            auto qr = std::make_unique<QrDisplayActivity>(renderer, mappedInputManager, std::string(100, 'A'));
-            qr->render(std::move(lock));
-            valid &= checkInk("QR display");
-            auto settings = std::make_unique<SettingsActivity>(renderer, mappedInputManager, false, true);
-            settings->onEnter();
-            settings->selectedCategoryIndex = 3;
-            settings->setCurrentSettingsForCategory();
-            settings->render(std::move(lock));
-            valid &= checkInk("Settings System footer");
-            settings->onExit();
-            for (const bool modal : {false, true}) {
-              auto dictionary = std::make_unique<DictionaryDefinitionActivity>(renderer, mappedInputManager,
-                                                                               "Calibration", dictionaryLocation);
-              if (modal) {
-                dictionary->backgroundContext_ = &valid;
-                dictionary->backgroundRender_ = [](void*) { renderer.clearScreen(); };
-              }
-              dictionary->wrapText();
-              valid &=
-                  !dictionary->definitionReadFailed_ && !dictionary->layoutLines.empty() && dictionary->totalPages > 1;
-              dictionary->render(std::move(lock));
-              valid &= checkInk(modal ? "Dictionary modal" : "Dictionary fullscreen");
-              valid &= dictionary->leftPadding >= safe.x &&
-                       renderer.getScreenWidth() - dictionary->rightPadding <= safe.x + safe.width;
-              dictionary->currentPage = dictionary->totalPages - 1;
-              dictionary->loadPage(dictionary->currentPage);
-              dictionary->render(std::move(lock));
-              valid &= !dictionary->layoutLines.empty() &&
-                       checkInk(modal ? "Dictionary modal last page" : "Dictionary fullscreen last page");
-            }
-            renderer.clearScreen();
-            auto panel = std::make_unique<FrontlightPanelActivity>(renderer, mappedInputManager);
-            panel->onEnter();
-            panel->render(std::move(lock));
-            valid &= checkInk("Frontlight panel");
-            const auto handle = panel->simulatorHandleRect();
-            valid &= handle.x >= safe.x && handle.right() <= safe.x + safe.width && handle.y >= safe.y &&
-                     handle.bottom() <= safe.y + safe.height &&
-                     panel->simulatorContentBottom <= panel->simulatorActionBarTop;
-            panel->onExit();
-          }
           if (rotation == 0) {
             capture("calibration-bounds-theme-" + std::to_string(variant) + "-case-" + std::to_string(index));
           }

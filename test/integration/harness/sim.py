@@ -352,8 +352,9 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
     return [f"{start_ms + i * step_ms}:{key}" for i in range(count)]
 
 
-# Home menu -> BookOrbit catalog, from a boot with no open book.
-TO_CATALOG = ["6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
+# BookOrbit Home -> its menu (Back) -> BookOrbit catalog, the menu's third entry after
+# Library and Browse Files, from a boot with no open book.
+TO_CATALOG = ["5000:BACK", "6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
 # The catalog's root -> All Books, its second row. Its first page looks its books up in the
 # download index.
 TO_ALL_BOOKS = TO_CATALOG + ["11000:DOWN", "13450:CONFIRM"]
