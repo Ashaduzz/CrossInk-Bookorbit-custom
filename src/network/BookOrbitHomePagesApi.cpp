@@ -21,7 +21,6 @@
 #include "WebJsonWriter.h"
 #include "activities/RenderLock.h"
 #include "activities/reader/GlobalReadingStats.h"
-#include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/BookOrbitHomeUi.h"
@@ -343,9 +342,7 @@ void sendPages(WebServer& server, const bool canPreview, const bool canRefresh) 
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "application/json", "");
   WebJsonWriter json(server);
-  json.append("{\"theme\":");
-  json.append(UITheme::hasBookOrbitHome() ? "true" : "false");
-  json.append(",\"preview\":");
+  json.append("{\"preview\":");
   json.append(canPreview ? "true" : "false");
   json.append(",\"refresh\":");
   json.append(canRefresh && BOOKORBIT_STORE.hasCredentials() ? "true" : "false");

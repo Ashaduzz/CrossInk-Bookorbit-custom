@@ -129,7 +129,6 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
-#include "components/CoverGridHomeUi.h"
 #include "components/HeaderDate.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -143,6 +142,9 @@
 #include "sync/SyncState.h"
 #include "util/ButtonShortcutController.h"
 #include "util/Dictionary.h"
+
+// BookOrbit Home is the only Home theme, so the per-theme passes below run once.
+constexpr uint8_t kHomeThemeCount = 1;
 
 extern ActivityManager activityManager;
 extern GfxRenderer renderer;
@@ -631,14 +633,11 @@ struct ReaderDrawerLayoutSmokeTest {
   static bool verifySettingsBackZones(RenderLock& lock, const Capture& capture) {
     const auto savedOrientation = renderer.getOrientation();
     const auto savedInsets = renderer.getViewableInsets();
-    const auto savedTheme = SETTINGS.uiTheme;
     const auto savedScale = SETTINGS.uiScale;
     const auto savedStatusSize = SETTINGS.displayStatusBarTextSize;
     bool valid = true;
     unsigned cases = 0;
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
+    for (uint8_t theme = 0; theme < kHomeThemeCount; ++theme) {
       for (unsigned orientation = 0; orientation < 4; ++orientation) {
         for (uint8_t scale = 0; scale < CrossPointSettings::UI_SCALE_COUNT; ++scale) {
           SETTINGS.uiScale = scale;
@@ -739,7 +738,7 @@ struct ReaderDrawerLayoutSmokeTest {
                         orientation, scale, statusSize);
                 valid = false;
               }
-              if (scale == 0 && statusSize == 0 && theme == CrossPointSettings::DASHBOARD) {
+              if (scale == 0 && statusSize == 0) {
                 capture(std::string("back-header-") + name + "-orientation-" + std::to_string(orientation));
               }
               screen.onExit();
@@ -796,7 +795,6 @@ struct ReaderDrawerLayoutSmokeTest {
         }
       }
     }
-    SETTINGS.uiTheme = savedTheme;
     SETTINGS.uiScale = savedScale;
     SETTINGS.displayStatusBarTextSize = savedStatusSize;
     UITheme::getInstance().reload();
@@ -1832,7 +1830,6 @@ struct ScreenCalibrationSmokeTest {
   static bool themeArtwork(const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto originalInsets = renderer.getViewableInsets();
     const auto originalOrientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
     const auto originalTracking = SETTINGS.trackReadingStats;
     bool valid = legacyIconPixels();
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{32, 0, 32, 32}}},
@@ -1844,7 +1841,7 @@ struct ScreenCalibrationSmokeTest {
     Epub epub(book.path, "/.crosspoint");
     Storage.mkdir(epub.getCachePath().c_str());
     if (!themeCoverFixture(epub, MinimalMetrics::homeCoverImageWidth, MinimalMetrics::homeCoverImageHeight) ||
-        !themeCoverFixture(epub, DashboardMetrics::homeCoverImageWidth, DashboardMetrics::homeCoverImageHeight))
+        !themeCoverFixture(epub, DashboardMetrics::coverImageWidth, DashboardMetrics::coverImageHeight))
       return false;
     BookReadingStats stats{};
     stats.totalReadingSeconds = 123456789;
@@ -1854,10 +1851,10 @@ struct ScreenCalibrationSmokeTest {
     global.totalReadingSeconds = 123456789;
     global.completedBooks = 12345;
     MinimalTheme minimal;
-    DashboardTheme dashboard;
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
+    DashboardTheme dashboardTheme;
+    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
+    for (const bool dashboard : {false, true}) {
+      const int theme = dashboard ? 1 : 0;
       for (unsigned index = 0; index < 4; ++index) {
         renderer.setViewableInsets(cases[index]);
         for (unsigned rotation = 0; rotation < 4; ++rotation) {
@@ -1878,20 +1875,19 @@ struct ScreenCalibrationSmokeTest {
             }
             return ink > 100;
           };
-          const auto homeCover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getHomeCoverRect(renderer)
-                                                                        : MinimalTheme::getHomeCoverRect(renderer);
-          const auto sleepCover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getSleepCoverRect(renderer)
-                                                                         : MinimalTheme::getSleepCoverRect(renderer);
+          const auto homeCover = MinimalTheme::getHomeCoverRect(renderer);
+          const auto sleepCover =
+              dashboard ? DashboardTheme::getSleepCoverRect(renderer) : MinimalTheme::getSleepCoverRect(renderer);
           const auto statsCover = MinimalTheme::getSleepCoverRect(renderer, true);
-          if (!themeCoverFixture(epub, homeCover.width, homeCover.height, true) ||
+          if ((!dashboard && !themeCoverFixture(epub, homeCover.width, homeCover.height, true)) ||
               !themeCoverFixture(epub, sleepCover.width, sleepCover.height, true) ||
-              (theme == CrossPointSettings::MINIMAL &&
-               !themeCoverFixture(epub, statsCover.width, statsCover.height, true)))
+              (!dashboard && !themeCoverFixture(epub, statsCover.width, statsCover.height, true)))
             return false;
           for (const bool tracking : {false, true}) {
             SETTINGS.trackReadingStats = tracking;
             uint64_t missingCoverHash = 0;
             for (const int coverMode : {0, 1, 2}) {
+              if (dashboard) break;
               const bool empty = coverMode == 2;
               book.coverBmpPath = coverMode == 1 ? "/calibration-cover.bmp" : "";
               renderer.clearScreen();
@@ -1918,7 +1914,7 @@ struct ScreenCalibrationSmokeTest {
             }
             book.coverBmpPath = "/calibration-cover.bmp";
             for (const bool inverted : {false, true}) {
-              if (theme == CrossPointSettings::MINIMAL) {
+              if (!dashboard) {
                 minimal.drawSleepScreen(renderer, book, &stats, 42.0f, inverted);
                 valid &= check("minimal-sleep", !inverted, false);
                 valid &= coverPixels(sleepCover);
@@ -1926,20 +1922,20 @@ struct ScreenCalibrationSmokeTest {
                 valid &= check("minimal-stats-sleep", !inverted, false);
                 valid &= coverPixels(statsCover);
               } else {
-                dashboard.drawSleepScreen(renderer, book, &stats, &global, 42.0f, "Chapter title", inverted);
+                dashboardTheme.drawSleepScreen(renderer, book, &stats, &global, 42.0f, "Chapter title", inverted);
                 valid &= check("dashboard-sleep", !inverted, false);
                 valid &= coverPixels(sleepCover);
               }
               if (tracking && rotation == 0 && index == 2)
                 capture("calibrated-sleep-" + std::to_string(theme) + (inverted ? "-inverted" : ""));
               if (tracking && !inverted && index == 2 &&
-                  ((theme == CrossPointSettings::MINIMAL && gpio.deviceIsX3() && rotation == 3) ||
-                   (theme == CrossPointSettings::DASHBOARD && rotation == 2)))
+                  ((!dashboard && gpio.deviceIsX3() && rotation == 3) || (dashboard && rotation == 2)))
                 capture("calibrated-sleep-rotated-" + std::to_string(theme));
             }
           }
         }
       }
+      if (dashboard) continue;
       // Home can remain alive while its drawer opens Settings. Restoring its
       // retained cover after a stats toggle must equal a completely fresh draw.
       renderer.setOrientation(GfxRenderer::Portrait);
@@ -1948,8 +1944,7 @@ struct ScreenCalibrationSmokeTest {
       const auto& metrics = UITheme::getInstance().getMetrics();
       const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
       const Rect content{safe.x, top, safe.width, metrics.homeCoverTileHeight};
-      const auto cover = theme == CrossPointSettings::DASHBOARD ? DashboardTheme::getHomeCoverRect(renderer)
-                                                                : MinimalTheme::getHomeCoverRect(renderer);
+      const auto cover = MinimalTheme::getHomeCoverRect(renderer);
       if (!themeCoverFixture(epub, cover.width, cover.height, true)) return false;
       std::vector<uint8_t> coverBuffer(renderer.getBufferSize());
       bool rendered = false, stored = false, restored = false;
@@ -1980,7 +1975,6 @@ struct ScreenCalibrationSmokeTest {
         valid = false;
       }
     }
-    SETTINGS.uiTheme = originalTheme;
     SETTINGS.trackReadingStats = originalTracking;
     UITheme::getInstance().reload();
     renderer.setViewableInsets(originalInsets);
@@ -2007,28 +2001,27 @@ struct ScreenCalibrationSmokeTest {
     book.coverBmpPath = epub.getThumbBmpPath();
     HomeActivity home(renderer, mappedInputManager);
     home.recentBooks = {book};
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      const bool dashboard = theme == CrossPointSettings::DASHBOARD;
+    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
+    for (const bool dashboard : {false, true}) {
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
         renderer.setOrientation(orientation);
         renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-        const auto cover =
-            dashboard ? DashboardTheme::getHomeCoverRect(renderer) : MinimalTheme::getHomeCoverRect(renderer);
-        const auto path = epub.getAdaptiveThumbBmpPath(cover.width, cover.height);
-        Storage.remove(path.c_str());
-        const auto& metrics = UITheme::getInstance().getMetrics();
-        home.loadRecentCovers(metrics.homeCoverHeight);
-        if (!thumbnailFits(path, cover)) return false;
-        bool rendered = false, stored = false, restored = false;
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-        renderer.clearScreen();
-        GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {book}, 0,
-                                rendered, stored, restored, [] { return false; });
-        capture(std::string(dashboard ? "dashboard" : "minimal") + "-generated-" +
-                (orientation == GfxRenderer::Portrait ? "portrait" : "landscape"));
+        if (!dashboard) {
+          const auto cover = MinimalTheme::getHomeCoverRect(renderer);
+          const auto path = epub.getAdaptiveThumbBmpPath(cover.width, cover.height);
+          Storage.remove(path.c_str());
+          const auto& metrics = UITheme::getInstance().getMetrics();
+          home.loadRecentCovers();
+          if (!thumbnailFits(path, cover)) return false;
+          bool rendered = false, stored = false, restored = false;
+          const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+          const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
+          renderer.clearScreen();
+          GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {book}, 0,
+                                  rendered, stored, restored, [] { return false; });
+          capture(std::string("minimal-generated-") +
+                  (orientation == GfxRenderer::Portrait ? "portrait" : "landscape"));
+        }
         // Sleep and Stats Sleep can reserve different amounts of space.
         if (dashboard) {
           const auto sleep = DashboardTheme::getSleepCoverRect(renderer);
@@ -2081,18 +2074,15 @@ struct ScreenCalibrationSmokeTest {
     Storage.mkdir(book.coverBmpPath.substr(0, book.coverBmpPath.find_last_of('/')).c_str());
     renderer.setOrientation(GfxRenderer::LandscapeClockwise);
     renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      const bool dashboard = theme == CrossPointSettings::DASHBOARD;
+    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
+    for (const bool dashboard : {false, true}) {
       const auto& metrics = UITheme::getInstance().getMetrics();
-      const auto cover =
-          dashboard ? DashboardTheme::getHomeCoverRect(renderer) : MinimalTheme::getHomeCoverRect(renderer);
+      const auto cover = MinimalTheme::getHomeCoverRect(renderer);
       const auto exact = xtc.getThumbBmpPath(cover.width, cover.height);
       std::string legacy = xtc.getThumbBmpPath();
       legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(cover.height));
       Storage.remove(exact.c_str());
-      if (!coverFixture(legacy, cover.width + 32, cover.height, true)) return false;
+      if (!dashboard && !coverFixture(legacy, cover.width + 32, cover.height, true)) return false;
       // Without a correctly sized cache, legacy artwork must not replace the
       // normal placeholder. Compare complete renders with/without a cache path.
       const auto drawHome = [&](const bool withPath) {
@@ -2105,15 +2095,17 @@ struct ScreenCalibrationSmokeTest {
         GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {recent}, 0,
                                 rendered, stored, restored, [] { return false; });
       };
-      drawHome(false);
-      const std::vector<uint8_t> missing(renderer.getFrameBuffer(),
-                                         renderer.getFrameBuffer() + renderer.getBufferSize());
-      drawHome(true);
-      if (!std::equal(missing.begin(), missing.end(), renderer.getFrameBuffer())) return false;
-      HomeActivity home(renderer, mappedInputManager);
-      home.recentBooks = {book};
-      home.loadRecentCovers(metrics.homeCoverHeight);
-      if (!thumbnailFits(exact, cover)) return false;
+      if (!dashboard) {
+        drawHome(false);
+        const std::vector<uint8_t> missing(renderer.getFrameBuffer(),
+                                           renderer.getFrameBuffer() + renderer.getBufferSize());
+        drawHome(true);
+        if (!std::equal(missing.begin(), missing.end(), renderer.getFrameBuffer())) return false;
+        HomeActivity home(renderer, mappedInputManager);
+        home.recentBooks = {book};
+        home.loadRecentCovers();
+        if (!thumbnailFits(exact, cover)) return false;
+      }
       for (const bool statsSleep : {false, true}) {
         if (dashboard && statsSleep) continue;
         const auto sleep = dashboard ? DashboardTheme::getSleepCoverRect(renderer)
@@ -2138,16 +2130,12 @@ struct ScreenCalibrationSmokeTest {
   static bool dictionaryHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto orientation = renderer.getOrientation();
     const auto insets = renderer.getViewableInsets();
-    const auto theme = SETTINGS.uiTheme;
     bool valid = true;
     renderer.setViewableInsets(ScreenInsets{});
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL}) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
+    for (int variant = 0; variant < kHomeThemeCount; ++variant) {
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
         renderer.setOrientation(GfxRenderer::Portrait);
-        const int x = variant == CrossPointSettings::CLASSIC ? (renderer.getScreenWidth() >= 528 ? 43 : 30)
-                                                             : (renderer.getScreenWidth() >= 528 ? 70 : 63);
+        const int x = renderer.getScreenWidth() >= 528 ? 70 : 63;
         const int y = renderer.getScreenHeight() - UITheme::getButtonHintsBottomInset(renderer) - 30;
         renderer.clearScreen();
         renderer.fillRect(x, y, 2, 2);
@@ -2213,7 +2201,6 @@ struct ScreenCalibrationSmokeTest {
       capture("dictionary-inactive-hints-theme-" + std::to_string(variant));
       definition->onExit();
     }
-    SETTINGS.uiTheme = theme;
     UITheme::getInstance().reload();
     renderer.setViewableInsets(insets);
     renderer.setOrientation(orientation);
@@ -2223,7 +2210,6 @@ struct ScreenCalibrationSmokeTest {
   static bool safeAreaContract(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
                                   ScreenInsets{{{21, 7, 32, 13}}}, ScreenInsets{{{16, 8, 16, 8}}}};
     std::string definition;
@@ -2244,9 +2230,7 @@ struct ScreenCalibrationSmokeTest {
     std::vector<FootnoteEntry> entries(40);
     for (auto& entry : entries) std::strcpy(entry.number, "Calibration boundary row");
     bool valid = true;
-    for (int variant = 0; variant < CrossPointSettings::UI_THEME_COUNT; ++variant) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
+    for (int variant = 0; variant < kHomeThemeCount; ++variant) {
       for (unsigned index = 0; index < std::size(cases); ++index) {
         renderer.setViewableInsets(cases[index]);
         for (unsigned rotation = 0; rotation < 4; ++rotation) {
@@ -2299,9 +2283,8 @@ struct ScreenCalibrationSmokeTest {
           for (int y = titleHeader.y + titleHeader.height - 4; y < titleHeader.y + titleHeader.height; ++y) {
             separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
           }
-          const bool hasSeparator = metrics.headerUnderlineSize > 0 || variant == CrossPointSettings::MINIMAL ||
-                                    variant == CrossPointSettings::DASHBOARD;
-          valid &= (!hasSeparator || separatorSpansScreen) && checkInk("Header content");
+          // Minimal (the theme BookOrbit Home is built on) always draws the header rule.
+          valid &= separatorSpansScreen && checkInk("Header content");
           if (index == std::size(cases) - 1) {
             capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
           }
@@ -2338,7 +2321,7 @@ struct ScreenCalibrationSmokeTest {
               nullptr);
           valid &= labelsValid;
           // Exercise direct activity renderers that bypass the SDK's normal list layout.
-          if ((variant == CrossPointSettings::CLASSIC || variant == CrossPointSettings::ROUNDEDRAFF) && index >= 2) {
+          if (index >= 2) {
             auto ota = std::make_unique<OtaUpdateActivity>(renderer, mappedInputManager);
             ota->state = OtaUpdateActivity::WAITING_CONFIRMATION;
             ota->render(std::move(lock));
@@ -2400,7 +2383,6 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration default/legacy/maximum/asymmetric/A4 UI matrix: %s", valid ? "passed" : "failed");
     return valid;
@@ -2408,7 +2390,6 @@ struct ScreenCalibrationSmokeTest {
   static bool geometry(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
     const auto topStatus = SETTINGS.topReaderStatusBar;
     SETTINGS.topReaderStatusBar = ReaderStatusBarConfig{};
     SETTINGS.topReaderStatusBar.progressBar = CrossPointSettings::BOOK_PROGRESS;
@@ -2419,10 +2400,7 @@ struct ScreenCalibrationSmokeTest {
     std::strcpy(entries[0].number, "1. Calibration first footnote");
     std::strcpy(entries[1].number, "2. Calibration second footnote");
     bool valid = true;
-    for (const auto variant :
-         {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::ROUNDEDRAFF}) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
+    for (int variant = 0; variant < kHomeThemeCount; ++variant) {
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
         renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
         auto list = std::make_unique<EpubReaderFootnotesActivity>(renderer, mappedInputManager, entries);
@@ -2502,7 +2480,6 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
     SETTINGS.topReaderStatusBar = topStatus;
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration max32 headers/back targets/list geometry: %s", valid ? "passed" : "failed");
@@ -2564,70 +2541,6 @@ struct ScreenCalibrationSmokeTest {
             valid ? "passed" : "failed");
     return valid;
   }
-  static bool coverGridCorners(const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
-    const auto orientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
-    SETTINGS.uiTheme = CrossPointSettings::COVER_GRID;
-    UITheme::getInstance().reload();
-    bool valid = true;
-    for (const bool empty : {false, true}) {
-      std::vector<RecentBook> books(empty ? 0 : CoverGridHomeUi::MAX_BOOKS);
-      for (auto& book : books) {
-        book.title = "Corner calibration";
-        book.author = "Book rows keep their width";
-      }
-      auto ui = makeUniqueNoThrow<CoverGridHomeUi>(renderer);
-      if (!ui) return false;
-      ui->begin(books, true, false, !empty, 35);
-      for (unsigned rotation = 0; rotation < 4; ++rotation) {
-        renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-        std::array<freeink::ui::Rect, CoverGridHomeUi::MAX_BOOKS + 5> baseline{};
-        for (const auto& corners : {std::array<uint8_t, 2>{{0, 0}}, std::array<uint8_t, 2>{{96, 0}},
-                                    std::array<uint8_t, 2>{{0, 96}}, std::array<uint8_t, 2>{{96, 96}}}) {
-          ScreenInsets insets{{{16, 8, 16, 8}}};
-          insets.cornerInsets = corners;
-          renderer.setViewableInsets(insets);
-          renderer.clearScreen();
-          ui->render();
-          std::array<bool, CoverGridHomeUi::MAX_BOOKS + 5> seen{};
-          const bool initial = corners[0] == 0 && corners[1] == 0;
-          const auto rotated = insets.corners(rotation);
-          for (int y = 0; y < renderer.getScreenHeight(); y += 4) {
-            for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-              freeink::ui::Interaction hit;
-              if (!ui->app.hitPublished(x, y, 1, hit)) continue;
-              if (hit.value < 0 || hit.value >= static_cast<int>(books.size() + 5)) {
-                valid = false;
-                continue;
-              }
-              if (seen[hit.value]) continue;
-              seen[hit.value] = true;
-              if (initial) baseline[hit.value] = hit.rect;
-              const auto& before = baseline[hit.value];
-              if (hit.value < static_cast<int>(books.size())) {
-                valid &= hit.rect.x == before.x && hit.rect.y == before.y && hit.rect.width == before.width &&
-                         hit.rect.height == before.height;
-              } else {
-                valid &= hit.rect.x >= rotated[3] && hit.rect.right() <= renderer.getScreenWidth() - rotated[2];
-                valid &= hit.rect.y == before.y && hit.rect.height == before.height;
-              }
-            }
-          }
-          for (size_t i = 0; i < books.size() + 5; ++i) valid &= seen[i];
-          capture(std::string("cover-grid-corners-") + (empty ? "empty-" : "books-") + std::to_string(rotation) + "-" +
-                  std::to_string(corners[0]) + "-" + std::to_string(corners[1]));
-        }
-      }
-    }
-    renderer.setViewableInsets(original);
-    renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = originalTheme;
-    UITheme::getInstance().reload();
-    LOG_INF("SMOKE", "Cover Grid corner clearance preserves book bounds and protects tab targets: %s",
-            valid ? "passed" : "failed");
-    return valid;
-  }
   static bool cornerClearance(const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
@@ -2675,15 +2588,11 @@ struct ScreenCalibrationSmokeTest {
   static bool statusBarOrigin(RenderLock& lock) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
     bool valid = true;
     for (const auto& insets :
          {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}}}) {
       renderer.setViewableInsets(insets);
-      for (const auto variant :
-           {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::ROUNDEDRAFF}) {
-        SETTINGS.uiTheme = variant;
-        UITheme::getInstance().reload();
+      for (int variant = 0; variant < kHomeThemeCount; ++variant) {
         for (const auto rotation :
              {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted}) {
           renderer.setOrientation(rotation);
@@ -2733,7 +2642,6 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration status bar origin consistency: %s", valid ? "passed" : "failed");
     return valid;
@@ -2741,12 +2649,8 @@ struct ScreenCalibrationSmokeTest {
   static bool keyboardAndHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getViewableInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
     bool valid = true;
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::ROUNDEDRAFF,
-                               CrossPointSettings::MINIMAL}) {
-      SETTINGS.uiTheme = variant;
-      UITheme::getInstance().reload();
+    for (int variant = 0; variant < kHomeThemeCount; ++variant) {
       for (const bool custom : {false, true}) {
         renderer.setViewableInsets(custom ? ScreenInsets{{{32, 32, 32, 32}}} : ScreenInsets{});
         const int reserve = UITheme::getButtonHintsReserve(renderer);
@@ -2777,7 +2681,6 @@ struct ScreenCalibrationSmokeTest {
         }
       }
     }
-    SETTINGS.uiTheme = theme;
     UITheme::getInstance().reload();
     renderer.setOrientation(GfxRenderer::Portrait);
     renderer.setViewableInsets(ScreenInsets{{{32, 32, 32, 32}}});
@@ -3030,7 +2933,6 @@ enum class SmokeStep : uint8_t {
   CompletionReaderRestored,
   StatusBarReaderSettings,
   StatusBarReaderReturned,
-  CarouselHome,
   FrontlightLayout,
   FrontlightLayoutRendered,
   ThemeHome,
@@ -3213,7 +3115,6 @@ class SimulatorSmokeTest {
     if (phase == 0) {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::UI_THEME::DASHBOARD;
         UITheme::getInstance().reload();
         BoardConfig::selectDevice(BoardConfig::Board::XteinkX4);
       }
@@ -3468,11 +3369,6 @@ class SimulatorSmokeTest {
   unsigned libraryRefreshPass = 0;
   uint16_t libraryBaselineBooks = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
-  unsigned carouselCachePass = 0;
-  std::filesystem::file_time_type carouselCacheWrittenAt;
-  std::filesystem::file_time_type carouselSecondWrittenAt;
-  uint64_t carouselCacheHash = 0;
-  uint64_t carouselScreenHash = 0;
   unsigned frontlightLayoutPass = 0;
   unsigned supportPhase = 0;
   std::string priorSupportExport;
@@ -3601,12 +3497,10 @@ class SimulatorSmokeTest {
     }
 
     const int theme = std::atoi(raw);
-    if (theme < 0 || theme >= CrossPointSettings::UI_THEME_COUNT) {
+    if (theme < 0 || theme >= kHomeThemeCount) {
       fail("Invalid smoke test theme index: %d", theme);
     }
 
-    SETTINGS.uiTheme = static_cast<uint8_t>(theme);
-    UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Using theme index %d", theme);
   }
 
@@ -5962,9 +5856,7 @@ class SimulatorSmokeTest {
       GUI.drawReaderStatusBar(renderer, ReaderStatusBarPosition::Bottom, content, &centeredBar);
       capture("centered-long-title-bookmarked");
     }
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
-      SETTINGS.uiTheme = theme;
+    for (uint8_t theme = 0; theme < kHomeThemeCount; ++theme) {
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
@@ -6053,9 +5945,7 @@ class SimulatorSmokeTest {
     // Cached languages stay pinned until reboot. Run the same render matrix
     // for each language through the runner's --language-file boot fixture.
     const auto language = I18N.getLanguage();
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-      if (theme == CrossPointSettings::COVER_GRID && !UITheme::supportsCoverGrid()) continue;
-      SETTINGS.uiTheme = theme;
+    for (uint8_t theme = 0; theme < kHomeThemeCount; ++theme) {
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
@@ -6075,7 +5965,6 @@ class SimulatorSmokeTest {
       }
     }
 
-    SETTINGS.uiTheme = CrossPointSettings::LYRA;
     UITheme::getInstance().reload();
     SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -6404,120 +6293,6 @@ class SimulatorSmokeTest {
       hash *= 1099511628211ull;
     }
     return hash;
-  }
-
-  static uint64_t hashCarouselCache() {
-    FsFile file;
-    if (!Storage.openFileForRead("SMOKE", "/.crosspoint/home_carousel_cache_0.bin", file)) {
-      fail("Carousel did not publish an artwork cache");
-    }
-    if (file.size() < renderer.getBufferSize() || file.size() >= 2 * renderer.getBufferSize()) {
-      file.close();
-      fail("Carousel snapshot must contain only one viewed artwork frame");
-    }
-    uint64_t hash = 14695981039346656037ull;
-    uint8_t bytes[128];
-    int count;
-    while ((count = file.read(bytes, sizeof(bytes))) > 0) hash = hashBytes(bytes, count, hash);
-    file.close();
-    return hash;
-  }
-
-  void queueCarouselSwipe(bool next) {
-    ++carouselCachePass;
-    inputScript.clear();
-    scriptIndex = 0;
-    inputCompletionStep = SmokeStep::CarouselHome;
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInputManager.hasTouchHardware()) {
-      const int startX = renderer.getScreenWidth() * (next ? 3 : 1) / 4;
-      const int endX = renderer.getScreenWidth() * (next ? 1 : 3) / 4;
-      const int y = renderer.getScreenHeight() / 2;
-      inputScript.push_back(touchDown(startX, y));
-      inputScript.push_back(touchMove(endX, y));
-      inputScript.push_back(touchRelease(endX, y));
-    } else
-#endif
-    {
-      addTap(next ? MappedInputManager::Button::Right : MappedInputManager::Button::Left);
-    }
-    inputScript.push_back(render("Carousel viewed position", 8));
-    step = SmokeStep::ReaderInput;
-  }
-
-  void verifyCarouselCacheReturn() {
-    const auto writtenAt = std::filesystem::last_write_time("fs_/.crosspoint/home_carousel_cache_0.bin");
-    const uint64_t cacheHash = hashCarouselCache();
-    uint64_t screenHash;
-    {
-      RenderLock lock;
-      screenHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
-    }
-    if (carouselCachePass == 0) {
-      if (Storage.exists("/.crosspoint/home_carousel_cache_1.bin") ||
-          Storage.exists("/.crosspoint/home_carousel_cache_2.bin")) {
-        fail("Carousel eagerly prepared unviewed positions");
-      }
-      carouselCacheWrittenAt = writtenAt;
-      carouselCacheHash = cacheHash;
-      const RecentBook& book = RECENT_BOOKS.getBooks().front();
-      const std::string cachePath = Epub::resolveCachePathForFilePath(book.path, "/.crosspoint");
-      const float oldProgress = RecentBookProgress::loadCachedEpubPercent(book);
-      RecentBookProgress::saveCachedEpubPercent(cachePath, oldProgress < 50.0f ? 75.0f : 25.0f);
-      BookReadingStats stats = BookReadingStats::load(cachePath);
-      stats.sessionCount = 1;
-      stats.totalReadingSeconds += 7200;
-      if (!stats.save(cachePath)) fail("Cannot save carousel stats fixture");
-    } else if (carouselCachePass <= 2) {
-      if (writtenAt != carouselCacheWrittenAt || cacheHash != carouselCacheHash) {
-        fail("Reading progress/stats or tracking settings rebuilt the carousel artwork");
-      }
-      if (screenHash == carouselScreenHash) fail("Carousel restored stale progress/stats or menu pixels");
-      if (carouselCachePass == 1) {
-        SETTINGS.trackReadingStats = 0;
-      } else {
-        SETTINGS.screenInverted = !SETTINGS.screenInverted;
-      }
-    } else if (carouselCachePass == 3) {
-      if (cacheHash == carouselCacheHash) fail("Dark Mode did not invalidate carousel artwork");
-      carouselCacheHash = cacheHash;
-      const RecentBook book = RECENT_BOOKS.getBooks().front();
-      if (!RECENT_BOOKS.updateBook(book.path, "Changed carousel title", book.author, book.coverBmpPath,
-                                   book.coverState))
-        fail("Cannot update carousel title fixture");
-    } else if (carouselCachePass == 4) {
-      if (cacheHash == carouselCacheHash) fail("Title changes did not invalidate carousel artwork");
-      carouselCacheHash = cacheHash;
-      carouselCacheWrittenAt = writtenAt;
-      queueCarouselSwipe(true);
-      return;
-    } else {
-      if (cacheHash != carouselCacheHash || writtenAt != carouselCacheWrittenAt) {
-        fail("Navigating the carousel rewrote an already cached position");
-      }
-      const bool secondExists = Storage.exists("/.crosspoint/home_carousel_cache_1.bin");
-      if (!secondExists || Storage.exists("/.crosspoint/home_carousel_cache_2.bin")) {
-        fail("Carousel navigation did not cache only the viewed position");
-      }
-      const auto secondWrittenAt = std::filesystem::last_write_time("fs_/.crosspoint/home_carousel_cache_1.bin");
-      const int selected = carouselCachePass == 5 ? 1 : 0;
-      if (activityManager.getCurrentBookPath() != RECENT_BOOKS.getBooks()[selected].path) {
-        fail("Carousel swipe did not select the expected book");
-      }
-      if (carouselCachePass == 5) {
-        carouselSecondWrittenAt = secondWrittenAt;
-        queueCarouselSwipe(false);
-        return;
-      }
-      if (secondWrittenAt != carouselSecondWrittenAt) fail("Carousel rewrote the previous position while leaving it");
-      LOG_INF("SMOKE", "Carousel lazy cache, live progress/stats/menu, Dark Mode and title invalidation passed");
-      step = SmokeStep::Done;
-      return;
-    }
-    carouselScreenHash = screenHash;
-    ++carouselCachePass;
-    activityManager.goHome();
-    queueStep("Carousel return cache", SmokeStep::CarouselHome, 8);
   }
 
   void verifyBlockFontSizes(const int readerFontId, const char* captureName = "block-font-sizes") {
@@ -7359,7 +7134,6 @@ class SimulatorSmokeTest {
         RenderLock lock;
         SETTINGS.filenameFallbackFont[0] = '\0';
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
         UITheme::getInstance().reload();
         filenameFontSystem.invalidate();
         if (!filenameFontSystem.ensureLoaded(renderer)) fail("None filename font failed");
@@ -7507,7 +7281,6 @@ class SimulatorSmokeTest {
         RenderLock lock;
         captureStatusBarScreen("filename-browser-large");
         RECENT_BOOKS.addOrUpdateBook("/books/日本語/Latin 一丁.txt", "Latin 一丁 日本語", "Author 日本語", "");
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
         UITheme::getInstance().reload();
         activityManager.replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInputManager));
         queueStep("Filename mixed Home", SmokeStep::Start, 20);
@@ -7927,7 +7700,6 @@ class SimulatorSmokeTest {
     const auto openTimePicker = [&] {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = calibrationPickerPass == 0 ? CrossPointSettings::CLASSIC : CrossPointSettings::ROUNDEDRAFF;
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
         UITheme::getInstance().reload();
         renderer.setOrientation(GfxRenderer::Portrait);
@@ -8160,9 +7932,6 @@ class SimulatorSmokeTest {
         if (!ScreenCalibrationSmokeTest::calibrationEditor(
                 lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Calibration responsive controls or draft preview failed");
-        if (!ScreenCalibrationSmokeTest::coverGridCorners(
-                [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
-          fail("Cover Grid corner clearance narrowed book rows or missed bottom tabs");
         if (!ScreenCalibrationSmokeTest::cornerClearance(
                 [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
           fail("Corner clearance changed status bar vertical position");
@@ -8324,7 +8093,6 @@ class SimulatorSmokeTest {
         Storage.mkdir("/receive/empty");
         {
           RenderLock lock;
-          SETTINGS.uiTheme = receiveFolderPass < 8 ? CrossPointSettings::CLASSIC : CrossPointSettings::LYRA;
           SETTINGS.uiScale =
               receiveFolderPass % 2 ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
           renderer.setOrientation(static_cast<GfxRenderer::Orientation>((receiveFolderPass / 2) % 4));
@@ -8819,7 +8587,6 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           SETTINGS.uiScale = aboutPass % 2 ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
-          SETTINGS.uiTheme = aboutPass < 2 ? CrossPointSettings::LYRA : CrossPointSettings::CLASSIC;
           static constexpr GfxRenderer::Orientation orientations[] = {
               GfxRenderer::Orientation::Portrait, GfxRenderer::Orientation::LandscapeClockwise,
               GfxRenderer::Orientation::PortraitInverted, GfxRenderer::Orientation::LandscapeCounterClockwise};
@@ -10112,13 +9879,12 @@ class SimulatorSmokeTest {
             if (!Storage.writeFile(path, "Home theme fixture")) fail("Cannot create Home theme fixture");
             RECENT_BOOKS.addOrUpdateBook(path, path, {}, {}, RecentBook::CoverState::Missing);
           }
-          SETTINGS.uiTheme = CrossPointSettings::LYRA_CAROUSEL;
           SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
           UITheme::getInstance().reload();
           homeThemeBookPath = "/books/theme-first.txt";
           activityManager.replaceActivity(std::make_unique<HomeActivity>(
               renderer, mappedInputManager, HomeMenuItem::NONE, HalDisplay::FAST_REFRESH, homeThemeBookPath));
-          queueStep("Initial carousel Home", SmokeStep::ThemeHome, 8);
+          queueStep("Initial Home", SmokeStep::ThemeHome, 8);
           break;
         }
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_LAYOUT")) {
@@ -11025,9 +10791,7 @@ class SimulatorSmokeTest {
       case SmokeStep::StatusBarPicker: {
         RenderLock lock;
         captureStatusBarScreen("display-picker");
-        for (const uint8_t theme : {CrossPointSettings::CLASSIC, CrossPointSettings::MINIMAL, CrossPointSettings::LYRA,
-                                    CrossPointSettings::ROUNDEDRAFF, CrossPointSettings::DASHBOARD}) {
-          SETTINGS.uiTheme = theme;
+        for (uint8_t theme = 0; theme < kHomeThemeCount; ++theme) {
           UITheme::getInstance().reload();
           const auto& metrics = UITheme::getInstance().getMetrics();
           for (unsigned format = 0; format < CrossPointSettings::DATE_FORMAT_COUNT; ++format) {
@@ -11333,15 +11097,11 @@ class SimulatorSmokeTest {
         runReaderInputScript();
         break;
 
-      case SmokeStep::CarouselHome:
-        verifyCarouselCacheReturn();
-        break;
-
       case SmokeStep::FrontlightLayout: {
-        // Both scales, all four orientations, and all eight themes, with and
-        // without the reader progress row. Exercise both handle swipes and taps.
-        if (frontlightLayoutPass == 256) {
-          LOG_INF("SMOKE", "Frontlight layout: 256 layout and dismissal combinations passed");
+        // Both scales and all four orientations, with and without the reader
+        // progress row. Exercise both handle swipes and taps.
+        if (frontlightLayoutPass == 32) {
+          LOG_INF("SMOKE", "Frontlight layout: 32 layout and dismissal combinations passed");
           FrontlightPanelContext context;
           context.activeReaderBook = true;
           activityManager.pushActivity(
@@ -11353,12 +11113,10 @@ class SimulatorSmokeTest {
           step = SmokeStep::ReaderInput;
           break;
         }
-        const unsigned layoutCase = frontlightLayoutPass % 128;
+        const unsigned layoutCase = frontlightLayoutPass % 16;
         {
           RenderLock lock;
-          SETTINGS.uiScale =
-              (layoutCase / 64) ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
-          SETTINGS.uiTheme = (layoutCase / 8) % 8;
+          SETTINGS.uiScale = (layoutCase / 8) ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
           renderer.setOrientation(static_cast<GfxRenderer::Orientation>((layoutCase / 2) % 4));
           UITheme::getInstance().reload();
         }
@@ -11409,7 +11167,7 @@ class SimulatorSmokeTest {
         }
         const int x = handle.x + handle.width / 2;
         const int y = handle.y + handle.height / 2;
-        if (frontlightLayoutPass < 128) {
+        if (frontlightLayoutPass < 16) {
           const int endY = std::max(0, y - renderer.getScreenHeight() / 3);
           inputScript = {touchDown(x, y), touchMove(x, endY), touchRelease(x, endY),
                          render("Frontlight closed by handle swipe", 4), assertActivity("EpubReader")};
@@ -11450,18 +11208,12 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::ThemeSettings: {
-        static constexpr uint8_t themes[] = {
-            CrossPointSettings::LYRA_3_COVERS, CrossPointSettings::DASHBOARD,     CrossPointSettings::MINIMAL,
-            CrossPointSettings::COVER_GRID,    CrossPointSettings::LYRA,          CrossPointSettings::CLASSIC,
-            CrossPointSettings::ROUNDEDRAFF,   CrossPointSettings::LYRA_CAROUSEL, CrossPointSettings::LYRA_CAROUSEL,
-            CrossPointSettings::LYRA_CAROUSEL, CrossPointSettings::BOOKORBIT};
         // Change the global values while the real Settings child is open, then
         // return through its real drawer callback. Compare with a fresh Home.
         {
           RenderLock lock;
-          SETTINGS.uiTheme = themes[homeThemePass];
-          if (homeThemePass == 8) SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
-          if (homeThemePass == 9) SETTINGS.displayStatusBarTextSize = 2;
+          if (homeThemePass == 1) SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
+          if (homeThemePass == 2) SETTINGS.displayStatusBarTextSize = 2;
           UITheme::getInstance().reload();
         }
         inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back),
@@ -11492,7 +11244,7 @@ class SimulatorSmokeTest {
             fail("Home after drawer theme change differs from fresh Home (pass %u)", homeThemePass);
         }
         LOG_INF("SMOKE", "Home theme/scale/status-size return matches fresh render (pass %u)", homeThemePass);
-        if (++homeThemePass == 11) {
+        if (++homeThemePass == 3) {
           LOG_INF("SMOKE", "Simulator smoke test passed");
           std::_Exit(0);
         }
@@ -11504,19 +11256,6 @@ class SimulatorSmokeTest {
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_APP_NOTES")) {
           RenderLock lock;
           captureStatusBarScreen("short-note-popup");
-        }
-        if (SETTINGS.uiTheme == CrossPointSettings::LYRA_CAROUSEL && carouselCachePass == 0 &&
-            std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK")) {
-          const RecentBook book = RECENT_BOOKS.getBooks().front();
-          for (const char* path : {"/books/carousel-second.txt", "/books/carousel-third.txt"}) {
-            if (!Storage.writeFile(path, "Carousel side cover fixture")) fail("Cannot create carousel fixture");
-            RECENT_BOOKS.addOrUpdateBook(path, path, {}, {}, RecentBook::CoverState::Missing);
-          }
-          RECENT_BOOKS.addOrUpdateBook(book.path, book.title, book.author, book.coverBmpPath, book.coverState);
-          SETTINGS.trackReadingStats = 1;
-          activityManager.goHome();
-          queueStep("Carousel return cache", SmokeStep::CarouselHome, 8);
-          break;
         }
         LOG_INF("SMOKE", "Simulator smoke test passed");
         std::_Exit(0);

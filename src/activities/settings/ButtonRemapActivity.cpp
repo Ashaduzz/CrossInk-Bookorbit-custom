@@ -217,22 +217,9 @@ void ButtonRemapActivity::refreshListItems() {
   }
 }
 
-bool ButtonRemapActivity::usesLyraValueBadge() const {
-  switch (static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme)) {
-    case CrossPointSettings::UI_THEME::LYRA:
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-    case CrossPointSettings::UI_THEME::LYRA_CAROUSEL:
-    case CrossPointSettings::UI_THEME::MINIMAL:
-    case CrossPointSettings::UI_THEME::BOOKORBIT:
-      return true;
-    default:
-      return false;
-  }
-}
-
 void ButtonRemapActivity::drawSelectedValueBadge(UiApp::ScreenType& screen, const fui::Rect listRect,
                                                  const fui::ListProps& props) const {
-  if (!usesLyraValueBadge() || currentStep >= listItems.size()) return;
+  if (currentStep >= listItems.size()) return;
   const char* value = listItems[currentStep].value;
   if (value == nullptr || value[0] == '\0') return;
 

@@ -74,6 +74,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 
 ### Removed
 
+- Every Home theme except **BookOrbit Home**: Classic, Minimal, Dashboard, Lyra, Lyra Extended, Lyra Carousel, RoundedRaff and Cover Grid are gone, and so is the **UI Theme** setting in Settings > Display (with **Swap Library/File Browser**, which only those themes used). The reader always opens on BookOrbit Home; a setting saved for another theme moves to it on its own. The **Dashboard**, **Minimal** and **Minimal Stats** sleep screens stay.
 - The Include Release Candidates setting. This repository publishes no release candidates.
 - **Join a Network** and **Calibre Wireless** in File Transfer while Wi-Fi at Home is on: the web page and the Calibre plugin already work in the background.
 - The Sync Server rows (Sync Books, Reading Stats, Clippings) in File Transfer. A KOReader account saved before v2 used to bring them back.

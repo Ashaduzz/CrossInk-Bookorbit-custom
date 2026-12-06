@@ -77,8 +77,6 @@ struct BookmarkListSmokeTest {
               "fixture add failed");
         }
         BOOKMARKS.unload();
-        SETTINGS.uiTheme = 4;  // The reported carousel Home stays behind its child screens.
-        UITheme::getInstance().reload();
         activityManager.goHome();
         break;
       }

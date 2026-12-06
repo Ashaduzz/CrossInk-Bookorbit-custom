@@ -14,7 +14,7 @@ import zipfile
 from formats import book_listings, write_progress_bin
 from server import (FRESH_BOOK, admin_book, delayed, load_seed, request_json, server_cutting_downloads,
                     sim_device)
-from sim import HOME_TILE_SYNC, LIBRARY, UI_THEME_BOOKORBIT, SimFs, needs, run_simulator, sd_card, sleep_sync
+from sim import HOME_TILE_SYNC, LIBRARY, SimFs, needs, run_simulator, sd_card, sleep_sync
 
 from .catalog import TO_ALL_BOOKS
 from .home import home_snapshot_shelves
@@ -79,7 +79,6 @@ def scenario_sleep_sync_downloads_missing_books() -> None:
     with sd_card(manifest, download_folder="/Downloads") as fs:
         fs.enable_sync_on_sleep()
         fs.update_bookorbit(autoDownload=True)
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         write_seen(fs, ids[3:])
         # A list from before the dates: its books stay, below the new ones (these two are not
         # on the card, so the shelf leaves them out).
@@ -188,7 +187,7 @@ def scenario_home_shelf_background_download() -> None:
     Home: no catalog, no restart, and Home stays where it was."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         shelves = home_snapshot_shelves(fs)
         first = shelves[0]["ids"][0]
@@ -244,7 +243,6 @@ def scenario_series_next_on_card() -> None:
     manifest, books = load_seed()
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         one = series_copy(fs, books[55], "/books/Saga/one.epub", "1")
         series_copy(fs, books[56], "/books/Other/three.epub", "3")
         two = series_copy(fs, books[57], "/books/Elsewhere/two.epub", "2")

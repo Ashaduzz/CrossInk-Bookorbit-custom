@@ -623,7 +623,8 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // UI consumers own their descriptors; persistence visits and releases each entry.
 // The count is this fork's: upstream's 112 common entries less its five two-finger and
 // eight Sync Server account entries, plus the seven BookOrbit ones, the clock latch
-// toggle, Recap After Time Away and Performance Mode, less Include Release Candidates.
+// toggle, Recap After Time Away and Performance Mode, less Include Release Candidates,
+// UI Theme and Swap Library/File Browser (BookOrbit Home is the only Home).
 // Publisher Fonts is compiled only on
 // scalable-font builds; Wi-Fi at Home only on the PSRAM boards; ten entries (nine two-finger and edge gestures, and
 // Word Hold Action) only for touch devices; the eight Sync Server account entries only with its build switch; Two-tone
@@ -647,7 +648,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 inline constexpr size_t BASE_SETTINGS_HOME_WIFI_ENTRIES = CROSSINK_APP_HOME_WIFI ? 1 : 0;
 inline constexpr size_t BASE_SETTINGS_INSTANT_WAKE_ENTRIES = CROSSINK_APP_INSTANT_WAKE ? 1 : 0;
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    109 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
+    107 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
     BASE_SETTINGS_EEGO_ENTRIES + BASE_SETTINGS_HOME_WIFI_ENTRIES + BASE_SETTINGS_INSTANT_WAKE_ENTRIES;
 
 #if FREEINK_DEVICE_PICCO
@@ -767,13 +768,6 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
       removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH);
     }
   }
-  if (!UITheme::supportsCoverGrid()) {
-    const auto themeIt =
-        std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_UI_THEME; });
-    if (themeIt != v.end()) {
-      removeEnumRawValue(*themeIt, static_cast<uint8_t>(CrossPointSettings::UI_THEME::COVER_GRID));
-    }
-  }
   if (hasTouch) {
     v.erase(std::remove_if(v.begin(), v.end(),
                            [](const SettingInfo& s) {
@@ -781,13 +775,6 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
                                     s.nameId == StrId::STR_SUNLIGHT_FADING_FIX;
                            }),
             v.end());
-
-    const auto themeIt =
-        std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_UI_THEME; });
-    if (themeIt != v.end()) {
-      removeEnumRawValue(*themeIt, static_cast<uint8_t>(CrossPointSettings::UI_THEME::CLASSIC));
-      removeEnumRawValue(*themeIt, static_cast<uint8_t>(CrossPointSettings::UI_THEME::ROUNDEDRAFF));
-    }
   }
   if (!gpio.hasHomeKey()) {
     v.erase(std::remove_if(v.begin(), v.end(),
@@ -1117,10 +1104,6 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
-  addDisplaySetting(StrId::STR_UI_THEME);
-  if (SETTINGS.supportsLibraryFileBrowserSwap()) {
-    addDisplaySetting(StrId::STR_SWAP_LIBRARY_FILE_BROWSER);
-  }
   addDisplaySetting(StrId::STR_UI_SCALE);
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 

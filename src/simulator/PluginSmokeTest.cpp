@@ -32,6 +32,9 @@ extern ActivityManager activityManager;
 extern GfxRenderer renderer;
 extern MappedInputManager mappedInputManager;
 
+// BookOrbit Home is the only Home theme, so the per-theme passes below run once.
+constexpr uint8_t kHomeThemeCount = 1;
+
 struct PluginCatalogSmokeTest {
   static void require(bool ok, const char* message) {
     if (!ok) {
@@ -75,7 +78,6 @@ struct PluginCatalogSmokeTest {
       LOG_INF("PLUGINTEST", "Copied device key rejected");
       std::_Exit(0);
     }
-    static const uint8_t originalTheme = SETTINGS.uiTheme;
     static int phase = -4;
     static int homePass = 0;
     static int pendingRelease = -1;
@@ -124,40 +126,6 @@ struct PluginCatalogSmokeTest {
     }
 
     if (phase == -8) {
-      {
-        RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
-        UITheme::getInstance().reload();
-      }
-      activityManager.goHome();
-      phase = -7;
-      return;
-    }
-    if (phase == -7) {
-      require(activityManager.isCurrentActivityNamed("Home"), "Full Home menu fixture");
-      auto& home = *static_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
-      {
-        RenderLock lock;
-        home.hasReadingStats = home.hasBookmarks = true;
-        home.selectorIndex = 0;
-        require(home.getMenuItemCount() == 7, "OPDS still occupies a Home row");
-      }
-      capture(home, "home-all-actions");
-#if CROSSINK_APP_CAP_TOUCH
-      bool settingsVisible = false;
-      {
-        RenderLock lock;
-        for (int y = 0; y < renderer.getScreenHeight() && !settingsVisible; y += 4)
-          for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-            int id = -1;
-            if (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == 6) {
-              settingsVisible = true;
-              break;
-            }
-          }
-      }
-      require(settingsVisible, "Settings missing from first Home page");
-#endif
       // Two servers exercise the existing picker without making a network request.
       if (OPDS_STORE.getCount() < 2)
         require(OPDS_STORE.addServer({"Second OPDS", "https://second.example.invalid"}), "Second OPDS fixture");
@@ -169,10 +137,9 @@ struct PluginCatalogSmokeTest {
       require(activityManager.isCurrentActivityNamed("NetworkModeSelection"), "File Transfer menu missing");
       auto& menu = *static_cast<NetworkModeSelectionActivity*>(activityManager.simulatorCurrentActivity());
       if (phase == -6) {
-        for (int theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
+        for (int theme = 0; theme < kHomeThemeCount; ++theme) {
           {
             RenderLock lock;
-            SETTINGS.uiTheme = theme;
             UITheme::getInstance().reload();
             menu.ui.reset();
           }
@@ -180,7 +147,6 @@ struct PluginCatalogSmokeTest {
         }
         {
           RenderLock lock;
-          SETTINGS.uiTheme = originalTheme;
           UITheme::getInstance().reload();
           menu.ui.reset();
           menu.selectedIndex = 0;
@@ -345,16 +311,12 @@ struct PluginCatalogSmokeTest {
       }
       SETTINGS.pluginsEnabled = 1;
       const int theme = homePass / 2;
-      if (theme >= CrossPointSettings::UI_THEME_COUNT) {
-        RenderLock lock;
-        SETTINGS.uiTheme = originalTheme;
-        UITheme::getInstance().reload();
+      if (theme >= kHomeThemeCount) {
         phase = -8;
         return;
       }
       {
         RenderLock lock;
-        SETTINGS.uiTheme = theme;
         UITheme::getInstance().reload();
         if (!OPDS_STORE.hasServers())
           require(OPDS_STORE.addServer({"Fixture OPDS", "https://example.invalid"}), "OPDS fixture");
@@ -369,16 +331,12 @@ struct PluginCatalogSmokeTest {
       {
         RenderLock lock;
         require(home.hasPlugins, "Home lost Plugins");
-        require(home.getMenuItemCount() == 5, "Home menu count lost an action");
+        require(home.minimalMenuOpen, "Home did not reopen its menu on Plugins");
       }
       capture(home, ("home-theme-" + std::to_string(homePass / 2)).c_str());
       if (homePass % 2 == 0 || !mappedInputManager.hasTouch()) {
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
-        // Carousel intentionally ignores physical Confirm when touch hardware exists.
-        if (SETTINGS.uiTheme == CrossPointSettings::LYRA_CAROUSEL && mappedInputManager.hasTouchHardware()) {
-          RenderLock lock;
-          home.onPluginsOpen();
-        } else {
+        {
           RenderLock lock;
           home.loop();
         }
@@ -393,11 +351,7 @@ struct PluginCatalogSmokeTest {
           for (int y = 0; y < renderer.getScreenHeight() && tapX < 0; y += 4) {
             for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
               int id = -1;
-              freeink::ui::Interaction hit;
-              const bool found =
-                  home.coverGridUi
-                      ? (home.coverGridUi->app.hitPublished(x, y, 1, hit) && hit.value == home.selectorIndex)
-                      : (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target);
+              const bool found = TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target;
               if (found) {
                 tapX = x;
                 tapY = y;

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from server import load_seed
-from sim import POWER_PRESS, UI_THEME_BOOKORBIT, SimFs, needs, run_simulator, sd_card
+from sim import POWER_PRESS, SimFs, needs, run_simulator, sd_card
 
 UPDATE_SIM_ENVS = ("x4-classic-simulator", "sticky-simulator", "x4-pro-simulator")
 NOTICE = "update_notice.txt"
@@ -57,7 +57,6 @@ def scenario_sleep_sync_update_check() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         write_notice(fs, OLDER_SHOWN, shown=True)
 
         output = update_sleep_sync(fs, NEWER)

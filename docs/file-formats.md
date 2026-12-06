@@ -129,31 +129,12 @@ cannot revive history from a previous session. This new sidecar does not change
 EPUB layout cache formats. As with in-memory Back history, changing font or
 layout may shift the destination page.
 
-## `/.crosspoint/home_carousel_cache_<index>.bin`
+## `/.crosspoint/home_carousel_cache_<index>.bin` (no longer written)
 
-### Version 7
-
-Lift the carousel artwork to leave room for the reading details above the menu.
-Version 6 snapshots rebuild automatically; the binary layout is unchanged.
-
-### Version 6
-
-The v1.6.1 release normalizes development version 8 to version 6, one step
-after v1.6.0. The new per-position filenames and artwork cache keys prevent
-reuse of older combined snapshots.
-
-Each Carousel position has a disposable snapshot containing only cover artwork,
-titles and position dots. Progress, reading time, header, menu icons and button
-hints are drawn live after restoration. Each file contains a `CarouselCacheHeader`
-followed by one full framebuffer. The header's `frameCount` records the number of
-recent books used to compose the artwork, rather than the number of stored frames.
-The key tracks ordered book paths, titles, cover paths, thumbnail availability and
-image polarity, rather than reading progress or statistics.
-
-Frames are rendered and saved only when viewed; returning Home does not prepare
-other positions in advance. The development version 7 combined
-`home_carousel_cache.bin` is removed after the first successful write. Cache
-regeneration is automatic; EPUB layout caches and reading history are unaffected.
+The Lyra Carousel Home theme kept a disposable artwork snapshot per position
+here. That theme has been removed (BookOrbit Home is the only Home theme), so
+nothing reads or writes these files any more; left-over ones on a card are
+harmless and can be deleted.
 
 ## `/.crosspoint/ttf-rendering.json`
 
@@ -1715,7 +1696,7 @@ to version 2 the first time the index is loaded.
 
 ### Version 1
 
-What the BookOrbit theme's syncs keep between two passes of the device scan, which
+What the BookOrbit Home's syncs keep between two passes of the device scan, which
 recognises books copied to the card (see `src/BookOrbitDeviceScan.h`): the last Library
 arrival handled, the server's library token, and the EPUBs the server did not recognise.
 Books it recognises are not listed here: they join `bookorbit_downloads.bin`.
@@ -1766,8 +1747,7 @@ each cut to 255 bytes on a UTF-8 character boundary). Those label the book in th
 
 ### Version 1
 
-Reading time per calendar day for the BookOrbit Home theme. Written whichever theme is
-active, so the theme has a history from the moment it is chosen. Kept out of
+Reading time per calendar day for BookOrbit Home. Kept out of
 `global_stats.bin` because that file is also the nearby stats sync's payload, and its
 history and time buckets are only recorded on boards with a clock chip: this file also
 runs on the system clock that a board without one sets over Wi-Fi. Entries are updated in

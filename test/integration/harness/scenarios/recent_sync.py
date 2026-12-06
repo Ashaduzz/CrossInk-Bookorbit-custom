@@ -9,7 +9,7 @@ from pathlib import Path
 
 from formats import read_progress_bin, write_progress_bin
 from server import load_seed, peer_device
-from sim import LIBRARY, SIM_DEVICE_ID, UI_THEME_BOOKORBIT, SimFs, needs, sd_card, sleep_sync
+from sim import LIBRARY, SIM_DEVICE_ID, SimFs, needs, sd_card, sleep_sync
 
 from .home import home_snapshot_header
 from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
@@ -76,7 +76,6 @@ def scenario_sleep_sync_without_open_book() -> None:
 
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         pulled_path = place_book(fs, pulled, (0, 0, 1))
         fs.write_recent_books([pulled_path])
 

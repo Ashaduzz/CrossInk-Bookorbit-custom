@@ -73,7 +73,6 @@ SHORT_PWRBTN_BOOKORBIT_SYNC = 41  # CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_
 # the actions: 37, BookOrbit Sync on v1.6.1, is Back Home there, which never starts a sync.
 BOOKORBIT_SHORTCUT_IDS = 3
 SYNC_BEHAVIOR_SMART = 1
-UI_THEME_BOOKORBIT = 8
 BOOKORBIT_SYNC_FAILED = 7  # BookOrbitSyncActivity::SYNC_FAILED
 SYNC_MARKER_MAGIC = 0x424F5359  # "BOSY", BookOrbitSmartSync::MARKER_MAGIC
 SYNC_MARKER_FILE = "bookorbit_sync.bin"

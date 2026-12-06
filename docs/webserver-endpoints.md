@@ -318,7 +318,7 @@ Successful response:
 
 ## BookOrbit Home API
 
-The pages of the BookOrbit theme's Home screen and the layouts drawn on the device,
+The pages of the BookOrbit Home screen and the layouts drawn on the device,
 as `/.crosspoint/bookorbit_home_pages.bin` holds them (see
 [file formats](./file-formats.md)). Every name comes from the firmware, in the
 reader's language.
@@ -335,7 +335,6 @@ SmartScopes the last refresh of the lists saved, and the limits.
 
 ```json
 {
-  "theme": true,
   "preview": true,
   "refresh": true,
   "limits": {"pages": 5, "slots": 16, "name": 23},
