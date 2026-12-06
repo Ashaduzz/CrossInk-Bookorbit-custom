@@ -29,20 +29,8 @@ CRASH_PATTERNS = (
     "UndefinedBehaviorSanitizer",
 )
 THEMES = {
-    "classic": 0,
-    "lyra": 1,
-    "lyra-extended": 2,
-    "lyra_extended": 2,
-    "lyra3": 2,
-    "lyra-3-covers": 2,
-    "roundedraff": 3,
-    "rounded-raff": 3,
-    "lyra-carousel": 4,
-    "lyra_carousel": 4,
-    "carousel": 4,
-    "dashboard": 6,
-    "cover-grid": 7,
-    "bookorbit": 8,
+    # BookOrbit Home is the firmware's only Home theme.
+    "bookorbit": 0,
 }
 
 
@@ -679,7 +667,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--chapter-percentage", action="store_true", help="Check chapter percentage slot selection, removal, reload and rendered formats")
     parser.add_argument("--centered-status-bar", action="store_true", help="Check Center Status Bar and Separator rows, popups and persistence")
     parser.add_argument("--status-bar-feature", action="store_true", help="Check status bar visibility, independent sizes, disk reload and rendered theme/orientation matrix")
-    parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
+    parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal home and Minimal/Dashboard sleep artwork against calibrated bounds")
     parser.add_argument("--screen-calibration", action="store_true", help="Check screen calibration button/touch editing, save, cancel, reset and rotations")
     parser.add_argument("--receive-folder", action="store_true", help="Check receive folder selection, navigation and cancellation")
     parser.add_argument("--receive-folder-captures", help="Directory for receive folder picker framebuffer captures (PGM)")

@@ -12,9 +12,8 @@ import urllib.request
 
 from formats import listings_by_key
 from server import load_seed, server_with_failing_progress, sim_device, want_to_read_epubs
-from sim import (BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, RESTARTS_FOR_DOWNLOAD, UI_THEME_BOOKORBIT, SimFs,
-                 file_transfer_portal, run_simulator,
-                 sd_card, sleep_sync)
+from sim import (BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, RESTARTS_FOR_DOWNLOAD, SimFs, file_transfer_portal,
+                 run_simulator, sd_card, sleep_sync)
 
 # /.crosspoint/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46].
@@ -196,7 +195,7 @@ def scenario_home_theme_refresh() -> None:
     its covers at their new size without a sync."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         assert home_snapshot_header(fs) is None
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
@@ -229,7 +228,7 @@ def scenario_home_customize_page() -> None:
     slot, saved by Back; then Reset this page brings today's Home back."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         edit = [*TO_CUSTOMIZE, "7600:CONFIRM:120",  # Edit this page
                 "9600:RIGHT:120",  # Home's layout, then Library's
                 "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets, Streak chosen
@@ -268,7 +267,7 @@ def scenario_home_pages_and_layouts() -> None:
     a page uses; deletes the page, then the layout."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         # Add a page > Empty page; the keyboard's OK (Up, then Left from the first key)
         # keeps "Page 2"; the editor opens on it: the current book in its first slot.
         add = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", ("CONFIRM", 400),
@@ -334,7 +333,7 @@ def scenario_home_move_rename_restore() -> None:
     restores the default three pages, once confirmed, without the layouts."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         centred = [(0, 0, 1, 1), (1, 0, 2, 1), (3, 0, 1, 1), (0, 1, 4, 2)]
         write_home_page_list(fs, [("home", ""), ("empty", "Alpha"), ("empty", "Beta"), ("empty", "Gamma")],
                              [(centred, ""), ([(0, 0, 4, 2)], "Custom 11")])
@@ -391,11 +390,11 @@ def scenario_home_portal_pages() -> None:
     SmartScopes; joined to a network, the portal fetches and saves them itself."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         with file_transfer_portal(fs) as url:
             with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
                 offered = json.load(response)
-            assert offered["theme"] and offered["preview"], offered
+            assert offered["preview"], offered
             assert [p["template"] for p in offered["pages"]] == [0, 1, 2], offered["pages"]
             assert len(offered["builtIn"]) == 11 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
             assert HOME_WIDGET["shelf"] not in [w["id"] for w in offered["widgets"]], offered["widgets"]
@@ -481,7 +480,7 @@ def scenario_home_download_returns_home() -> None:
     Wi-Fi at Home up, behind Home itself."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
 
@@ -509,7 +508,7 @@ def scenario_home_also_reading_link() -> None:
     manifest, _ = load_seed()
     reading_total = sim_device(manifest).catalog_page(size=1, format="epub", readStatus="reading")["total"]
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
         assert home_snapshot_continue_total(fs) == reading_total, \
@@ -545,7 +544,6 @@ def scenario_home_shelf_sources() -> None:
     assert collection_ids and scope_ids and want_ids, "the seed has no books to shelve"
 
     with sd_card(manifest) as fs:  # no open book: Power opens BookOrbit Sync
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         # Each shelf is "kind:id:name"; only a collection or SmartScope has an id and name.
         fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['collection']}:{collection['id']}:{collection['name']}",
                             homeShelfBottom=f"{HOME_SHELF_KIND['want_to_read']}::")
@@ -602,17 +600,13 @@ def scenario_home_shelf_sources() -> None:
 
 
 def scenario_sleep_sync_refreshes_home() -> None:
-    """Sync on Sleep also refreshes the Home snapshot, but only under the BookOrbit theme."""
+    """Sync on Sleep also refreshes the Home snapshot (BookOrbit Home is the only theme)."""
     manifest, _ = load_seed()
-    for theme, expected in ((UI_THEME_BOOKORBIT, True), (None, False)):
-        with sd_card(manifest) as fs:
-            fs.enable_sync_on_sleep()
-            if theme is not None:
-                fs.update_settings(uiTheme=theme)
-            fs.open_book(manifest["progress"][2], progress=(4, 0, 1))
-            sleep_sync(fs)
-            refreshed = home_snapshot_header(fs) is not None
-            assert refreshed == expected, f"theme {theme}: Home snapshot written={refreshed}, expected={expected}"
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        fs.open_book(manifest["progress"][2], progress=(4, 0, 1))
+        sleep_sync(fs)
+        assert home_snapshot_header(fs) is not None, "the sleep sync did not write the Home snapshot"
 
 
 def scenario_sleep_sync_failure_keeps_home() -> None:
@@ -624,7 +618,6 @@ def scenario_sleep_sync_failure_keeps_home() -> None:
     with sd_card(manifest) as fs, server_with_failing_progress() as url:
         fs.enable_sync_on_sleep()
         fs.update_bookorbit(serverUrl=url)
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         fs.open_book(manifest["progress"][2], progress=(4, 0, 1))
 
         output = sleep_sync(fs)
@@ -641,7 +634,7 @@ def scenario_home_menu_back_returns_to_menu() -> None:
     through that restart."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         script = ";".join([
             "3000:BACK:120",                         # Home -> the menu, on its first entry
             "4500:CONFIRM:120",                      # Library

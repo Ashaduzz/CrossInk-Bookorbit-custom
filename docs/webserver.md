@@ -171,7 +171,7 @@ If one is missing, leave and reopen Settings, or restart the reader.
 
 ### Home Screen
 
-The Home Screen tab edits the pages of the BookOrbit theme's Home screen, like
+The Home Screen tab edits the pages of the BookOrbit Home screen, like
 **Menu > Customize** on the reader: add, name, move and delete pages after Home (up
 to five), pick each page's layout from drawings of them and the widget of every slot,
 a shelf's collection or SmartScope included, and draw and name up to five layouts of

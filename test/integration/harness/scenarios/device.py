@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from server import FRESH_BOOK, load_seed
-from sim import LIBRARY, UI_THEME_BOOKORBIT, SimFs, presses, run_simulator, sd_card
+from sim import LIBRARY, SimFs, presses, run_simulator, sd_card
 
 PIN_FILE = "device_pin.bin"
 PIN_MAGIC = 0x4E495044  # "DPIN", DevicePinStore.cpp
@@ -122,7 +122,7 @@ def scenario_library_search_from_home() -> None:
     book = library[SEARCH_BOOK]
     word = search_word(book)
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         place_library(fs, library, [SEARCH_BOOK, PIN_BOOK, 0])
         output = run_simulator(fs, "4000:UP:120;5000:CONFIRM:120;14000:QUIT", choice="none", timeout_s=RUN_TIMEOUT_S,
                                extra_env={"CROSSINK_SIM_LIBRARY_QUERY": word})

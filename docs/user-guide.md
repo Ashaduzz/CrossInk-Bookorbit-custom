@@ -5,7 +5,7 @@ nav_order: 1.5
 
 # CrossInk User Guide
 
-This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Dashboard and Minimal Home-screen gestures, see [Touch Navigation](./touch-navigation.md).
+This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Home-screen gestures on touch devices, see [Touch Navigation](./touch-navigation.md).
 
 - [CrossInk User Guide](#crossink-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
@@ -114,7 +114,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. The layout depends on your **UI Theme**. To start reading, see **[Reading Mode](#4-reading-mode)**.
+The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. The Home screen is **BookOrbit Home** (see **[BookOrbit Home](./bookorbit-home.md)**). To start reading, see **[Reading Mode](#4-reading-mode)**.
 
 To add extra services, enable **Settings > System > Plugins**, then open
 **Home > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
@@ -229,24 +229,13 @@ device model and build.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
-- **UI Theme**: Set the look of the Home screen and menus (the default is "Lyra"):
-  - "Classic" - The original CrossInk theme (button devices only)
-  - "Minimal" - A minimal theme with a large book cover
-  - "Dashboard" - A dashboard-style home layout
-  - "Lyra" - A theme with simple icons featuring your current book
-  - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
-  - "Lyra Carousel" - A carousel-based Lyra home layout
-  - "RoundedRaff" - A rounded theme with additional visual styling (button devices only)
-  - "Cover Grid" (supported devices, such as Sticky and X4 Pro) - Shows the current book and up to six additional book covers; tap a cover to open that book
-  - "BookOrbit" - Home as pages of tiles, modeled on BookOrbit's dashboard: the
-    current book, streak, week and other books being read, then the catalog's
-    shelves, then your reading statistics. It works from the SD card and never
-    waits on the network. Its pages can be rearranged from the menu's **Customize**
-    or the web portal. See **[BookOrbit Home](./bookorbit-home.md)**.
-
-  Themes that show reading stats hide those stats while **Track Reading Stats** is off.
-
-- **Swap Library/File Browser** (Minimal and Dashboard themes): Swaps the places of **Library** and **Browse Files** in these themes.
+- **Home screen**: There is one Home theme, **BookOrbit Home**: pages of tiles
+  modeled on BookOrbit's dashboard, with the current book, streak, week and other
+  books being read, then the catalog's shelves, then your reading statistics. It
+  works from the SD card and never waits on the network. Its pages can be
+  rearranged from the menu's **Customize** or the web portal. See
+  **[BookOrbit Home](./bookorbit-home.md)**. The other screens use the Minimal
+  look. Reading stats on Home are hidden while **Track Reading Stats** is off.
 
 - **UI Scale**: **Small** or **Large** menus and text.
 
@@ -521,7 +510,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Minimal** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.      |
 | **Minimal**        | A compact sleep screen based on the Minimal home layout.                                                                                               |
 | **Minimal Stats**  | A compact sleep screen with recent reading stats, on supported devices; falls back to **Minimal** while tracking is off for the device or recent book. |
-| **Dashboard**      | A dashboard-style sleep screen based on the Dashboard theme.                                                                                           |
+| **Dashboard**      | A dashboard-style sleep screen with the current book, its stats and your reading totals.                                                               |
 | **Quick Resume**   | Keeps whatever was on the screen (a page or a menu) visible while the device sleeps.                                                                   |
 
 The same screen also has **Quick Resume on Timeout**. When it is on, the device uses **Quick Resume** whenever it falls asleep from inactivity (see **Time to Sleep** in [Settings > System > Device](#364-system)), whatever mode you chose above. Pressing Power to sleep still uses your chosen mode.

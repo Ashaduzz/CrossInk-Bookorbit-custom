@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from scenarios.device import enter_pin, write_pin
 from server import FRESH_BOOK, load_seed
-from sim import SHORT_PWRBTN_SLEEP, UI_THEME_BOOKORBIT, needs, run_simulator, sd_card
+from sim import SHORT_PWRBTN_SLEEP, needs, run_simulator, sd_card
 
 X4_CLASSIC = "x4-classic-simulator"
 WAKE_BOOK = FRESH_BOOK["instant_wake"]
@@ -87,7 +87,7 @@ def scenario_instant_wake_hands_off_to_sleep_sync() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT, instantWakeMinutes=15)
+        fs.update_settings(instantWakeMinutes=15)
         output = run_simulator(fs, "6000:POWER:120", choice="none", timeout_s=90, extra_env=instant_wake_env(3000))
         assert SLEPT in output, f"the sleep did not end in light sleep:\n{output[-3000:]}"
         assert WINDOW_OVER in output, f"the window never ran out:\n{output[-3000:]}"

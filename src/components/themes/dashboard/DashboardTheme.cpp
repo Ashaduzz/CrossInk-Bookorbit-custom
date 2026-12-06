@@ -23,7 +23,6 @@
 #include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/afternoon.h"
@@ -94,11 +93,11 @@ DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
   const int textH =
       (kBookTitleMaxLines + kBookChapterMaxLines) * renderer.getLineHeight(renderer.filenameFontId(UI_12_FONT_ID)) +
       kTitleTopGap + kTitleChapterGap;
-  const int blockH = std::max(0, std::min(DashboardMetrics::homeCoverImageHeight, textBottom - content.y - textH));
+  const int blockH = std::max(0, std::min(DashboardMetrics::coverImageHeight, textBottom - content.y - textH));
   const int statsW = std::min(content.width, isWideScreen(renderer) ? kStatsColumnWidthWide : kStatsColumnWidth);
   const Rect coverArea{content.x, content.y, std::max(0, content.width - statsW - kCoverStatsGap), blockH};
-  const Rect cover = CalibratedThemeLayout::fitCover(coverArea, DashboardMetrics::homeCoverImageWidth,
-                                                     DashboardMetrics::homeCoverImageHeight, false);
+  const Rect cover = CalibratedThemeLayout::fitCover(coverArea, DashboardMetrics::coverImageWidth,
+                                                     DashboardMetrics::coverImageHeight, false);
   const int statsLeft = cover.x + cover.width + kCoverStatsGap;
   const Rect stats{statsLeft, content.y, std::max(0, right - statsLeft), blockH};
   const int textY = content.y + blockH + kTitleTopGap;
@@ -580,48 +579,8 @@ void drawBookText(const GfxRenderer& renderer, const Rect& text, const RecentBoo
 }
 }  // namespace
 
-Rect DashboardTheme::getHomeCoverRect(const GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-  return layoutForContent(renderer, CalibratedThemeLayout::content(
-                                        renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, true))
-      .cover;
-}
-
 Rect DashboardTheme::getSleepCoverRect(const GfxRenderer& renderer) {
-  return layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::values.homeTopPadding))
-      .cover;
-}
-
-void DashboardTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                                         int selectorIndex, bool& coverRendered, bool& coverBufferStored,
-                                         bool& bufferRestored, const std::function<bool()>& storeCoverBuffer,
-                                         const BookReadingStats* stats, const float progressPercent,
-                                         const GlobalReadingStats* globalStats, const char* currentChapterTitle) const {
-  (void)selectorIndex;
-  (void)bufferRestored;
-
-  const auto layout = layoutForContent(renderer, CalibratedThemeLayout::content(renderer, rect, true));
-  const Rect& coverRect = layout.cover;
-  if (coverRect.width <= 0 || coverRect.height <= 0) return;
-  if (recentBooks.empty()) {
-    renderer.drawRoundedRect(coverRect.x, coverRect.y, coverRect.width, coverRect.height, 1, kCoverCornerRadius, true);
-    coverRendered = false;
-    coverBufferStored = false;
-    return;
-  }
-
-  if (!coverRendered) {
-    drawBookCover(renderer, coverRect, recentBooks[0], Color::White);
-    coverBufferStored = storeCoverBuffer();
-    coverRendered = coverBufferStored;
-  }
-  TouchRegistry::getInstance().add(coverRect, 0, TouchRegistry::Cover);
-
-  drawDashboardStats(renderer, layout.stats, stats, progressPercent, showBookStatsForPath(recentBooks[0].path));
-  drawBookText(renderer, layout.text, recentBooks[0], currentChapterTitle);
-  if (SETTINGS.shouldTrackReadingStats()) drawFooterStats(renderer, layout.footer, globalStats);
+  return layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::sleepTopPadding)).cover;
 }
 
 void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBook& book, const BookReadingStats* stats,
@@ -630,7 +589,7 @@ void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBo
   renderer.clearScreen(inverted ? 0xFF : 0x00);
 
   const auto layout =
-      layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::values.homeTopPadding));
+      layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::sleepTopPadding));
   const Rect& coverRect = layout.cover;
   if (coverRect.width <= 0 || coverRect.height <= 0) return;
   drawBookCover(renderer, coverRect, book, inverted ? Color::White : Color::Black);
