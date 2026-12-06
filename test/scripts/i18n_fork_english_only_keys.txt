@@ -69,3 +69,16 @@ STR_STATS_DAYS_READ_LBL  # Reading Stats 12-month card: days with any reading
 STR_STATS_BEST_MONTH_LBL  # Reading Stats 12-month card: hours in the best whole month
 STR_STATS_BEST_STREAK_LBL  # Reading Stats 12-month card: longest streak
 STR_STATS_BOOKS_THIS_YEAR_LBL  # Reading Stats 12-month card: books finished this calendar year (BookOrbit goal count)
+STR_HOME_TODAY  # BookOrbit Home widget: today's date and reading
+STR_HOME_WEEKDAYS_SHORT  # Today widget: short weekday names, Monday first
+STR_HOME_READ_TODAY  # Today widget: minutes read today
+STR_HOME_CHARGING  # Battery widget: on the charger
+STR_HOME_DAYS_LEFT_FORMAT  # Battery widget: days the battery lasts at the recent drain
+STR_HOME_PER_DAY_ASLEEP  # Battery use widget: drain per day asleep
+STR_HOME_PER_HOUR_AWAKE  # Battery use widget: drain per hour awake
+STR_HOME_PER_SYNC  # Battery use widget: drain per sleep sync
+STR_HOME_UPDATES  # Updates widget title
+STR_HOME_UPDATE_READY  # Updates widget: a newer build waits
+STR_HOME_NEW_BUILD  # Updates widget: unit after the newer build's number
+STR_HOME_INSTALLED_BUILD  # Updates widget: unit after the installed build's number
+STR_HOME_SHORTCUTS  # Shortcuts widget title

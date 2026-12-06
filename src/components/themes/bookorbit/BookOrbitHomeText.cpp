@@ -226,6 +226,16 @@ StrId widgetName(const BookOrbitHomePages::Widget widget) {
       return StrId::STR_HOME_ON_CARD;
     case Widget::BookOrbit:
       return StrId::STR_BOOKORBIT;
+    case Widget::Today:
+      return StrId::STR_HOME_TODAY;
+    case Widget::Battery:
+      return StrId::STR_BATTERY;
+    case Widget::UpdateReady:
+      return StrId::STR_HOME_UPDATES;
+    case Widget::Shortcuts:
+      return StrId::STR_HOME_SHORTCUTS;
+    case Widget::BatteryUse:
+      return StrId::STR_BATTERY_USE;
   }
   return StrId::STR_HOME_EMPTY_SLOT;
 }

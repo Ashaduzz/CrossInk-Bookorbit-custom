@@ -90,15 +90,20 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   inputs.badge = snapshot && snapshot->badgeThreshold > 0;
   inputs.highlight = snapshot && snapshot->highlightText[0] != '\0';
   bool showsCard = false;
+  bool showsDevice = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
     const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(i)];
     for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, page.layout); slot++) {
-      showsCard = showsCard || page.widgets[slot] == Widget::Card;
+      const Widget widget = page.widgets[slot];
+      showsCard = showsCard || widget == Widget::Card;
+      showsDevice =
+          showsDevice || widget == Widget::Battery || widget == Widget::BatteryUse || widget == Widget::UpdateReady;
     }
   }
   if (showsCard) model.loadCard();
+  if (showsDevice) model.loadDevice();
 
   buildStops();
   repaintRequested = true;

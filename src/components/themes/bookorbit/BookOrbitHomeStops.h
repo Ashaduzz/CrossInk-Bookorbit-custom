@@ -24,6 +24,11 @@ class BookOrbitHomeStops {
     OpenSeries,
     OpenContinueReading,  // the catalog's books in progress
     Refresh,
+    OpenSettings,
+    OpenFileTransfer,
+    Sleep,
+    CheckForUpdates,
+    OpenBatteryUse,
     EditSlot,  // arg: the slot of the page being customised
     EditCell,  // arg: the cell of the layout being drawn, row * 4 + column
   };
@@ -70,10 +75,11 @@ class BookOrbitHomeStops {
   void movePage(int delta);
 
  private:
-  // No widget has more stops than grid cells, so a page holds at most 24, and Home's
-  // Search button one more: 1452 bytes for five pages, on the heap with the rest of the
-  // BookOrbit Home while it is open.
-  static constexpr int MAX_STOPS = MAX_PAGES * 24 + 1;
+  // Most widgets have no more stops than grid cells, so a page holds about 24, and Home's
+  // Search button one more. Shortcuts has four in any tile, even a single cell: the 24
+  // spare stops cover eight of them. 1740 bytes, on the heap with the rest of the
+  // BookOrbit Home while it is open; a page past them loses its last stops (logged).
+  static constexpr int MAX_STOPS = MAX_PAGES * 24 + 1 + 24;
 
   std::array<Stop, MAX_STOPS> stops{};
   std::array<uint8_t, MAX_PAGES + 1> pageFirstStop{};

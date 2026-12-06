@@ -46,6 +46,16 @@ const BookOrbitHomeWidget* find(const BookOrbitHomePages::Widget widget) {
       return &card();
     case Widget::BookOrbit:
       return &bookOrbit();
+    case Widget::Today:
+      return &today();
+    case Widget::Battery:
+      return &battery();
+    case Widget::UpdateReady:
+      return &updateReady();
+    case Widget::Shortcuts:
+      return &shortcuts();
+    case Widget::BatteryUse:
+      return &batteryUse();
   }
   return nullptr;
 }
