@@ -8,7 +8,7 @@ import json
 import urllib.request
 
 from server import load_seed
-from sim import UI_THEME_BOOKORBIT, file_transfer_portal, run_simulator, sd_card
+from sim import file_transfer_portal, run_simulator, sd_card
 
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries
 
@@ -23,7 +23,7 @@ def scenario_home_device_widgets() -> None:
     Confirm on its first tile, Battery, opens Battery Use."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         slots = [NEW_WIDGETS[name] for name in ("battery", "today", "shortcuts", "battery_use", "update_ready")]
         home = {"template": HOME_TEMPLATE["home"], "custom": True, "layout": HOME_LAYOUT_MOSAIC,
                 "slots": [{"w": widget} for widget in slots]}
