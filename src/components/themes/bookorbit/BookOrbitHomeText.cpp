@@ -236,6 +236,24 @@ StrId widgetName(const BookOrbitHomePages::Widget widget) {
       return StrId::STR_HOME_SHORTCUTS;
     case Widget::BatteryUse:
       return StrId::STR_BATTERY_USE;
+    case Widget::PeekPage:
+      return StrId::STR_HOME_PEEK_PAGE;
+    case Widget::DogEars:
+      return StrId::STR_HOME_DOG_EARS;
+    case Widget::WordsLookedUp:
+      return StrId::STR_HOME_WORDS_LOOKED_UP;
+    case Widget::BookStats:
+      return StrId::STR_HOME_BOOK_STATS;
+    case Widget::NextInSeries:
+      return StrId::STR_HOME_NEXT_IN_SERIES;
+    case Widget::ThisMonth:
+      return StrId::STR_HOME_THIS_MONTH;
+    case Widget::ReadingSpeed:
+      return StrId::STR_HOME_READING_SPEED;
+    case Widget::FinishedThisYear:
+      return StrId::STR_HOME_FINISHED_THIS_YEAR;
+    case Widget::MostRead:
+      return StrId::STR_HOME_MOST_READ;
   }
   return StrId::STR_HOME_EMPTY_SLOT;
 }

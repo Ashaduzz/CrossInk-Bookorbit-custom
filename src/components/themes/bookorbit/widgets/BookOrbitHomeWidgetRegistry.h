@@ -25,6 +25,10 @@ const BookOrbitHomeWidget& weekdays();
 const BookOrbitHomeWidget& records();
 const BookOrbitHomeWidget& activity();
 const BookOrbitHomeWidget& badge();
+const BookOrbitHomeWidget& thisMonth();
+const BookOrbitHomeWidget& readingSpeed();
+const BookOrbitHomeWidget& finishedThisYear();
+const BookOrbitHomeWidget& mostRead();
 // library/: the server's books, what the card holds, and the sync that links them.
 const BookOrbitHomeWidget& shelf();
 const BookOrbitHomeWidget& catalog();
@@ -38,5 +42,11 @@ const BookOrbitHomeWidget& battery();
 const BookOrbitHomeWidget& updateReady();
 const BookOrbitHomeWidget& shortcuts();
 const BookOrbitHomeWidget& batteryUse();
+// book/: what the current book holds besides its page.
+const BookOrbitHomeWidget& peekPage();
+const BookOrbitHomeWidget& dogEars();
+const BookOrbitHomeWidget& wordsLookedUp();
+const BookOrbitHomeWidget& bookStats();
+const BookOrbitHomeWidget& nextInSeries();
 
 }  // namespace BookOrbitHomeWidgets

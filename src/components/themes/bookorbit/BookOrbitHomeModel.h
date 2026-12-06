@@ -61,6 +61,13 @@ class BookOrbitHomeModel {
   // The reader itself, for the pages that show it: load() leaves it unread.
   void loadDevice();
 
+  // The current book's pinned page, dog-ears, looked-up words and, when series is set, where
+  // its series goes next: load() leaves them unread.
+  void loadCurrentBook(bool series);
+
+  // The recent books' own stats, for the tiles that rank them: load() leaves them unread.
+  void loadRecentStats();
+
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
   // Where the snapshot keeps the shelf listing that source; -1 before a sync fetched it.
@@ -104,6 +111,37 @@ class BookOrbitHomeModel {
     int readyBuild = 0;    // a newer release the sleep sync's check found; 0 for none
   };
   Device device;
+
+  // What loadCurrentBook() read about the current book, an EPUB.
+  struct CurrentBook {
+    static constexpr int kWords = 8;
+    static constexpr int kWordSize = 24;
+    bool epub = false;
+    bool peekPinned = false;
+    uint16_t dogEars = 0;
+    char dogEarChapter[48] = {};  // the newest dog-ear's chapter and the words it starts on
+    char dogEarSnippet[64] = {};
+    uint8_t wordCount = 0;
+    char words[kWords][kWordSize] = {};  // newest first
+    std::string series;                  // empty: in no series the reader knows of
+    std::string seriesIndex;             // the current book's number in it; may be empty
+    std::string nextPath;                // the next book of the series on the card; empty when none
+    std::string nextTitle;
+  };
+  CurrentBook book;
+
+  // What loadRecentStats() found among the recent books, by their index in RECENT_BOOKS.
+  struct RecentStats {
+    static constexpr int kRanked = 5;
+    uint8_t mostReadCount = 0;
+    uint8_t mostRead[kRanked] = {};  // most time first
+    uint32_t mostReadSeconds[kRanked] = {};
+    uint8_t finishedCount = 0;  // finished this year, latest first
+    uint8_t finished[kRanked] = {};
+    ReadingStatsDate finishedOn[kRanked] = {};
+    uint16_t finishedThisYear = 0;  // all of them, past the kRanked shown
+  };
+  RecentStats recentStats;
 
  private:
   void computeRows();

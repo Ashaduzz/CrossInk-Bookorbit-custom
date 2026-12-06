@@ -59,6 +59,10 @@ FRESH_BOOK = {
     "dog_ears": 74,
     "rating_library": 75,
     "rating_pull": 76,
+    "home_book_widgets": 77,
+    "home_most_read": 78,
+    "home_finished_latest": 79,
+    "home_finished_earlier": 80,
 }
 
 

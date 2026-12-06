@@ -75,3 +75,36 @@ STR_HOME_UPDATE_READY  # Updates widget: a newer build waits
 STR_HOME_NEW_BUILD  # Updates widget: unit after the newer build's number
 STR_HOME_INSTALLED_BUILD  # Updates widget: unit after the installed build's number
 STR_HOME_SHORTCUTS  # Shortcuts widget title
+STR_HOME_PEEK_PAGE  # Peek page widget title
+STR_HOME_DOG_EARS  # Dog-ears widget title
+STR_HOME_WORDS_LOOKED_UP  # Words looked up widget title
+STR_HOME_BOOK_STATS  # Book stats widget name
+STR_HOME_NEXT_IN_SERIES  # Next in series widget title
+STR_HOME_SELECT_TO_OPEN  # book widgets: what Confirm does
+STR_HOME_NO_PEEK_PAGE  # Peek page widget: no page pinned
+STR_HOME_PINNED  # Peek page widget: a page is pinned
+STR_HOME_NO_DOG_EARS  # Dog-ears widget: no bookmark
+STR_HOME_NO_WORDS  # Words looked up widget: empty history
+STR_HOME_BOOK_TIME  # Book stats widget: reading time
+STR_HOME_TIME_LEFT  # Book stats widget: time left
+STR_HOME_PER_PAGE  # Book stats widget: seconds per page
+STR_HOME_STARTED  # Book stats widget: start date
+STR_HOME_READ  # Book stats widget: progress
+STR_HOME_YES  # Book stats widget: finished
+STR_HOME_NO_SERIES  # Next in series widget: no series
+STR_HOME_NOT_ON_CARD  # Next in series widget: next book missing
+STR_HOME_NOT_ON_CARD_CATALOG  # Next in series widget: catalog hint
+STR_HOME_READY  # Next in series widget: next book on the card
+STR_HOME_THIS_MONTH  # This month widget: name
+STR_HOME_MONTH_SO_FAR  # This month widget: time read so far
+STR_HOME_OF_MONTH_FORMAT  # This month widget: share of last month's time, by its name
+STR_HOME_LAST_MONTH  # This month widget: last month's time
+STR_HOME_READING_SPEED  # Reading speed widget: name
+STR_HOME_PAGES_PER_HOUR  # Reading speed widget: overall pace
+STR_HOME_THIS_BOOK  # Reading speed widget: current book's pace
+STR_HOME_VS_USUAL  # Reading speed widget: current book against overall
+STR_HOME_FINISHED_THIS_YEAR  # Finished this year widget: name
+STR_HOME_FINISHED_IN_FORMAT  # Finished this year widget: header
+STR_HOME_THIS_YEAR  # Finished this year widget: one-cell caption
+STR_HOME_MOST_READ  # Most read widget: name
+STR_HOME_NOTHING_YET  # Finished this year and Most read widgets: empty

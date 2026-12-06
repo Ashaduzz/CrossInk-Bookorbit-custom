@@ -222,18 +222,27 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Highlight of the day | The server's highlight of the day and its book. |
 | Streak | The days read in a row: the last seven as dots, the last weeks as a calendar. |
 | This week | The minutes read on each of the last seven days. |
+| This month | The time read so far this month, how far that is toward last month's whole time ("62% of Nov"), the days read this month and last month's time. Selecting it opens Reading Stats. |
 | Yearly goal | Your BookOrbit yearly goal and the pace toward it, or the books finished on the device without one. |
 | Year in reading | The year as one square a day, darker for more reading. |
 | Moments | When in the day you read: morning, afternoon, evening and night. |
 | Days | On which days of the week you read. |
 | Records | Your all-time reading time, pages, books finished and best streak. |
 | Activity | How you read: sessions, their length, your pace and the days read. |
+| Reading speed | Pages an hour over all your reading and in the current book, how the book compares with your usual pace, and its seconds per page. Selecting it opens Reading Stats. |
+| Finished this year | How many books you finished this year (BookOrbit's count when it knows more), with the latest of them and the day each was finished. Selecting a book opens it. |
+| Most read | The books in your recent list with the most reading time, up to five, with their time. Selecting a book opens it. |
 | Next badge | The server's next badge and how far along you are. |
 | Discover, Recently added, Want to Read, Collection, SmartScope | A shelf of your BookOrbit library, with its covers. |
 | Catalog | The server's catalog, with links to its authors and series in the larger sizes. |
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |
 | BookOrbit | When the reader last synced; selecting it syncs. Without an account, it opens the Library. |
+| Peek page | Whether the current book has a pinned Peek Page, with its title. Selecting it opens the book on that page. |
+| Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's bookmarks. |
+| Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
+| Book stats | The current book's own figures: time read, time left, sessions, pages, seconds per page, start date, progress, finished. Selecting it opens Reading Stats. |
+| Next in series | The next book of the current book's series, ready to open when it is on the card. When it is not, selecting it opens the catalog's series. |
 | Today | The date, the minutes read today, and this week's time and your streak in the larger sizes. Selecting it opens Reading Stats. |
 | Shortcuts | Search, Settings, File Transfer and Sleep, each one a button of its own. |
 | Battery | The battery level and about how many days it lasts at your recent use, or "Charging". Selecting it opens Battery Use. |

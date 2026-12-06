@@ -4,16 +4,22 @@ promise."""
 
 from __future__ import annotations
 
+import datetime
 import json
+import struct
 import urllib.request
 
-from server import load_seed
-from sim import file_transfer_portal, run_simulator, sd_card
+from server import FRESH_BOOK, load_seed
+from sim import file_transfer_portal, needs, run_simulator, sd_card
 
-from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries
+from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
 
 # BookOrbitHomePages::Widget, appended after the twenty upstream ones.
-NEW_WIDGETS = {"today": 20, "battery": 21, "update_ready": 22, "shortcuts": 23, "battery_use": 24}
+NEW_WIDGETS = {"today": 20, "battery": 21, "update_ready": 22, "shortcuts": 23, "battery_use": 24,
+               "peek_page": 25, "dog_ears": 26, "words_looked_up": 27, "book_stats": 28, "next_in_series": 29,
+               "this_month": 30, "reading_speed": 31, "finished_this_year": 32, "most_read": 33}
+# EpubReaderMenuAction::VIEW_BOOKMARKS, the action the Dog-ears tile opens the book on.
+VIEW_BOOKMARKS = 22
 NEW_WIDGET_NAMES = {20: "Today", 21: "Battery", 22: "Updates", 23: "Shortcuts", 24: "Battery Use"}
 
 
@@ -45,3 +51,77 @@ def scenario_home_device_widgets() -> None:
         output = run_simulator(fs, input_script="3000:CONFIRM:120;6000:QUIT", choice="none", timeout_s=20)
         assert "Ignoring unreadable Home pages" not in output, "Home did not read the saved page"
         assert "Battery Use: asleep" in output, "Confirm on the Battery tile did not open Battery Use"
+
+
+@needs("x4-classic-simulator")
+def scenario_home_book_widgets() -> None:
+    """Peek page, Dog-ears, Words looked up, Book stats and Next in series read the current
+    book: a page dog-eared in the reader shows on Home's Dog-ears tile, and Confirm on that
+    tile opens the book on its bookmark list."""
+    manifest, library = load_seed()
+    book = library[FRESH_BOOK["home_book_widgets"]]
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1, recapAfterDays=0)
+        sim_path = fs.open_book(book, progress=(1, 0, 10))
+        fs.set_asleep_in_book(sim_path)
+        # Holding Confirm in the book dog-ears its page.
+        output = run_simulator(fs, "8000:CONFIRM:900;11000:QUIT", choice="none", timeout_s=40, wake_into_reader=True)
+        assert fs.bookmarks_store(book["hash"]).exists(), f"holding Confirm left no bookmark:\n{output[-3000:]}"
+
+        fs.set_open_book(sim_path)
+        slots = [NEW_WIDGETS[name] for name in ("dog_ears", "peek_page", "words_looked_up", "book_stats",
+                                                 "next_in_series")]
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, slots)})
+        output = run_simulator(fs, "4000:QUIT", choice="none", timeout_s=30)
+        assert "Home book: peek 0, dog-ears 1, words 0" in output, f"Home did not read the dog-ear:\n{output[-3000:]}"
+        assert "Home book series:" in output, "Home did not look for the next in series"
+
+        output = run_simulator(fs, "4000:CONFIRM:120;9000:QUIT", choice="none", timeout_s=40)
+        assert f"External reader menu action {VIEW_BOOKMARKS}" in output, \
+            f"Confirm on Dog-ears did not open the bookmark list:\n{output[-3000:]}"
+
+
+def write_book_stats(fs, sim_path: str, seconds: int, pages: int,
+                     finished: datetime.date | None = None) -> None:
+    """A book's reading stats in the reader's version 4 layout (BookReadingStats.cpp), which
+    it still reads and moves to its current file."""
+    finished_date = (finished.year, finished.month, finished.day) if finished else (0, 0, 0)
+    data = struct.pack("<BHIIBHHB", 4, 3, seconds, pages, 1 if finished else 0, seconds // max(pages, 1), pages, 0)
+    data += struct.pack("<HBB", 0, 0, 0) + struct.pack("<HBB", *finished_date) + bytes(4 * 4 + 7 * 4)
+    assert len(data) == 69, len(data)
+    cache = fs.epub_cache_dir(sim_path)
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "stats_v4.bin").write_bytes(data)
+
+
+def scenario_home_reading_widgets() -> None:
+    """This month, Reading speed, Finished this year and Most read: the portal lists them by
+    name; Home reads each recent book's stats for the two lists, ranking three books by time
+    and the two finished this year, and Confirm on Most read's top row opens the book read most."""
+    manifest, library = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1)
+        today = datetime.date.today()
+        most = fs.open_book(library[FRESH_BOOK["home_most_read"]])
+        latest = fs.open_book(library[FRESH_BOOK["home_finished_latest"]])
+        earlier = fs.open_book(library[FRESH_BOOK["home_finished_earlier"]])
+        write_book_stats(fs, most, 3 * 3600, 400)
+        write_book_stats(fs, latest, 2 * 3600, 300, finished=today)
+        write_book_stats(fs, earlier, 1800, 90, finished=today.replace(month=1, day=1))
+        fs.write_recent_books([latest, earlier, most])
+        fs.set_open_book("")
+
+        with file_transfer_portal(fs) as url:
+            with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
+                offered = {w["id"]: w["name"] for w in json.load(response)["widgets"]}
+        names = {30: "This month", 31: "Reading speed", 32: "Finished this year", 33: "Most read"}
+        for widget, name in names.items():
+            assert offered.get(widget) == name, (widget, offered.get(widget))
+
+        slots = [NEW_WIDGETS[name] for name in ("most_read", "finished_this_year", "this_month", "reading_speed")]
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, slots)})
+        output = run_simulator(fs, "4000:CONFIRM:120;9000:QUIT", choice="none", timeout_s=40)
+        assert "Home recent stats: most read 3, finished this year 2" in output, \
+            f"Home did not rank the recent books:\n{output[-3000:]}"
+        state = json.loads((fs.crosspoint / "state.json").read_text())
+        assert state.get("openEpubPath") == most, f"Confirm on Most read did not open {most}: {state}"

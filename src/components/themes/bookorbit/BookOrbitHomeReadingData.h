@@ -42,4 +42,9 @@ struct BookOrbitHomeReadingData {
   uint16_t yearDaysRead = 0;
   uint32_t yearMinutes = 0;
   uint32_t yearBestMonthMinutes = 0;
+  // This calendar month so far and the whole month before it.
+  uint32_t monthMinutes = 0;
+  uint32_t lastMonthMinutes = 0;
+  uint16_t monthDaysRead = 0;
+  uint16_t lastMonthDaysRead = 0;
 };

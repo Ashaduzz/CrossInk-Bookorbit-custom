@@ -56,6 +56,24 @@ const BookOrbitHomeWidget* find(const BookOrbitHomePages::Widget widget) {
       return &shortcuts();
     case Widget::BatteryUse:
       return &batteryUse();
+    case Widget::PeekPage:
+      return &peekPage();
+    case Widget::DogEars:
+      return &dogEars();
+    case Widget::WordsLookedUp:
+      return &wordsLookedUp();
+    case Widget::BookStats:
+      return &bookStats();
+    case Widget::NextInSeries:
+      return &nextInSeries();
+    case Widget::ThisMonth:
+      return &thisMonth();
+    case Widget::ReadingSpeed:
+      return &readingSpeed();
+    case Widget::FinishedThisYear:
+      return &finishedThisYear();
+    case Widget::MostRead:
+      return &mostRead();
   }
   return nullptr;
 }

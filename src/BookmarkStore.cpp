@@ -651,6 +651,22 @@ bool BookmarkStore::readFromFile(const std::string& path, BookmarkRecords& out, 
   return true;
 }
 
+bool BookmarkStore::peekNewest(const std::string& filePath, const std::string& bookType, Bookmark& newest,
+                               size_t& count) {
+  const std::string path = contentStoreFilePathForBook(filePath, bookType);
+  if (path.empty() || !hasBookmarkFile(path)) return false;
+  BookmarkRecords records;
+  bool needsRewrite = false;
+  // A content-keyed store: its filename is the book's identity, whatever path it recorded.
+  if (!instance.readFromFile(path, records, needsRewrite, /*enforceStoredPath=*/false) || records.empty()) {
+    return false;
+  }
+  newest = *std::max_element(records.begin(), records.end(),
+                             [](const Bookmark& a, const Bookmark& b) { return a.timestamp < b.timestamp; });
+  count = records.size();
+  return true;
+}
+
 bool BookmarkStore::writeToFile() const {
   Storage.mkdir(BOOKMARKS_DIR);
   if (!recoverBookmarkFile(storeFilePath)) return false;

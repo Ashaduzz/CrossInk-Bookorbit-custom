@@ -29,8 +29,13 @@ class BookOrbitHomeStops {
     Sleep,
     CheckForUpdates,
     OpenBatteryUse,
-    EditSlot,  // arg: the slot of the page being customised
-    EditCell,  // arg: the cell of the layout being drawn, row * 4 + column
+    OpenPeekPage,       // the current book, on its pinned page
+    OpenDogEars,        // the current book's bookmark list
+    OpenWordsLookedUp,  // the current book's looked-up words
+    OpenNextInSeries,   // the next book of the current one's series, or the catalog's series
+    OpenRecentBook,     // arg: the book's index in the whole recent list (RECENT_BOOKS)
+    EditSlot,           // arg: the slot of the page being customised
+    EditCell,           // arg: the cell of the layout being drawn, row * 4 + column
   };
   // The saved pages' numbers run from 0, Home, to MAX_PAGES - 1.
   static constexpr int MAX_PAGES = 5;
@@ -77,7 +82,7 @@ class BookOrbitHomeStops {
  private:
   // Most widgets have no more stops than grid cells, so a page holds about 24, and Home's
   // Search button one more. Shortcuts has four in any tile, even a single cell: the 24
-  // spare stops cover eight of them. 1740 bytes, on the heap with the rest of the
+  // spare stops cover eight of them, or the rows of a few book lists. 1740 bytes, on the heap with the rest of the
   // BookOrbit Home while it is open; a page past them loses its last stops (logged).
   static constexpr int MAX_STOPS = MAX_PAGES * 24 + 1 + 24;
 
