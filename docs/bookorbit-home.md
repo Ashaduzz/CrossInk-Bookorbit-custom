@@ -165,10 +165,11 @@ shows once something has changed.
 The web portal edits the same pages from a computer or phone, with a bigger view and a
 preview drawn by the reader itself.
 
-1. On the reader, open **File Transfer** and choose **Join a Network** (or **Create
-   Hotspot** when no Wi-Fi network is at hand).
-2. Open the address the reader shows, for example `http://crosspoint.local/`, in a
-   browser on the same network.
+1. On the reader, go to Home and wait for the Wi-Fi icon next to the battery (with
+   **Wi-Fi at Home** on), or open **File Transfer** and choose **Create Hotspot** when no
+   Wi-Fi network is at hand.
+2. Open `http://library.local/`, or the address the reader shows, in a browser on the
+   same network.
 3. Open the **Home Screen** tab.
 
 ![The Home Screen tab: page tabs, the drawn layouts to choose from, a list per slot, and the reader's preview of the page](images/bookorbit-home/portal.png)

@@ -380,7 +380,7 @@ to the Home are fetched the next time Home opens.
 ```bash
 curl -X POST -H "Content-Type: application/json" \
   -d '{"pages":[{"template":0,"custom":false,"name":""}],"layouts":[]}' \
-  http://crosspoint.local/api/home-pages
+  http://library.local/api/home-pages
 ```
 
 ### `POST /api/home-pages/preview?page=N`
