@@ -19,12 +19,14 @@
 #include "BookOrbitDownloadIndex.h"
 #include "BookmarkStore.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/reader/BookReadingStats.h"
 #include "activities/reader/PeekPage.h"
 #include "network/FirmwareVersion.h"
 #include "network/UpdateNotice.h"
 #include "util/BookContentId.h"
 #include "util/CardSpace.h"
 #include "util/LookupHistory.h"
+#include "util/RecentBookData.h"
 #include "util/SeriesNextFinder.h"
 
 namespace {
@@ -303,6 +305,54 @@ void BookOrbitHomeModel::loadCurrentBook(const bool series) {
   book.nextTitle = std::move(next.nextTitle);
   LOG_INF("HOME", "Home book series: '%s' #%s, next on card: %s", book.series.c_str(), book.seriesIndex.c_str(),
           book.nextPath.empty() ? "none" : book.nextPath.c_str());
+}
+
+void BookOrbitHomeModel::loadRecentStats() {
+  recentStats = RecentStats{};
+  constexpr int kRanked = RecentStats::kRanked;
+  // The whole recent list (up to 18), not the few books Home shows: one small file a book,
+  // read only for a page that ranks them.
+  const auto& books = RECENT_BOOKS.getBooks();
+  const size_t count = std::min<size_t>(books.size(), UINT8_MAX);
+  for (size_t i = 0; i < count; i++) {
+    const BookReadingStats stats = RecentBookData::loadStats(books[i]);
+    const auto index = static_cast<uint8_t>(i);
+    // Most read: insert by time, keeping the kRanked largest.
+    if (stats.totalReadingSeconds > 0) {
+      int at = recentStats.mostReadCount;
+      while (at > 0 && recentStats.mostReadSeconds[at - 1] < stats.totalReadingSeconds) at--;
+      if (at < kRanked) {
+        const int last = std::min(recentStats.mostReadCount, static_cast<uint8_t>(kRanked - 1));
+        for (int j = last; j > at; j--) {
+          recentStats.mostRead[j] = recentStats.mostRead[j - 1];
+          recentStats.mostReadSeconds[j] = recentStats.mostReadSeconds[j - 1];
+        }
+        recentStats.mostRead[at] = index;
+        recentStats.mostReadSeconds[at] = stats.totalReadingSeconds;
+        if (recentStats.mostReadCount < kRanked) recentStats.mostReadCount++;
+      }
+    }
+    // Finished this year: insert by the day it was finished, latest first.
+    if (!stats.isCompleted || !hasToday || !stats.finishedDate.isValid() ||
+        stats.finishedDate.year != today.date.year) {
+      continue;
+    }
+    recentStats.finishedThisYear++;
+    const uint32_t day = readingStatsDayIndex(stats.finishedDate);
+    int at = recentStats.finishedCount;
+    while (at > 0 && readingStatsDayIndex(recentStats.finishedOn[at - 1]) < day) at--;
+    if (at >= kRanked) continue;
+    const int last = std::min(recentStats.finishedCount, static_cast<uint8_t>(kRanked - 1));
+    for (int j = last; j > at; j--) {
+      recentStats.finished[j] = recentStats.finished[j - 1];
+      recentStats.finishedOn[j] = recentStats.finishedOn[j - 1];
+    }
+    recentStats.finished[at] = index;
+    recentStats.finishedOn[at] = stats.finishedDate;
+    if (recentStats.finishedCount < kRanked) recentStats.finishedCount++;
+  }
+  LOG_INF("HOME", "Home recent stats: most read %u, finished this year %u",
+          static_cast<unsigned>(recentStats.mostReadCount), static_cast<unsigned>(recentStats.finishedThisYear));
 }
 
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {

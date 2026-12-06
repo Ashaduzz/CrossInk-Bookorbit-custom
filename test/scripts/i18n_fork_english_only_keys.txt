@@ -95,3 +95,16 @@ STR_HOME_NO_SERIES  # Next in series widget: no series
 STR_HOME_NOT_ON_CARD  # Next in series widget: next book missing
 STR_HOME_NOT_ON_CARD_CATALOG  # Next in series widget: catalog hint
 STR_HOME_READY  # Next in series widget: next book on the card
+STR_HOME_THIS_MONTH  # This month widget: name
+STR_HOME_MONTH_SO_FAR  # This month widget: time read so far
+STR_HOME_OF_MONTH_FORMAT  # This month widget: share of last month's time, by its name
+STR_HOME_LAST_MONTH  # This month widget: last month's time
+STR_HOME_READING_SPEED  # Reading speed widget: name
+STR_HOME_PAGES_PER_HOUR  # Reading speed widget: overall pace
+STR_HOME_THIS_BOOK  # Reading speed widget: current book's pace
+STR_HOME_VS_USUAL  # Reading speed widget: current book against overall
+STR_HOME_FINISHED_THIS_YEAR  # Finished this year widget: name
+STR_HOME_FINISHED_IN_FORMAT  # Finished this year widget: header
+STR_HOME_THIS_YEAR  # Finished this year widget: one-cell caption
+STR_HOME_MOST_READ  # Most read widget: name
+STR_HOME_NOTHING_YET  # Finished this year and Most read widgets: empty

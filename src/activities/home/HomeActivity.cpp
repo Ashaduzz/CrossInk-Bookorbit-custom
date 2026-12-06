@@ -751,12 +751,16 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::Today, {}},
     {BookOrbitHomePages::Widget::Streak, {}},
     {BookOrbitHomePages::Widget::Week, {}},
+    {BookOrbitHomePages::Widget::ThisMonth, {}},
     {BookOrbitHomePages::Widget::Goal, {}},
     {BookOrbitHomePages::Widget::Year, {}},
     {BookOrbitHomePages::Widget::TimeOfDay, {}},
     {BookOrbitHomePages::Widget::Weekdays, {}},
     {BookOrbitHomePages::Widget::Records, {}},
     {BookOrbitHomePages::Widget::Activity, {}},
+    {BookOrbitHomePages::Widget::ReadingSpeed, {}},
+    {BookOrbitHomePages::Widget::FinishedThisYear, {}},
+    {BookOrbitHomePages::Widget::MostRead, {}},
     {BookOrbitHomePages::Widget::Badge, {}},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::DISCOVER},
     {BookOrbitHomePages::Widget::Shelf, homeShelfKindOnThisBoard(BookOrbitHomeShelfKind::RECENTLY_ADDED)},
@@ -1415,6 +1419,12 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
         link.title = tr(STR_HOME_SERIES);
         activityManager.goToBookOrbitCatalog(std::move(link));
       }
+      break;
+    }
+    case BookOrbitHomeUi::Action::OpenRecentBook: {
+      // Not recentBooks: the Most read and Finished this year rows rank the whole list.
+      const auto& books = RECENT_BOOKS.getBooks();
+      if (stop.arg < books.size()) onSelectBook(books[stop.arg].path);
       break;
     }
     case BookOrbitHomeUi::Action::OpenBatteryUse:

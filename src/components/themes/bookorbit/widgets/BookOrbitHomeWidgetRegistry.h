@@ -25,6 +25,10 @@ const BookOrbitHomeWidget& weekdays();
 const BookOrbitHomeWidget& records();
 const BookOrbitHomeWidget& activity();
 const BookOrbitHomeWidget& badge();
+const BookOrbitHomeWidget& thisMonth();
+const BookOrbitHomeWidget& readingSpeed();
+const BookOrbitHomeWidget& finishedThisYear();
+const BookOrbitHomeWidget& mostRead();
 // library/: the server's books, what the card holds, and the sync that links them.
 const BookOrbitHomeWidget& shelf();
 const BookOrbitHomeWidget& catalog();
