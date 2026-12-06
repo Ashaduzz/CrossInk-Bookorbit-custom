@@ -33,7 +33,11 @@ void UpdateReadyWidget::draw(const BookOrbitHomePageContext& context, const Book
   char number[12] = "-";
   if (build > 0) snprintf(number, sizeof(number), "%d", build);
   const char* status = ready ? tr(STR_HOME_UPDATE_READY) : tr(STR_CHECK_UPDATES);
-  if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_download_24, number, nullptr, status);
+  // A cell's caption has room for a word or two.
+  if (at.size() == Size::S1x1) {
+    return tiles.drawCell(tile, &icon_home_download_24, number, nullptr,
+                          ready ? tr(STR_HOME_NEW_BUILD) : tr(STR_HOME_UPDATES));
+  }
   tiles.drawTileHeader(tile, tr(STR_HOME_UPDATES), &icon_home_download_24);
   tiles.drawBigValue(tile, number, ready ? tr(STR_HOME_NEW_BUILD) : tr(STR_HOME_INSTALLED_BUILD),
                      at.rows >= 2 ? 40 : BookOrbitHomeTiles::kBigValueTop);
