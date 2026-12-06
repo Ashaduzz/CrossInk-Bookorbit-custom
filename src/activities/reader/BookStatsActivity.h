@@ -22,7 +22,7 @@ class BookStatsActivity final : public Activity {
   GlobalReadingStats allDevicesStats;
   DailyReadingStats::Summary dailySummary;
   // Home's Year in reading numbers, so the Year page and the streaks match the Home tiles.
-  BookOrbitHomeReadingData year;
+  BookOrbitHomeReadingData yearData;
   bool hasYearPage = false;
   bool yearFromServer = false;
   bool startOnYearPage = false;

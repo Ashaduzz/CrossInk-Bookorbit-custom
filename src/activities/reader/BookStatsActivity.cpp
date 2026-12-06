@@ -84,8 +84,8 @@ void BookStatsActivity::refreshAllDevicesStats() {
 // The same inputs Home gives its tiles: all devices once nearby stats are synced, and this
 // device's own finished count as the goal's baseline.
 void BookStatsActivity::loadYear() {
-  hasYearPage = year.computeStandalone(showAllDevicesStats ? allDevicesStats : globalStats, globalStats.completedBooks,
-                                       yearFromServer);
+  hasYearPage = yearData.computeStandalone(showAllDevicesStats ? allDevicesStats : globalStats,
+                                           globalStats.completedBooks, yearFromServer);
 }
 
 // The dots count the pages there are: the Year page only when a date is known. Without a
@@ -622,7 +622,7 @@ void BookStatsActivity::loop() {
 void BookStatsActivity::render(RenderLock&&) {
   if (usesNoRtcSingleScreenLayout()) {
     if (page == Page::Year) {
-      renderYearStatsPage(renderer, &mappedInput, year, yearFromServer, true, false);
+      renderYearStatsPage(renderer, &mappedInput, yearData, yearFromServer, true, false);
     } else {
       renderNoRtcCombinedStatsPage(
           renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft, estimatedTimeLeftSeconds,
@@ -639,16 +639,16 @@ void BookStatsActivity::render(RenderLock&&) {
                              estimatedTimeLeftSeconds, true, hasEditableBook(), true);
       break;
     case Page::Year:
-      renderYearStatsPage(renderer, &mappedInput, year, yearFromServer, true, true);
+      renderYearStatsPage(renderer, &mappedInput, yearData, yearFromServer, true, true);
       break;
     case Page::ThisDevice:
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_THIS_DEVICE_SCREEN), globalStats, true,
                             showAllDevicesStats, &dailySummary, canSyncReadingStats(),
-                            tr(STR_STATS_THIS_READER_ALL_TIME), hasYearPage ? &year.streak : nullptr);
+                            tr(STR_STATS_THIS_READER_ALL_TIME), hasYearPage ? &yearData.streak : nullptr);
       break;
     case Page::AllDevices:
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_ALL_DEVICES_SCREEN), allDevicesStats, true, false,
-                            nullptr, false, nullptr, hasYearPage ? &year.streak : nullptr);
+                            nullptr, false, nullptr, hasYearPage ? &yearData.streak : nullptr);
       break;
     case Page::EditDates:
       renderEditBookDatesPage(renderer, &mappedInput, bookTitle, stats, selectedEditField, true);
