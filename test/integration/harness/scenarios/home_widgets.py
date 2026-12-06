@@ -100,7 +100,7 @@ def scenario_home_reading_widgets() -> None:
     and the two finished this year, and Confirm on Most read's top row opens the book read most."""
     manifest, library = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT, releaseNotesSeen=1)
+        fs.write_settings(releaseNotesSeen=1)
         today = datetime.date.today()
         most = fs.open_book(library[FRESH_BOOK["home_most_read"]])
         latest = fs.open_book(library[FRESH_BOOK["home_finished_latest"]])
