@@ -1,7 +1,11 @@
 #include "BookOrbitHomeReadingData.h"
 
+#include <Logging.h>
+#include <Memory.h>
+
 #include <algorithm>
 
+#include "BookOrbitCredentialStore.h"
 #include "BookOrbitHomeModel.h"
 #include "BookOrbitHomeStore.h"
 #include "activities/reader/BookReadingStats.h"
@@ -128,6 +132,12 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
     }
   }
 
+  // Home and Reading Stats both log this, so a test can check that they agree.
+  LOG_INF("STATS", "Year in reading: %u days read, %lu min, best month %lu min, streak %u, longest %u, goal %ld (%s)",
+          static_cast<unsigned>(yearDaysRead), static_cast<unsigned long>(yearMinutes),
+          static_cast<unsigned long>(yearBestMonthMinutes), static_cast<unsigned>(streak),
+          static_cast<unsigned>(longestStreak), static_cast<long>(goalCompleted), snapshot ? "BookOrbit" : "device");
+
   // Same forecast as BookOrbit's plugin: the last two weeks' pace, at least five minutes
   // a day, so a book read in one sitting does not forecast as ending today forever.
   if (data.currentBookStats != nullptr && !data.books->empty() && !data.currentBookStats->isCompleted &&
@@ -139,4 +149,23 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
                               static_cast<int>((minutesLeft + dailyPaceMinutes - 1) / dailyPaceMinutes) - 1);
     hasForecast = finishDate.isValid();
   }
+}
+
+bool BookOrbitHomeReadingData::computeStandalone(const GlobalReadingStats& stats, const uint32_t localFinishedBooks,
+                                                 bool& fromServer) {
+  ReadingStatsDateTime today;
+  const bool hasToday = getCurrentLocalReadingStatsDateTimeAnyClock(today);
+  // Loaded only for this call, as Home's model does; without it the numbers are this
+  // device's alone, as on Home before the first sync.
+  std::unique_ptr<BookOrbitHomeSnapshot> snapshot;
+  if (BOOKORBIT_STORE.hasCredentials()) {
+    snapshot = makeUniqueNoThrow<BookOrbitHomeSnapshot>();
+    if (snapshot && !BookOrbitHomeStore::load(*snapshot)) snapshot.reset();
+  }
+  BookOrbitHomeSource source;
+  source.stats = &stats;
+  source.localFinishedBooks = localFinishedBooks;
+  compute(source, snapshot.get(), true, hasToday, today);
+  fromServer = snapshot != nullptr;
+  return hasToday && yearCellCount > 0;
 }

@@ -374,6 +374,13 @@ Tracked stats include:
 - All-time totals, including total books read
 - Reading time for each day, with today's total and a 7-day average on the
   **This Device** stats page
+- The last 12 months on the **Last 12 Months** page (between the book's page and
+  **This Device**): days read, reading time, best month, current and best streak,
+  books finished this year, a one-square-a-day calendar and the days of the week.
+  These are the numbers Home's **Year in reading** tile shows, and selecting that
+  tile opens this page. Once the reader has synced with BookOrbit they come from
+  BookOrbit, so they include reading on its website and other devices. The
+  **This Device** page counts this reader alone, since tracking began.
 
 Newer versions add reading-streak and time charts, editable stat dates, idle-time
 filtering, reset controls, and backups. Reading stats can also be shown as a

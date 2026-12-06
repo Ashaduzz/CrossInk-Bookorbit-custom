@@ -46,7 +46,7 @@ HOME_LAYOUT_HOME = 0
 HOME_LAYOUT_LIBRARY = 1
 HOME_LAYOUT_MOSAIC = 5
 HOME_FIRST_CUSTOM_LAYOUT = 0x80
-HOME_WIDGET = {"current_book": 1, "also_reading": 2, "streak": 3, "week": 4, "goal": 5, "shelf": 14,
+HOME_WIDGET = {"current_book": 1, "also_reading": 2, "streak": 3, "week": 4, "goal": 5, "year": 7, "shelf": 14,
                "bookorbit": 19}
 # A Shelf slot past the six: the Library page's top and bottom shelves, from bookorbit.json.
 HOME_DEFAULT_TOP_SHELF = HOME_PAGE_SHELVES
@@ -599,6 +599,41 @@ def scenario_home_shelf_sources() -> None:
         assert set(top["ids"]) <= scope_ids and len(top["ids"]) == min(4, len(scope_ids)), \
             f"scope shelf {top['ids']} is not the scope's {scope_ids}"
         assert bottom["kind"] == HOME_SHELF_KIND["want_to_read"], f"the bottom shelf changed: {bottom}"
+
+
+YEAR_IN_READING = re.compile(r"Year in reading: [^\r\n]*")
+
+
+def scenario_home_year_opens_matching_stats() -> None:
+    """Selecting the Year in reading tile opens Reading Stats on its Last 12 Months page,
+    and that page works its numbers out exactly as the tile did, from the same BookOrbit
+    snapshot: Home and Reading Stats log the same line."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
+        header = home_snapshot_header(fs)
+        assert header is not None, "the tile wrote no Home snapshot"
+        # The seeded server has no reading yet: give its last ten days 45 minutes each. The
+        # server's minutes per day follow the snapshot as one uint16 a day, the newest last.
+        path = fs.crosspoint / "bookorbit_home.bin"
+        data = bytearray(path.read_bytes())
+        days = (len(data) - 8 - header[1]) // 2
+        assert days >= 10, f"the snapshot holds {days} days of the server's minutes"
+        data[len(data) - 20:] = struct.pack("<10H", *([45] * 10))
+        path.write_bytes(bytes(data))
+        # Home's first page with the Year in reading tile first, where the selection starts.
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, [HOME_WIDGET["year"], HOME_WIDGET["bookorbit"]])})
+        output = run_simulator(fs, input_script="4000:CONFIRM:120;7000:QUIT", choice="none", timeout_s=20)
+        assert "(Last 12 Months)" in output, "the Year in reading tile did not open the Last 12 Months page"
+        # Reading Stats works its year out on opening, just before it says so; Home's came
+        # before that.
+        lines = YEAR_IN_READING.findall(output[:output.index("Reading Stats opened")])
+        assert len(lines) >= 2, f"Home and Reading Stats did not both work out the year: {lines}"
+        home, stats = lines[-2], lines[-1]
+        assert "(BookOrbit)" in home, f"Home's year did not come from the BookOrbit snapshot: {home}"
+        assert not home.startswith("Year in reading: 0 days"), f"the server's minutes were not counted: {home}"
+        assert stats == home, f"Reading Stats shows {stats!r}, Home showed {home!r}"
 
 
 def scenario_sleep_sync_refreshes_home() -> None:

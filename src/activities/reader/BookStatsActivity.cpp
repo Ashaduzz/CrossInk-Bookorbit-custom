@@ -78,6 +78,27 @@ void BookStatsActivity::refreshAllDevicesStats() {
   if (showAllDevicesStats) {
     allDevicesStats = GlobalReadingStats::loadAggregated(globalStats);
   }
+  loadYear();
+}
+
+// The same inputs Home gives its tiles: all devices once nearby stats are synced, and this
+// device's own finished count as the goal's baseline.
+void BookStatsActivity::loadYear() {
+  hasYearPage = year.computeStandalone(showAllDevicesStats ? allDevicesStats : globalStats, globalStats.completedBooks,
+                                       yearFromServer);
+}
+
+// The dots count the pages there are: the Year page only when a date is known. Without a
+// clock chip, the one combined page comes first and the Year page after it.
+int BookStatsActivity::pageIndicatorIndex() const {
+  if (usesNoRtcSingleScreenLayout()) return page == Page::Year ? 1 : 0;
+  const int index = static_cast<int>(page);
+  return (!hasYearPage && page > Page::Year) ? index - 1 : index;
+}
+
+int BookStatsActivity::pageIndicatorCount() const {
+  if (usesNoRtcSingleScreenLayout()) return hasYearPage ? 2 : 1;
+  return 2 + (hasYearPage ? 1 : 0) + (showAllDevicesStats ? 1 : 0);
 }
 
 void BookStatsActivity::loadDailySummary() {
@@ -308,7 +329,14 @@ void BookStatsActivity::onEnter() {
   ignoreInitialBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
   ignoreInitialConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   ignoreInitialPowerRelease = mappedInput.isPressed(MappedInputManager::Button::Power);
-  if (bookCachePath.empty()) page = Page::ThisDevice;
+  loadYear();
+  if (startOnYearPage && hasYearPage) {
+    page = Page::Year;
+  } else if (bookCachePath.empty()) {
+    page = Page::ThisDevice;
+  }
+  LOG_INF("BookStats", "Reading Stats opened on page %d of %d%s", pageIndicatorIndex() + 1, pageIndicatorCount(),
+          page == Page::Year ? " (Last 12 Months)" : "");
   loadDailySummary();
   previousOrientation = renderer.getOrientation();
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
@@ -332,6 +360,12 @@ void BookStatsActivity::exitStatsActivity() {
 
 bool BookStatsActivity::showNextStatsPage() {
   if (page == Page::PerBook) {
+    page = hasYearPage ? Page::Year : Page::ThisDevice;
+    requestUpdate();
+    return true;
+  }
+
+  if (page == Page::Year) {
     page = Page::ThisDevice;
     requestUpdate();
     return true;
@@ -354,6 +388,12 @@ bool BookStatsActivity::showPreviousStatsPage() {
   }
 
   if (page == Page::ThisDevice) {
+    page = hasYearPage ? Page::Year : Page::PerBook;
+    requestUpdate();
+    return true;
+  }
+
+  if (page == Page::Year) {
     page = Page::PerBook;
     requestUpdate();
     return true;
@@ -429,7 +469,7 @@ void BookStatsActivity::loop() {
     return;
   }
   int syncTarget = -1;
-  const bool syncPage = usesNoRtcSingleScreenLayout() || page == Page::ThisDevice;
+  const bool syncPage = (usesNoRtcSingleScreenLayout() && page != Page::Year) || page == Page::ThisDevice;
   if (syncPage && canSyncReadingStats() && mappedInput.wasItemTapped(syncTarget) &&
       syncTarget == BookStatsTouchTarget::SyncAll) {
     startSyncReadingStats();
@@ -442,9 +482,21 @@ void BookStatsActivity::loop() {
       exitStatsActivity();
       return;
     }
+    // The Year page follows the combined page.
+    if (hasYearPage) {
+      const bool toYear = page != Page::Year && (mappedInput.wasPressed(MappedInputManager::Button::Down) ||
+                                                 mappedInput.wasPressed(MappedInputManager::Button::Right));
+      const bool toCombined = page == Page::Year && (mappedInput.wasPressed(MappedInputManager::Button::Up) ||
+                                                     mappedInput.wasPressed(MappedInputManager::Button::Left));
+      if (toYear || toCombined) {
+        page = toYear ? Page::Year : Page::ThisDevice;
+        requestUpdate();
+        return;
+      }
+    }
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       mappedInput.suppressNextConfirmRelease();
-      if (canSyncReadingStats()) {
+      if (page != Page::Year && canSyncReadingStats()) {
         startSyncReadingStats();
         return;
       }
@@ -562,16 +614,21 @@ void BookStatsActivity::loop() {
     return;
   }
 
-  if (page == Page::ThisDevice && showAllDevicesStats && downOrRightPressed) {
+  if (downOrRightPressed) {
     showNextStatsPage();
   }
 }
 
 void BookStatsActivity::render(RenderLock&&) {
   if (usesNoRtcSingleScreenLayout()) {
-    renderNoRtcCombinedStatsPage(renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft,
-                                 estimatedTimeLeftSeconds, globalStats,
-                                 showAllDevicesStats ? &allDevicesStats : nullptr, true, canSyncReadingStats());
+    if (page == Page::Year) {
+      renderYearStatsPage(renderer, &mappedInput, year, yearFromServer, true, false);
+    } else {
+      renderNoRtcCombinedStatsPage(
+          renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft, estimatedTimeLeftSeconds,
+          globalStats, showAllDevicesStats ? &allDevicesStats : nullptr, true, canSyncReadingStats(), hasYearPage);
+    }
+    drawPageIndicators(renderer, pageIndicatorIndex(), pageIndicatorCount());
     renderer.displayBuffer();
     return;
   }
@@ -581,19 +638,24 @@ void BookStatsActivity::render(RenderLock&&) {
       renderPerBookStatsPage(renderer, &mappedInput, bookTitle, stats, progressPercent, hasEstimatedTimeLeft,
                              estimatedTimeLeftSeconds, true, hasEditableBook(), true);
       break;
+    case Page::Year:
+      renderYearStatsPage(renderer, &mappedInput, year, yearFromServer, true, true);
+      break;
     case Page::ThisDevice:
       renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_THIS_DEVICE_SCREEN), globalStats, true,
-                            showAllDevicesStats, &dailySummary, canSyncReadingStats());
+                            showAllDevicesStats, &dailySummary, canSyncReadingStats(),
+                            tr(STR_STATS_THIS_READER_ALL_TIME), hasYearPage ? &year.streak : nullptr);
       break;
     case Page::AllDevices:
-      renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_ALL_DEVICES_SCREEN), allDevicesStats, true, false);
+      renderGlobalStatsPage(renderer, &mappedInput, tr(STR_STATS_ALL_DEVICES_SCREEN), allDevicesStats, true, false,
+                            nullptr, false, nullptr, hasYearPage ? &year.streak : nullptr);
       break;
     case Page::EditDates:
       renderEditBookDatesPage(renderer, &mappedInput, bookTitle, stats, selectedEditField, true);
       break;
   }
   if (page != Page::EditDates) {
-    drawPageIndicators(renderer, static_cast<int>(page), showAllDevicesStats ? 3 : 2);
+    drawPageIndicators(renderer, pageIndicatorIndex(), pageIndicatorCount());
   }
   renderer.displayBuffer();
 }
