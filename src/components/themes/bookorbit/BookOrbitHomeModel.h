@@ -12,6 +12,7 @@
 #include "BookOrbitHomeStore.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "util/BatteryUsage.h"
 
 struct BookReadingStats;
 struct GlobalReadingStats;
@@ -57,6 +58,9 @@ class BookOrbitHomeModel {
   // What the card holds, for the pages that show it: load() leaves it unread.
   void loadCard();
 
+  // The reader itself, for the pages that show it: load() leaves it unread.
+  void loadDevice();
+
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
   // Where the snapshot keeps the shelf listing that source; -1 before a sync fetched it.
@@ -89,6 +93,17 @@ class BookOrbitHomeModel {
   int32_t serverBookCount = 0;  // catalog downloads recorded in BookOrbitDownloadIndex
   uint64_t cardTotalBytes = 0;  // 0 when the card did not say, or is FAT32 (see readCardSpace)
   uint64_t cardUsedBytes = 0;
+
+  // What loadDevice() read: the battery, its recent drain, and the firmware's builds.
+  struct Device {
+    uint8_t batteryPercent = 0;
+    bool charging = false;
+    bool hasUsage = false;  // Battery Use's file was read
+    BatteryUsage::Summary usage;
+    int runningBuild = 0;  // 0 for a hand-built firmware
+    int readyBuild = 0;    // a newer release the sleep sync's check found; 0 for none
+  };
+  Device device;
 
  private:
   void computeRows();

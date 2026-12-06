@@ -32,5 +32,11 @@ const BookOrbitHomeWidget& authors();
 const BookOrbitHomeWidget& series();
 const BookOrbitHomeWidget& card();
 const BookOrbitHomeWidget& bookOrbit();
+// device/: the day, the reader itself and quick ways around it.
+const BookOrbitHomeWidget& today();
+const BookOrbitHomeWidget& battery();
+const BookOrbitHomeWidget& updateReady();
+const BookOrbitHomeWidget& shortcuts();
+const BookOrbitHomeWidget& batteryUse();
 
 }  // namespace BookOrbitHomeWidgets

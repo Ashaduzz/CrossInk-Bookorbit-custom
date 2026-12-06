@@ -234,6 +234,11 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |
 | BookOrbit | When the reader last synced; selecting it syncs. Without an account, it opens the Library. |
+| Today | The date, the minutes read today, and this week's time and your streak in the larger sizes. Selecting it opens Reading Stats. |
+| Shortcuts | Search, Settings, File Transfer and Sleep, each one a button of its own. |
+| Battery | The battery level and about how many days it lasts at your recent use, or "Charging". Selecting it opens Battery Use. |
+| Battery use | How much battery the reader uses a day asleep, an hour awake and per sleep sync, from **Battery Use**. Selecting it opens Battery Use. |
+| Updates | The build installed, or the newer one the sleep sync found waiting. Selecting it opens **Check for Updates**, which asks before installing. |
 
 The statistics widgets use the reading recorded on the device, and the server's numbers
 once a sync has brought them. The server-only widgets (Highlight of the day, Next badge,
