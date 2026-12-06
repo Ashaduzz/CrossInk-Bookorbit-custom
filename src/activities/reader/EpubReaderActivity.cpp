@@ -3458,7 +3458,7 @@ void EpubReaderActivity::tickIndexAhead() {
 }
 
 void EpubReaderActivity::tickHomeCoverPrep() {
-  if (homeCoverPrepDone || !UITheme::hasBookOrbitHome()) return;
+  if (homeCoverPrepDone) return;
   RenderLock lock(*this, RenderLock::Mode::Try);
   if (!lock.ownsLock() || !epub) return;
   homeCoverPrepDone = true;

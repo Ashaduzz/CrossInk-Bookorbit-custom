@@ -507,7 +507,6 @@ async function load() {
   }
   pages = data.pages.map(page => Object.assign({}, page, { slots: padSlots(page.slots) }));
   layouts = data.layouts.map(layout => ({ name: layout.name, tiles: layout.tiles }));
-  $('hpTheme').hidden = data.theme;
   $('hpLayouts').hidden = false;
   $('hpSave').addEventListener('click', save);
   $('hpRestore').addEventListener('click', restoreDefaults);

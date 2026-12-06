@@ -20,12 +20,7 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/lyra/Lyra3CoversTheme.h"
-#include "components/themes/lyra/LyraCarouselTheme.h"
-#include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
-#include "components/themes/roundedraff/RoundedRaffTheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -74,85 +69,17 @@ std::string addBmpSuffix(const std::string& path, const char* suffix) {
 
 UITheme UITheme::instance;
 
-UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<LyraTheme>()) {
+UITheme::UITheme() : currentMetrics(&MinimalMetrics::values), currentTheme(std::make_unique<MinimalTheme>()) {
   // Static construction must not log or depend on cross-TU serial initialization;
   // main.cpp reloads the saved theme after setup.
   rebuildMetricVariants();
 }
 
+// BookOrbit Home is the only Home theme: it draws Home itself (BookOrbitHomeUi), and
+// every other screen uses the Minimal theme it is built on.
 void UITheme::reload() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
-  setTheme(themeType);
-}
-
-bool UITheme::supportsCoverGrid() {
-#if defined(SIMULATOR)
-  return
-#if defined(SIMULATOR_DEVICE_STICKY) || defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-      true;
-#else
-      false;
-#endif
-#else
-  return psramHeapAvailable();
-#endif
-}
-
-bool UITheme::hasCoverGridHome() {
-  return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::COVER_GRID && supportsCoverGrid();
-}
-
-bool UITheme::hasBookOrbitHome() { return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::BOOKORBIT; }
-
-void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if (type == CrossPointSettings::UI_THEME::COVER_GRID && !supportsCoverGrid()) {
-    type = CrossPointSettings::UI_THEME::LYRA;
-  }
-  switch (type) {
-    case CrossPointSettings::UI_THEME::CLASSIC:
-      LOG_DBG("UI", "Using Classic theme");
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::COVER_GRID:
-    case CrossPointSettings::UI_THEME::LYRA:
-      LOG_DBG("UI", "Using Lyra theme");
-      currentTheme = std::make_unique<LyraTheme>();
-      currentMetrics = &LyraMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
-      LOG_DBG("UI", "Using RoundedRaff theme");
-      currentTheme = std::make_unique<RoundedRaffTheme>();
-      currentMetrics = &RoundedRaffMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-      LOG_DBG("UI", "Using Lyra 3 Covers theme");
-      currentTheme = std::make_unique<Lyra3CoversTheme>();
-      currentMetrics = &Lyra3CoversMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_CAROUSEL:
-      LOG_DBG("UI", "Using Lyra Carousel theme");
-      currentTheme = std::make_unique<LyraCarouselTheme>();
-      currentMetrics = &LyraCarouselMetrics::values;
-      break;
-    // The BookOrbit theme only replaces Home (BookOrbitHomeUi); every other screen is Minimal's.
-    case CrossPointSettings::UI_THEME::BOOKORBIT:
-    case CrossPointSettings::UI_THEME::MINIMAL:
-      LOG_DBG("UI", "Using Minimal theme");
-      currentTheme = std::make_unique<MinimalTheme>();
-      currentMetrics = &MinimalMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::DASHBOARD:
-      LOG_DBG("UI", "Using Dashboard theme");
-      currentTheme = std::make_unique<DashboardTheme>();
-      currentMetrics = &DashboardMetrics::values;
-      break;
-    default:
-      LOG_ERR("UI", "Unknown theme %d, falling back to Classic", static_cast<int>(type));
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-  }
+  currentTheme = std::make_unique<MinimalTheme>();
+  currentMetrics = &MinimalMetrics::values;
   rebuildMetricVariants();
 }
 

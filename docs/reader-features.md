@@ -484,7 +484,7 @@ For the full controls reference, see [Controls](./controls.md).
 
 ## BookOrbit Home
 
-The **BookOrbit** theme (**Settings > Display > UI Theme**) replaces the Home screen with pages of tiles. Clock, date and battery stay in the status bar, which you configure as usual.
+**BookOrbit Home**, the only Home theme, shows the Home screen as pages of tiles. Clock, date and battery stay in the status bar, which you configure as usual.
 
 - **Home**: the current book, your reading streak, the week's reading, your yearly goal, and the other books you are reading.
 - **Library** (with a BookOrbit account): two shelves, Discover over Recently Added unless **Customize** picks others, links into the catalog, and an **On card** tile: the books in the Library (as of its last scan), how many of them came from the catalog, and how full the card is, as a bar with the used and total space beside it. Selecting a book opens it if it is on the card; otherwise it is downloaded, and Home comes back once the download is done or cancelled. On the X4 Classic, with Wi-Fi at Home connected, the book downloads behind Home instead, under a short "Downloading..." notice, and gets its checkmark when it lands.

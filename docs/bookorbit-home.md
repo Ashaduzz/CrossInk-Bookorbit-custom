@@ -1,6 +1,6 @@
 # BookOrbit Home
 
-The **BookOrbit** theme turns the Home screen into pages of tiles, modeled on BookOrbit's
+**BookOrbit Home** is the Home screen: pages of tiles, modeled on BookOrbit's
 own dashboard. Out of the box it has three pages: **Home**, **Library** and
 **Statistics**. Every page can be rearranged. You can add pages, draw your own layouts,
 and pick what each tile shows, either on the reader or from the web portal.
@@ -9,7 +9,7 @@ and pick what each tile shows, either on the reader or from the web portal.
 
 _Screenshots taken in the simulator, with invented books, covers and reading data._
 
-- [Turning it on](#turning-it-on)
+- [Without an account](#without-an-account)
 - [Getting around](#getting-around)
 - [The default pages](#the-default-pages)
 - [Customizing on the reader](#customizing-on-the-reader)
@@ -20,9 +20,9 @@ _Screenshots taken in the simulator, with invented books, covers and reading dat
 - [Where the data comes from](#where-the-data-comes-from)
 - [Troubleshooting](#troubleshooting)
 
-## Turning it on
+## Without an account
 
-Go to **Settings > Display > UI Theme** and choose **BookOrbit**. The theme works
+BookOrbit Home is the only Home theme, so there is nothing to turn on. It works
 without a BookOrbit account. The tiles that need the server then use the reading done on
 the device. With an account (see
 [Setting up your BookOrbit account](../README.md#setting-up-your-bookorbit-account)),
@@ -295,8 +295,6 @@ Deleting that file has the same effect as **Restore the default pages**. See
   Replace one, or delete a page that lists one.
 - **"A page uses this layout".** Give that page another layout first, then delete the
   layout.
-- **The portal says the device uses another theme.** The pages are still saved, but they
-  only show once **Settings > Display > UI Theme** is BookOrbit.
 - **The portal's preview says there is not enough memory.** Try again in a moment. The
   reader draws the preview while its Wi-Fi is on, with little memory to spare on the X3
   and X4. Saving does not need the preview.

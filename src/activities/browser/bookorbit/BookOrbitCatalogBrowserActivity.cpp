@@ -1427,7 +1427,6 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   props.action = ACTION_ROW;
   props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);  // physical buttons stay in loop()
   props.valueInset = 8;  // air between the on-device dot and the row edge
-  if (sections) configureUiListSectionHeaders(props, screen.theme());
   const auto rowsPerScreen = configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
   visibleRows = rowsPerScreen > 0 ? rowsPerScreen : 1;
   // Clamped for this frame only: the loop owns topIndex, and a listing being rebuilt

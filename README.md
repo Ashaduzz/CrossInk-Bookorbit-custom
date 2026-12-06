@@ -20,7 +20,7 @@ Everything else — fonts, themes, reader features, reading stats, controls, the
 
 - **BookOrbit progress sync** — sync your reading position with a self-hosted BookOrbit server.
 - **BookOrbit highlight and bookmark sync** — two-way: what you highlight or bookmark on the device appears in the web reader at its exact place in the text, what you add on the web lands in the book, and deletions propagate both ways.
-- **A BookOrbit Home theme** — Home as pages of tiles modeled on BookOrbit's dashboard: the current book, streak, week and yearly goal, the catalog's shelves with their covers, and a year of reading. Every page can be rearranged, on the device or from the web portal, with twenty widgets and layouts of your own. Opening it never waits on the network: a sync keeps it up to date, and without an account it runs on your own numbers.
+- **BookOrbit Home** — the only Home theme (the other Home themes and the UI Theme setting are removed): Home as pages of tiles modeled on BookOrbit's dashboard: the current book, streak, week and yearly goal, the catalog's shelves with their covers, and a year of reading. Every page can be rearranged, on the device or from the web portal, with twenty widgets and layouts of your own. Opening it never waits on the network: a sync keeps it up to date, and without an account it runs on your own numbers.
 - **BookOrbit catalog browser** — browse your server's library on the device and download EPUBs over WiFi: Continue Reading, All Books, Series, Authors and Want to Read.
 - **Reading statistics pushed to BookOrbit** — your reading time, streaks and pace on the server's dashboard, fed by the pages you turn on the device.
 - **Speed work on the X4 Classic** — while you rest on a page the reader draws the next page and lays out the next three chapters, keeps the letters it drew across sleep, gets new downloads and Home covers ready during the sleep sync, and joins Wi-Fi on the channel it used last. **Performance Mode** (Settings → System, on by default) keeps the processor at full speed between button presses.
@@ -36,17 +36,17 @@ BookOrbit exposes a KOReader-compatible sync API, so this fork talks to it the s
 
 ---
 
-## The BookOrbit Home theme
+## BookOrbit Home
 
 ![The BookOrbit Home theme's three pages on an Xteink X4: Home with the current book, streak, week, yearly goal and other books being read; Library with the catalog's Discover and Recently Added shelves and what is on the card; Statistics with a year of reading, a finish date, reading moments, totals and a highlight of the day](docs/images/bookorbit-home/overview.png)
 
-Choose **BookOrbit** in **Settings → Display → UI Theme**, and Home becomes three pages of tiles modeled on BookOrbit's own dashboard:
+Home is three pages of tiles modeled on BookOrbit's own dashboard:
 
 - **Home** — the current book with its chapter, progress and time left (Confirm resumes it), your streak, this week's reading, your yearly goal, the BookOrbit tile that refreshes everything, and the other books you are reading, on this device or another one.
 - **Library** — the catalog's Discover and Recently Added shelves, links to the catalog, its authors and its series, and what is on the card: how many books, how many came from BookOrbit, and how full the card is. A book that is not on the card yet downloads from its cover, and Home comes back once it is done.
 - **Statistics** — a year of reading, one square a day, when you will finish the current book, the times and days you read, your all-time totals, the next badge and a highlight of the day.
 
-Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account the theme runs on your own numbers.
+Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account it runs on your own numbers.
 
 ### Making it yours
 
@@ -138,7 +138,7 @@ Turn on **Settings → System → BookOrbit Sync → Sync on Sleep** and the dev
 - **Your other recent books come along** on the X4 Classic: after the open book, up to 10 of the books on Home have their positions brought up to date the same way, then the BookOrbit Home refreshes. A book whose position did not move on either side since the last sync is skipped without being opened.
 - **Download Missing Books** (**Settings → System → BookOrbit Sync**, off by default) then downloads every book of your BookOrbit library that is not on the card, newest first, into the folders BookOrbit names. It stops when the card would drop below 512 MB free, the battery is under 15% without a charger, memory runs low or you wake the reader, and carries on at the next sleep. It runs after the card scan, so books you copied over USB are not downloaded twice. A book you delete stays deleted: the reader remembers every book it has seen on the card, and turning the setting off and on forgets that. The BookOrbit Home's **Just downloaded** shelf shows up to 8 of the books it brought in, the ones most recently added to BookOrbit first.
 - **Sync While Asleep** (**Settings → System → BookOrbit Sync**, X4 Classic, every 4 hours by default): after a sleep sync the device wakes itself behind the sleep screen every few hours, runs the sleep sync again and goes back to sleep, so books added to BookOrbit come down while it lies asleep. Choose Off, or every 2, 4, 8, 12 or 24 hours. It stops waking itself while the battery is under 20% with no charger.
-- **It is skipped** when no Wi-Fi network is saved, when the battery is below 10% with no charger connected, and when no book is open unless the BookOrbit Home theme or Download Missing Books is in use.
+- **It is skipped** when no Wi-Fi network is saved, when the battery is below 10% with no charger connected.
 
 With **Wi-Fi at Home** connected, opening a book first asks BookOrbit for its position and opens at the server's when that save is the newer one. Wi-Fi then turns off for reading. Your own newer position goes up with the next sleep sync.
 
@@ -339,7 +339,7 @@ See [Getting Started](./docs/development/getting-started.md) for prerequisites a
 ## Documentation
 
 - [User Guide](./docs/user-guide.md) and [Reader Features](./docs/reader-features.md)
-- [BookOrbit Home](./docs/bookorbit-home.md) — the Home theme's pages, layouts and widgets, on the device and from the web portal
+- [BookOrbit Home](./docs/bookorbit-home.md) — the Home screen's pages, layouts and widgets, on the device and from the web portal
 - [Controls](./docs/controls.md) — full button action list
 - [Installation](./docs/installation.md)
 - [Data Cache](./docs/data-cache.md) and [File Formats](./docs/file-formats.md)

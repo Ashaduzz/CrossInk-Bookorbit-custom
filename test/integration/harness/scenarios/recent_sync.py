@@ -4,12 +4,13 @@ timestamp against the time this device last moved it (saved_at.bin)."""
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
 from formats import read_progress_bin, write_progress_bin
 from server import load_seed, peer_device
-from sim import LIBRARY, SIM_DEVICE_ID, UI_THEME_BOOKORBIT, SimFs, needs, sd_card, sleep_sync
+from sim import LIBRARY, SIM_DEVICE_ID, SimFs, needs, sd_card, sleep_sync
 
 from .home import home_snapshot_header
 from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
@@ -55,7 +56,9 @@ def scenario_sleep_sync_recent_books() -> None:
             "the newer server save did not come down"
         assert f"Recent book {pushed_path}: sent this device's newer position" in output, \
             "the newer local save did not go up"
-        progress = read_progress_bin(fs.progress_file(pulled_path))
+        # The device scan then files the books where the catalog puts them, state and all.
+        moved = dict(re.findall(r"Moved (\S+) -> (.+)", output))
+        progress = read_progress_bin(fs.progress_file(moved.get(pulled_path, pulled_path).strip()))
         assert progress and progress["spine"] == 4, f"the pulled book is not where the server is: {progress}"
         assert fs.read_save_time(pulled["hash"]) == int(peer.get_progress(pulled["hash"])["timestamp"]), \
             "the pulled position did not take the server's date as its save time"
@@ -76,7 +79,6 @@ def scenario_sleep_sync_without_open_book() -> None:
 
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         pulled_path = place_book(fs, pulled, (0, 0, 1))
         fs.write_recent_books([pulled_path])
 

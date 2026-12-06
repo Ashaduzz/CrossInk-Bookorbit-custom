@@ -933,9 +933,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       fileBrowserDisplay = clamp(doc["fileBrowserPreview"] | static_cast<uint8_t>(FILE_BROWSER_DISPLAY_1_LINE),
                                  FILE_BROWSER_DISPLAY_COUNT, FILE_BROWSER_DISPLAY_1_LINE);
       needsResave = true;
-    } else if (uiTheme == MINIMAL) {
-      fileBrowserDisplay = FILE_BROWSER_DISPLAY_2_LINES;
-      needsResave = true;
     }
   }
 
@@ -1330,14 +1327,9 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, sleepScreenCoverFilter, SLEEP_SCREEN_COVER_FILTER_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     {
-      // Older builds wrote uiTheme via raw readPod, so any byte (including
-      // values that were briefly assigned to themes that are not currently
-      // exposed) may be on disk. Map anything outside the active theme count
-      // to LYRA so the migration is deterministic instead of leaning on
-      // readAndValidate's no-op-on-invalid behaviour.
-      uint8_t rawTheme = LYRA;
-      serialization::readPod(inputFile, rawTheme);
-      uiTheme = (rawTheme < UI_THEME_COUNT) ? rawTheme : static_cast<uint8_t>(LYRA);
+      // The Home theme byte: BookOrbit Home is the only theme now, so it is read and dropped.
+      uint8_t legacyTheme = 0;
+      serialization::readPod(inputFile, legacyTheme);
     }
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);
