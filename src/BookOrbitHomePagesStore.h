@@ -57,6 +57,10 @@ enum class Widget : uint8_t {
   WordsLookedUp = 27,
   BookStats = 28,
   NextInSeries = 29,
+  ThisMonth = 30,
+  ReadingSpeed = 31,
+  FinishedThisYear = 32,
+  MostRead = 33,
   Count
 };
 

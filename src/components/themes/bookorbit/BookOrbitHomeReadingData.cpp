@@ -26,6 +26,10 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
   yearDaysRead = 0;
   yearMinutes = 0;
   yearBestMonthMinutes = 0;
+  monthMinutes = 0;
+  lastMonthMinutes = 0;
+  monthDaysRead = 0;
+  lastMonthDaysRead = 0;
   hasForecast = false;
   longestStreak = data.stats != nullptr ? data.stats->displayLongestReadingStreak() : 0;
   weekdayMinutes.fill(0);
@@ -58,8 +62,10 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
     timeOfDaySeconds[i] = std::max(timeOfDaySeconds[i], daily.timeOfDaySeconds()[i]);
   }
 
+  // Months as year * 12 + month, as monthKey below.
+  const uint32_t thisMonth = today.date.year * 12u + today.date.month;
   uint32_t monthKey = 0;
-  uint32_t monthMinutes = 0;
+  uint32_t runMonthMinutes = 0;
   bool monthIsWhole = false;  // the window's first month is cut short: it cannot be the best one
   uint32_t recentMinutes = 0;
   uint16_t run = 0;
@@ -101,12 +107,19 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
     if (readingStatsDateFromDayIndex(day, date)) {
       const uint32_t key = date.year * 12u + date.month;
       if (key != monthKey) {
-        if (monthIsWhole) yearBestMonthMinutes = std::max(yearBestMonthMinutes, monthMinutes);
+        if (monthIsWhole) yearBestMonthMinutes = std::max(yearBestMonthMinutes, runMonthMinutes);
         monthIsWhole = monthKey != 0 || date.day == 1;
         monthKey = key;
-        monthMinutes = 0;
+        runMonthMinutes = 0;
       }
-      monthMinutes += minutes;
+      runMonthMinutes += minutes;
+      if (key == thisMonth) {
+        monthMinutes += minutes;
+        if (read) monthDaysRead++;
+      } else if (key + 1u == thisMonth) {
+        lastMonthMinutes += minutes;
+        if (read) lastMonthDaysRead++;
+      }
     }
 
     if (day + 7u > todayIndex) {
@@ -117,7 +130,7 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
     }
     if (day + kForecastPaceDays > todayIndex) recentMinutes += minutes;
   }
-  if (monthIsWhole) yearBestMonthMinutes = std::max(yearBestMonthMinutes, monthMinutes);
+  if (monthIsWhole) yearBestMonthMinutes = std::max(yearBestMonthMinutes, runMonthMinutes);
   streak = run;
   if (snapshot) {
     longestStreak = std::max(longestStreak, static_cast<uint16_t>(snapshot->longestStreak));

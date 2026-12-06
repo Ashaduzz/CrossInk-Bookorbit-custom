@@ -65,6 +65,9 @@ class BookOrbitHomeModel {
   // its series goes next: load() leaves them unread.
   void loadCurrentBook(bool series);
 
+  // The recent books' own stats, for the tiles that rank them: load() leaves them unread.
+  void loadRecentStats();
+
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
   // Where the snapshot keeps the shelf listing that source; -1 before a sync fetched it.
@@ -126,6 +129,19 @@ class BookOrbitHomeModel {
     std::string nextTitle;
   };
   CurrentBook book;
+
+  // What loadRecentStats() found among the recent books, by their index in RECENT_BOOKS.
+  struct RecentStats {
+    static constexpr int kRanked = 5;
+    uint8_t mostReadCount = 0;
+    uint8_t mostRead[kRanked] = {};  // most time first
+    uint32_t mostReadSeconds[kRanked] = {};
+    uint8_t finishedCount = 0;  // finished this year, latest first
+    uint8_t finished[kRanked] = {};
+    ReadingStatsDate finishedOn[kRanked] = {};
+    uint16_t finishedThisYear = 0;  // all of them, past the kRanked shown
+  };
+  RecentStats recentStats;
 
  private:
   void computeRows();
