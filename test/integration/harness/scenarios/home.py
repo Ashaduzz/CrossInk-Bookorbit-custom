@@ -608,7 +608,7 @@ def scenario_home_year_opens_matching_stats() -> None:
     snapshot: Home and Reading Stats log the same line."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         header = home_snapshot_header(fs)
         assert header is not None, "the tile wrote no Home snapshot"
