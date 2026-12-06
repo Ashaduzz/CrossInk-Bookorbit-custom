@@ -33,8 +33,14 @@ void WordsLookedUpWidget::draw(const BookOrbitHomePageContext& context, const Bo
   const BookOrbitHomeModel::CurrentBook& book = context.model.book;
   const Size size = at.size();
   if (size == Size::S1x1) {
-    return tiles.drawCell(tile, &icon_home_words_24, book.wordCount > 0 ? book.words[0] : "-", nullptr,
-                          tr(STR_HOME_WORDS_LOOKED_UP));
+    // A word is wider than a number: the newest one, fitted to the cell.
+    tiles.drawCell(tile, &icon_home_words_24, book.wordCount > 0 ? nullptr : "-", nullptr,
+                   tr(STR_HOME_WORDS_LOOKED_UP));
+    if (book.wordCount > 0) {
+      tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, tile.y + BookOrbitHomeTiles::kCellValueTop + 8, book.words[0],
+                       tile.width - 2 * kPad, true);
+    }
+    return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_WORDS_LOOKED_UP), &icon_home_words_24);
   if (book.wordCount == 0) {
