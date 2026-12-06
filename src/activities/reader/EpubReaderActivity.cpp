@@ -4418,7 +4418,6 @@ bool EpubReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TW
     default:
       return false;
   }
-  LOG_INF("ERS", "External reader menu action %u", static_cast<unsigned>(action));
 }
 #endif
 
@@ -5615,6 +5614,7 @@ bool EpubReaderActivity::handleExternalReaderMenuAction(const uint8_t action) {
     default:
       return false;
   }
+  LOG_INF("ERS", "External reader menu action %u", static_cast<unsigned>(action));
   onReaderMenuConfirm(static_cast<EpubReaderMenuAction>(action));
   return true;
 }

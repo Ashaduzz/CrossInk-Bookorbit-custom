@@ -51,7 +51,7 @@ void DogEarsWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
     tiles.drawBigValue(tile, count, nullptr, 34);
     return tiles.drawTileFooter(tile, tr(STR_HOME_NO_DOG_EARS));
   }
-  tiles.drawBigValue(tile, count, tr(STR_HOME_PAGES), 34);
+  tiles.drawBigValue(tile, count, nullptr, 34);
   tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 92, chapter, width, true);
   if (book.dogEarSnippet[0] == '\0') return;
   int y = tile.y + 118;
