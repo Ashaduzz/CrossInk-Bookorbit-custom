@@ -4,6 +4,7 @@ timestamp against the time this device last moved it (saved_at.bin)."""
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 
@@ -55,7 +56,9 @@ def scenario_sleep_sync_recent_books() -> None:
             "the newer server save did not come down"
         assert f"Recent book {pushed_path}: sent this device's newer position" in output, \
             "the newer local save did not go up"
-        progress = read_progress_bin(fs.progress_file(pulled_path))
+        # The device scan then files the books where the catalog puts them, state and all.
+        moved = dict(re.findall(r"Moved (\S+) -> (.+)", output))
+        progress = read_progress_bin(fs.progress_file(moved.get(pulled_path, pulled_path).strip()))
         assert progress and progress["spine"] == 4, f"the pulled book is not where the server is: {progress}"
         assert fs.read_save_time(pulled["hash"]) == int(peer.get_progress(pulled["hash"])["timestamp"]), \
             "the pulled position did not take the server's date as its save time"
