@@ -661,11 +661,8 @@ bool BookmarkStore::peekNewest(const std::string& filePath, const std::string& b
   if (!instance.readFromFile(path, records, needsRewrite, /*enforceStoredPath=*/false) || records.empty()) {
     return false;
   }
-  const Bookmark* best = records.begin();
-  for (const Bookmark& bookmark : records) {
-    if (bookmark.timestamp >= best->timestamp) best = &bookmark;
-  }
-  newest = *best;
+  newest = *std::max_element(records.begin(), records.end(),
+                             [](const Bookmark& a, const Bookmark& b) { return a.timestamp < b.timestamp; });
   count = records.size();
   return true;
 }
