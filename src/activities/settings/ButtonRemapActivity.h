@@ -41,7 +41,6 @@ class ButtonRemapActivity final : public Activity {
   static void listScreen(UiApp::ScreenType& screen, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
   void refreshListItems();
-  bool usesLyraValueBadge() const;
   void drawSelectedValueBadge(UiApp::ScreenType& screen, freeink::ui::Rect listRect,
                               const freeink::ui::ListProps& props) const;
   // Commit temporary mapping to settings.

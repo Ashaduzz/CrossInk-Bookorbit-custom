@@ -15,7 +15,7 @@ from pathlib import Path
 
 from formats import read_progress_bin
 from server import FRESH_BOOK, admin_book, load_seed, request_json, sim_device
-from sim import LIBRARY, UI_THEME_BOOKORBIT, SimFs, needs, presses, run_simulator, sd_card, sleep_sync
+from sim import LIBRARY, SimFs, needs, presses, run_simulator, sd_card, sleep_sync
 
 from .downloads import PSRAM_SIM_ENVS, finished
 
@@ -175,8 +175,7 @@ def scenario_book_rated_from_library_menu() -> None:
                 f"the rating does not name the book's place: {line!r}"
 
             # Sent at once when the Library had Wi-Fi up, else by the next sleep sync.
-            fs.enable_sync_on_sleep()
-            fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)  # no book open: the BookOrbit Home's sync
+            fs.enable_sync_on_sleep()  # no book open: the BookOrbit Home's sync
             output += sleep_sync(fs)
             assert f"Rating sent: book {book_id}, 4.5 stars" in output, \
                 f"the Library's rating never reached BookOrbit:\n{output[-3000:]}"
@@ -229,7 +228,6 @@ def scenario_ratings_pulled_for_books_on_the_card() -> None:
             fs.place(LIBRARY / book["file"], sim_path)
             fs.enable_sync_on_sleep()
             # With no book open, the sleep sync runs for the BookOrbit Home.
-            fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
             output = sleep_sync(fs)
             assert "Book hashes: 1 books, 1 newly hashed" in output, \
                 f"the sleep sync did not hash the Library's book:\n{output[-3000:]}"

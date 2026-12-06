@@ -305,10 +305,9 @@ void BookOrbitSyncActivity::handleUpdateOfferInput(const bool backRequested) {
 void BookOrbitSyncActivity::runSleepSync() {
   LOG_INF("BookOrbit", "Sleep sync starting (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   sdFontSystem.releaseLoadedFont(renderer);
-  // The BookOrbit theme's sync also recognises books copied to the card. Its offline half
-  // (the Library index, the hashes) runs before Wi-Fi takes its share of the heap.
-  const bool bookOrbitHome = UITheme::hasBookOrbitHome();
-  if (bookOrbitHome) BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
+  // The sync also recognises books copied to the card. Its offline half (the Library
+  // index, the hashes) runs before Wi-Fi takes its share of the heap.
+  BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
 #if CROSSINK_APP_BOOK_RATINGS
   // The content hashes the ratings pull asks BookOrbit about: offline too.
   if (!sleepSyncWakeRequested()) BookRatings::prepareSync(&sleepSyncWakeRequested);
@@ -345,7 +344,7 @@ void BookOrbitSyncActivity::runSleepSync() {
   // retried by the next sync, so a wake press can end it anywhere. Its tile dates the
   // snapshot as the last sync: a sync that failed for the book leaves it as it was, or
   // the tile would report as done a sync whose progress never reached the server.
-  const bool homeShown = wifiConnectedForSleepSync && bookOrbitHome;
+  const bool homeShown = wifiConnectedForSleepSync;
   const bool refreshHome = homeShown && state != SYNC_FAILED;
   if (homeShown && !refreshHome) LOG_INF("BookOrbit", "Sleep sync failed: the Home snapshot stays as it was");
   const auto homeCoverSizes = BookOrbitHomeLayout::coverSizes(renderer);
@@ -382,7 +381,7 @@ void BookOrbitSyncActivity::runSleepSync() {
   // Offline, behind the sleep screen: the Library index and the newest books' first-open
   // work (book.bin, CSS, Home thumbs), so neither waits on a "Loading" screen later.
   if (!sleepSyncWakeRequested()) BookOrbitDeviceScan::refreshLibraryIndex(&sleepSyncWakeRequested);
-  if (bookOrbitHome && !sleepSyncWakeRequested()) BookPrep::prepareNewBooks(renderer, &sleepSyncWakeRequested);
+  if (!sleepSyncWakeRequested()) BookPrep::prepareNewBooks(renderer, &sleepSyncWakeRequested);
   LOG_INF("BookOrbit", "Sleep sync over (state=%d)", static_cast<int>(state));
 #ifdef SIMULATOR
   endSimulatorScenarioIfRequested(static_cast<int>(state));

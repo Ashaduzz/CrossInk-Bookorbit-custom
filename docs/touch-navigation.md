@@ -23,22 +23,20 @@ existing touchscreen and Up + Down behavior.
 
 ## Home-screen swipes
 
-The **BookOrbit** theme has its own gestures: see
+BookOrbit Home has its own gestures: see
 [BookOrbit Home](./reader-features.md#bookorbit-home).
 
-The **Dashboard** and **Minimal** Home screens have swipe shortcuts. Start the
+If BookOrbit Home cannot load (very low memory), Home falls back to a simple
+Minimal layout with these swipe shortcuts. Start the
 swipe on the main part of the Home screen. You do not need to start at the edge.
 
 | Gesture         | What it does |
 | --------------- | ------------ |
 | Swipe **down**  | Opens **Settings** |
-| Swipe **right** | Opens **Browse Files** (or **Library**, if **Swap Library/File Browser** is on) |
+| Swipe **right** | Opens **Browse Files** |
 | Swipe **up**    | Opens the Home menu |
 | Swipe **left**  | Shows the next recent book |
 | Tap the book cover | Opens the book |
-
-The **Lyra** Home screen has one swipe: swipe **left** to show the next recent
-book. Use the on-screen menu for everything else.
 
 On X4 Pro, start a down-swipe for Settings below the very top edge. A down-swipe
 from the top edge opens the frontlight panel instead. You can still reach
@@ -52,12 +50,12 @@ or swipe right starting from the left edge.
 
 ### The Home menu
 
-Swipe up on the Dashboard or Minimal Home screen to see shortcuts. Which ones
+Swipe up on the Home screen to see shortcuts. Which ones
 appear depends on what you have set up:
 
 Open File Transfer to access OPDS Browser.
 
-- **Library** (or **Browse Files** when swapped)
+- **Library**
 - **OPDS Browser**, if you have added an OPDS server
 - **Bookmarks & Clippings**, if you have saved any
 - **Reading Stats**, if reading stats tracking is on
@@ -67,15 +65,8 @@ Tap an item to open it. Tap outside the panel to close it.
 
 ### Switching recent books
 
-If your reading history has at least two books, swipe left on the Lyra,
-Dashboard, or Minimal Home screen to switch to the other recent book.
-
-## Cover Grid Home
-
-On supported devices such as Sticky and X4 Pro, choose **Settings > Display > UI
-Theme > Cover Grid** for a Home screen with the current book and up to six
-additional covers. Tap a cover to open its book. This is a separate Home theme
-from Library's **Recently Opened View** grid option.
+If your reading history has at least two books, swipe left on the Home screen
+to switch to the other recent book.
 
 ## Going back
 

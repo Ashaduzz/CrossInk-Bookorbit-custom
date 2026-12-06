@@ -344,7 +344,7 @@ void BookOrbitSettingsActivity::fetchShelfOptions() {
 }
 
 void BookOrbitSettingsActivity::leaveHome() {
-  if (UITheme::hasBookOrbitHome() && BOOKORBIT_STORE.hasCredentials() && !BookOrbitHomeStore::shelvesFollowSettings()) {
+  if (BOOKORBIT_STORE.hasCredentials() && !BookOrbitHomeStore::shelvesFollowSettings()) {
     LOG_INF("BookOrbit", "Home shelves changed: syncing the Home");
     silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
     return;
