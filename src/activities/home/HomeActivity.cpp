@@ -39,6 +39,7 @@
 #include "SilentRestart.h"
 #include "activities/browser/bookorbit/BookOrbitBackgroundDownloads.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
+#include "activities/settings/BatteryUseActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -732,14 +733,16 @@ struct PickerRow {
   BookOrbitHomeShelfKind shelf;
 };
 
-// The widget list's order: reading, then statistics, then the library, its shelves first.
-// Collection and SmartScope open the list of those the last refresh saved.
+// The widget list's order: reading, then statistics, then the library, its shelves first,
+// then the reader itself. Collection and SmartScope open the list of those the last
+// refresh saved.
 constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::None, {}},
     {BookOrbitHomePages::Widget::CurrentBook, {}},
     {BookOrbitHomePages::Widget::AlsoReading, {}},
     {BookOrbitHomePages::Widget::Forecast, {}},
     {BookOrbitHomePages::Widget::Highlight, {}},
+    {BookOrbitHomePages::Widget::Today, {}},
     {BookOrbitHomePages::Widget::Streak, {}},
     {BookOrbitHomePages::Widget::Week, {}},
     {BookOrbitHomePages::Widget::Goal, {}},
@@ -759,6 +762,10 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::Series, {}},
     {BookOrbitHomePages::Widget::Card, {}},
     {BookOrbitHomePages::Widget::BookOrbit, {}},
+    {BookOrbitHomePages::Widget::Shortcuts, {}},
+    {BookOrbitHomePages::Widget::Battery, {}},
+    {BookOrbitHomePages::Widget::BatteryUse, {}},
+    {BookOrbitHomePages::Widget::UpdateReady, {}},
 };
 constexpr int kPickerCount = static_cast<int>(sizeof(kPickerRows) / sizeof(kPickerRows[0]));
 // Recently added and Just downloaded share a row: each board offers one of them.
@@ -1366,6 +1373,27 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     }
     case BookOrbitHomeUi::Action::Refresh:
       silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
+      break;
+    case BookOrbitHomeUi::Action::OpenSettings:
+      onSettingsOpen();
+      break;
+    case BookOrbitHomeUi::Action::OpenFileTransfer:
+      onFileTransferOpen();
+      break;
+    case BookOrbitHomeUi::Action::Sleep:
+      // Runs at the top of the next loop() pass, as from the readers.
+      enterDeepSleep();
+      break;
+    case BookOrbitHomeUi::Action::CheckForUpdates:
+      // Settings' Check for Updates: it asks before installing what it finds.
+      silentRestartToNetwork(NetworkBootTarget::OTA);
+      break;
+    case BookOrbitHomeUi::Action::OpenBatteryUse:
+      if (auto battery = makeUniqueNoThrow<BatteryUseActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(battery), [this](const ActivityResult&) { requestUpdate(); });
+      } else {
+        LOG_ERR("HOME", "OOM: Battery Use activity");
+      }
       break;
     case BookOrbitHomeUi::Action::EditSlot:  // the editor's own
     case BookOrbitHomeUi::Action::None:

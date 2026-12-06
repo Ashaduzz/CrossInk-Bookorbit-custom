@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 #include <FsHelpers.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
@@ -10,9 +12,13 @@
 
 #include <algorithm>
 
+#include "AppCapabilities.h"
+#include "AppVersion.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "activities/home/RecentBookProgress.h"
+#include "network/FirmwareVersion.h"
+#include "network/UpdateNotice.h"
 #include "util/CardSpace.h"
 
 namespace {
@@ -234,6 +240,22 @@ void BookOrbitHomeModel::loadCard() {
   }
   if (hasAccount) serverBookCount = static_cast<int32_t>(BookOrbitDownloadIndex::recordedCount());
   readCardSpace(cardTotalBytes, cardUsedBytes, cardBookCount);
+}
+
+void BookOrbitHomeModel::loadDevice() {
+  const uint16_t percent = powerManager.getBatteryPercentage();
+  device.batteryPercent = static_cast<uint8_t>(percent > 100 ? 100 : percent);
+  device.charging = gpio.isUsbConnected();
+  device.hasUsage = BatteryUsage::summarize(device.usage);
+  device.runningBuild = firmware_version::parseBuildNumber(AppVersion::version());
+  device.readyBuild = 0;
+#if CROSSINK_APP_SLEEP_UPDATE_CHECK
+  // A popup already answered with Later still counts: the build is still waiting.
+  UpdateNotice::Notice notice;
+  if (UpdateNotice::load(notice) && firmware_version::compare(notice.tag.c_str(), AppVersion::version()) > 0) {
+    device.readyBuild = firmware_version::parseBuildNumber(notice.tag.c_str());
+  }
+#endif
 }
 
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {

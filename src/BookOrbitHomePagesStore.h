@@ -47,6 +47,11 @@ enum class Widget : uint8_t {
   Series = 17,
   Card = 18,
   BookOrbit = 19,
+  Today = 20,
+  Battery = 21,
+  UpdateReady = 22,
+  Shortcuts = 23,
+  BatteryUse = 24,
   Count
 };
 
