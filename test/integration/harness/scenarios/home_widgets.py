@@ -14,7 +14,7 @@ from sim import file_transfer_portal, needs, presses, run_simulator, sd_card
 
 from .downloads import PSRAM_SIM_ENVS
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
-from .ratings import RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
+from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
 
 # BookOrbitHomePages::Widget, appended after the twenty upstream ones.
 NEW_WIDGETS = {"today": 20, "battery": 21, "update_ready": 22, "shortcuts": 23, "battery_use": 24,
@@ -138,7 +138,8 @@ def scenario_home_ratings_widgets() -> None:
     star picker, whose 4.5 stars save and take the book off the list."""
     manifest, library = load_seed()
     with sd_card(manifest) as fs:
-        fs.write_settings(releaseNotesSeen=1, shortPwrBtn=SHORT_PWRBTN_LIBRARY)
+        # Power opens the Library; sorted by title, it builds its index (Recently Read does not).
+        fs.write_settings(releaseNotesSeen=1, shortPwrBtn=SHORT_PWRBTN_LIBRARY, librarySortMethod=LIBRARY_SORT_TITLE)
         to_rate_book = library[FRESH_BOOK["home_rate_these"]]
         best_book = library[FRESH_BOOK["home_favourite_best"]]
         next_book = library[FRESH_BOOK["home_favourite_next"]]
