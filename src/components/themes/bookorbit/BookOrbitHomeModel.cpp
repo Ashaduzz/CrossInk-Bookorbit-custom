@@ -416,14 +416,14 @@ void BookOrbitHomeModel::loadRatings(const bool favourites, const bool toRate) {
 
   // Finished books in the recent list with no rating yet: one small stats file a book.
   if (toRate) {
-    for (const RecentBook& book : RECENT_BOOKS.getBooks()) {
-      if (!FsHelpers::hasEpubExtension(book.path) || stars.quartersForBook(book.path) != 0) continue;
-      if (!RecentBookData::loadStats(book).isCompleted) continue;
+    for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
+      if (!FsHelpers::hasEpubExtension(recent.path) || stars.quartersForBook(recent.path) != 0) continue;
+      if (!RecentBookData::loadStats(recent).isCompleted) continue;
       ratings.toRateTotal++;
       if (ratings.toRateCount >= Ratings::kListed) continue;
       Ratings::Book& listed = ratings.toRate[ratings.toRateCount++];
-      listed.path = book.path;
-      listed.title = BookOrbitHomeText::bookTitle(book);
+      listed.path = recent.path;
+      listed.title = BookOrbitHomeText::bookTitle(recent);
     }
   }
   LOG_INF("HOME", "Home ratings: %u rated, %u favourites, %u to rate", static_cast<unsigned>(ratings.rated),
