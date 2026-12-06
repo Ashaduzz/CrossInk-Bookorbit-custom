@@ -786,9 +786,11 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::UpdateReady, {}},
 };
 constexpr int kPickerCount = static_cast<int>(sizeof(kPickerRows) / sizeof(kPickerRows[0]));
+// The three ratings widgets are left out where the board keeps no ratings.
+constexpr int kRatingsRowsLeftOut = CROSSINK_APP_BOOK_RATINGS ? 0 : 3;
 // Recently added and Just downloaded share a row: each board offers one of them.
-static_assert(kPickerCount ==
-                  static_cast<int>(BookOrbitHomePages::Widget::Count) - 1 + BOOKORBIT_HOME_SHELF_KIND_COUNT - 1,
+static_assert(kPickerCount == static_cast<int>(BookOrbitHomePages::Widget::Count) - 1 +
+                                  BOOKORBIT_HOME_SHELF_KIND_COUNT - 1 - kRatingsRowsLeftOut,
               "Every widget, each kind of shelf, and Empty");
 
 // What a new page starts from, in the order the list offers them.
