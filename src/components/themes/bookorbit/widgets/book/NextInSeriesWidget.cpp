@@ -35,7 +35,7 @@ class NextInSeriesWidget final : public BookOrbitHomeWidget {
 
 void NextInSeriesWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
   const BookOrbitHomeModel::CurrentBook& book = model.book;

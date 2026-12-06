@@ -28,7 +28,7 @@ class WordsLookedUpWidget final : public BookOrbitHomeWidget {
 
 void WordsLookedUpWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel::CurrentBook& book = context.model.book;
   const Size size = at.size();
