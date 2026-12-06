@@ -234,6 +234,11 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |
 | BookOrbit | When the reader last synced; selecting it syncs. Without an account, it opens the Library. |
+| Peek page | Whether the current book has a pinned Peek Page, with its title. Selecting it opens the book on that page. |
+| Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's bookmarks. |
+| Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
+| Book stats | The current book's own figures: time read, time left, sessions, pages, seconds per page, start date, progress, finished. Selecting it opens Reading Stats. |
+| Next in series | The next book of the current book's series, ready to open when it is on the card. When it is not, selecting it opens the catalog's series. |
 | Today | The date, the minutes read today, and this week's time and your streak in the larger sizes. Selecting it opens Reading Stats. |
 | Shortcuts | Search, Settings, File Transfer and Sleep, each one a button of its own. |
 | Battery | The battery level and about how many days it lasts at your recent use, or "Charging". Selecting it opens Battery Use. |

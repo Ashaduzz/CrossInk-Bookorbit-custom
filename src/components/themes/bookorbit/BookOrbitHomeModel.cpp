@@ -1,6 +1,7 @@
 #include "BookOrbitHomeModel.h"
 
 #include <Arduino.h>
+#include <Epub.h>
 #include <FsHelpers.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
@@ -16,10 +17,15 @@
 #include "AppVersion.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
+#include "BookmarkStore.h"
 #include "activities/home/RecentBookProgress.h"
+#include "activities/reader/PeekPage.h"
 #include "network/FirmwareVersion.h"
 #include "network/UpdateNotice.h"
+#include "util/BookContentId.h"
 #include "util/CardSpace.h"
+#include "util/LookupHistory.h"
+#include "util/SeriesNextFinder.h"
 
 namespace {
 // Every server book Home shows, asked about in one pass over the download index.
@@ -256,6 +262,47 @@ void BookOrbitHomeModel::loadDevice() {
     device.readyBuild = firmware_version::parseBuildNumber(notice.tag.c_str());
   }
 #endif
+}
+
+void BookOrbitHomeModel::loadCurrentBook(const bool series) {
+  book = CurrentBook{};
+  if (!hasCurrentBook()) return;
+  const std::string& path = data.books->front().path;
+  if (!FsHelpers::hasEpubExtension(path)) return;
+  book.epub = true;
+
+  // The reader checks the pin against the book's spine when it opens it.
+  const std::string stateDir = BookContentId::bookStateDirName(path);
+  if (!stateDir.empty()) book.peekPinned = PeekPage::load(stateDir, UINT16_MAX).valid;
+
+  Bookmark newest{};
+  size_t dogEars = 0;
+  if (BookmarkStore::peekNewest(path, "epub", newest, dogEars)) {
+    book.dogEars = static_cast<uint16_t>(std::min<size_t>(dogEars, UINT16_MAX));
+    snprintf(book.dogEarChapter, sizeof(book.dogEarChapter), "%s", newest.chapterTitle);
+    snprintf(book.dogEarSnippet, sizeof(book.dogEarSnippet), "%s", newest.snippet);
+  }
+
+  // Newest first, each word once.
+  for (const LookupHistory::Entry& entry : LookupHistory::load(Epub::cachePathForFilePath(path, "/.crosspoint"))) {
+    if (book.wordCount >= CurrentBook::kWords) break;
+    if (entry.word.empty()) continue;
+    bool seen = false;
+    for (int i = 0; i < book.wordCount && !seen; i++) seen = entry.word == book.words[i];
+    if (seen) continue;
+    snprintf(book.words[book.wordCount++], CurrentBook::kWordSize, "%s", entry.word.c_str());
+  }
+
+  LOG_INF("HOME", "Home book: peek %d, dog-ears %u, words %u", book.peekPinned ? 1 : 0,
+          static_cast<unsigned>(book.dogEars), static_cast<unsigned>(book.wordCount));
+  if (!series) return;
+  SeriesNextFinder::Result next = SeriesNextFinder::find(path);
+  book.series = std::move(next.series);
+  book.seriesIndex = std::move(next.seriesIndex);
+  book.nextPath = std::move(next.nextPath);
+  book.nextTitle = std::move(next.nextTitle);
+  LOG_INF("HOME", "Home book series: '%s' #%s, next on card: %s", book.series.c_str(), book.seriesIndex.c_str(),
+          book.nextPath.empty() ? "none" : book.nextPath.c_str());
 }
 
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {

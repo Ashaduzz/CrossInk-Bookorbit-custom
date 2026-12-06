@@ -29,8 +29,12 @@ class BookOrbitHomeStops {
     Sleep,
     CheckForUpdates,
     OpenBatteryUse,
-    EditSlot,  // arg: the slot of the page being customised
-    EditCell,  // arg: the cell of the layout being drawn, row * 4 + column
+    OpenPeekPage,       // the current book, on its pinned page
+    OpenDogEars,        // the current book's bookmark list
+    OpenWordsLookedUp,  // the current book's looked-up words
+    OpenNextInSeries,   // the next book of the current one's series, or the catalog's series
+    EditSlot,           // arg: the slot of the page being customised
+    EditCell,           // arg: the cell of the layout being drawn, row * 4 + column
   };
   // The saved pages' numbers run from 0, Home, to MAX_PAGES - 1.
   static constexpr int MAX_PAGES = 5;

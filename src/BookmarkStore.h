@@ -168,6 +168,11 @@ class BookmarkStore {
   static bool commitRenameMigration(RenameMigration& migration);
   static bool rollbackRenameMigration(RenameMigration& migration);
 
+  // The newest of a book's bookmarks and how many it has, read from its content-keyed store
+  // without loading the book into BOOKMARKS (the BookOrbit Home's Dog-ears tile). False when
+  // it has none, or none the reader has stored under its content yet.
+  static bool peekNewest(const std::string& filePath, const std::string& bookType, Bookmark& newest, size_t& count);
+
   // Scan /.crosspoint/bookmarks/ and populate `out` with one entry per book that has bookmarks.
   // Reads only the file header (does not load full bookmark records).
   // Caller should reserve `out` before calling.
