@@ -80,6 +80,16 @@ const BookOrbitHomeWidget* find(const BookOrbitHomePages::Widget widget) {
       return &favourites();
     case Widget::RatingsSummary:
       return &ratingsSummary();
+    case Widget::Downloads:
+      return &downloads();
+    case Widget::PickForMe:
+      return &pickForMe();
+    case Widget::GatheringDust:
+      return &gatheringDust();
+    case Widget::ToReadPile:
+      return &toReadPile();
+    case Widget::SeriesProgress:
+      return &seriesProgress();
   }
   return nullptr;
 }

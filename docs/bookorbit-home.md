@@ -241,6 +241,11 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |
 | BookOrbit | When the reader last synced; selecting it syncs. Without an account, it opens the Library. |
+| Series progress | The series you are reading (the first of your recent books the Library knows in a series): how many of its books on the card you have finished, such as "3 of 7 read", over a bar, then its books with the one you are reading in bold. Selecting a book opens it. |
+| Pick for me | A book on the card you have never opened, a different one each day, with its cover when the reader has made one. Selecting it opens it. |
+| To-read pile | How many books on the card you have never opened, and the covers of the newest of them. Selecting a cover opens the book; in the small sizes, selecting it opens the Library. |
+| Gathering dust | The books you started and have not read for 30 days or more, the longest first, with the days since. Selecting a book opens it. |
+| Downloads | What **Download Missing Books** did in its last sleep sync: the books it got, the ones still missing ("12+" when it stopped before looking at them all), the books in BookOrbit, and why and when it stopped. |
 | Peek page | Whether the current book has a pinned Peek Page, with its title. Selecting it opens the book on that page. |
 | Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's bookmarks. |
 | Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
@@ -251,6 +256,12 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Battery | The battery level and about how many days it lasts at your recent use, or "Charging". Selecting it opens Battery Use. |
 | Battery use | How much battery the reader uses a day asleep, an hour awake and per sleep sync, from **Battery Use**. Selecting it opens Battery Use. |
 | Updates | The build installed, or the newer one the sleep sync found waiting. Selecting it opens **Check for Updates**, which asks before installing. |
+
+Pick for me, To-read pile, Gathering dust and Series progress read the Library's index and
+each opened book's progress file: a book with no progress was never opened, and the day its
+progress last changed is the day it was last read. They count EPUBs only, and need the
+Library to have been opened (or a sleep sync to have run) once. The pass runs again only
+when the day, the Library or the book last opened changes (`home_card_books.bin`).
 
 The statistics widgets use the reading recorded on the device, and the server's numbers
 once a sync has brought them. The server-only widgets (Highlight of the day, Next badge,

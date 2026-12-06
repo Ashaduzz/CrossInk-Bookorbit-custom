@@ -36,6 +36,7 @@ class BookOrbitHomeStops {
     OpenRecentBook,     // arg: the book's index in the whole recent list (RECENT_BOOKS)
     RateBook,           // arg: the book's index in the model's books to rate
     OpenRatedBook,      // arg: the book's index in the model's favourites
+    OpenCardBook,       // arg: a book the library tiles list (BookOrbitHomeCardBooks::bookForArg)
     EditSlot,           // arg: the slot of the page being customised
     EditCell,           // arg: the cell of the layout being drawn, row * 4 + column
   };

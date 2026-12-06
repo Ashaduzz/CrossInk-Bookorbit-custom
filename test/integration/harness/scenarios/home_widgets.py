@@ -6,11 +6,14 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 import struct
+import time
 import urllib.request
+from pathlib import Path
 
 from server import FRESH_BOOK, load_seed
-from sim import file_transfer_portal, needs, presses, run_simulator, sd_card
+from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card
 
 from .downloads import PSRAM_SIM_ENVS
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
@@ -20,7 +23,8 @@ from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, pat
 NEW_WIDGETS = {"today": 20, "battery": 21, "update_ready": 22, "shortcuts": 23, "battery_use": 24,
                "peek_page": 25, "dog_ears": 26, "words_looked_up": 27, "book_stats": 28, "next_in_series": 29,
                "this_month": 30, "reading_speed": 31, "finished_this_year": 32, "most_read": 33,
-               "rate_these": 34, "favourites": 35, "ratings_summary": 36}
+               "rate_these": 34, "favourites": 35, "ratings_summary": 36,
+               "downloads": 37, "pick_for_me": 38, "gathering_dust": 39, "to_read_pile": 40, "series_progress": 41}
 # EpubReaderMenuAction::VIEW_BOOKMARKS, the action the Dog-ears tile opens the book on.
 VIEW_BOOKMARKS = 22
 NEW_WIDGET_NAMES = {20: "Today", 21: "Battery", 22: "Updates", 23: "Shortcuts", 24: "Battery Use"}
@@ -176,3 +180,52 @@ def scenario_home_ratings_widgets() -> None:
             f"Confirm on Rate these did not rate the book:\n{output[-3000:]}"
         assert "Home ratings: 3 rated, 3 favourites, 0 to rate" in output, \
             f"Home did not take the rated book off the list:\n{output[-3000:]}"
+
+
+LIBRARY_SORT_TITLE = 1  # Recently Read lists the recent books without the index
+
+
+def scenario_home_library_widgets() -> None:
+    """Downloads, Pick for me, Gathering dust, To-read pile and Series progress: the portal
+    lists them by name; once the Library has its index, Home's pass over the card finds the
+    two books never opened and the one left two months ago (not the one read today), reads
+    Download Missing Books' last report, and Confirm on Gathering dust opens the dusty book."""
+    manifest, library = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1, shortPwrBtn=SHORT_PWRBTN_LIBRARY, librarySortMethod=LIBRARY_SORT_TITLE)
+        fs.update_bookorbit(autoDownload=True)
+        dusty = fs.open_book(library[FRESH_BOOK["home_dusty"]])
+        read_today = fs.open_book(library[FRESH_BOOK["home_read_today"]])
+        for name in ("home_unread_first", "home_unread_second"):
+            book = library[FRESH_BOOK[name]]
+            fs.place(LIBRARY / book["file"], f"/books/{Path(book['file']).name}")
+        two_months_ago = time.time() - 60 * 86400
+        os.utime(fs.progress_file(dusty), (two_months_ago, two_months_ago))
+        fs.write_recent_books([read_today, dusty])
+        fs.set_open_book("")
+        (fs.crosspoint / "bookorbit_auto_download_last.txt").write_text(
+            "Download Missing Books: 120 listed, 3 downloaded, stopped for the battery is low\n"
+            "BOAD2 120 3 9 0 3 2026-12-01\n")
+
+        with file_transfer_portal(fs) as url:
+            with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
+                offered = {w["id"]: w["name"] for w in json.load(response)["widgets"]}
+        names = {37: "Downloads", 38: "Pick for me", 39: "Gathering dust", 40: "To-read pile", 41: "Series progress"}
+        for widget, name in names.items():
+            assert offered.get(widget) == name, (widget, offered.get(widget))
+
+        # The Library builds its index the first time it opens.
+        output = run_simulator(fs, "4000:POWER:120;12000:QUIT", choice="none", timeout_s=40)
+        assert (fs.crosspoint / "library.idx").exists(), f"the Library built no index:\n{output[-3000:]}"
+
+        slots = [NEW_WIDGETS[name] for name in ("gathering_dust", "pick_for_me", "to_read_pile", "series_progress",
+                                                 "downloads")]
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, slots)})
+        output = run_simulator(fs, "4000:CONFIRM:120;9000:QUIT", choice="none", timeout_s=40)
+        assert "Card books: 2 unopened, 1 gathering dust" in output, \
+            f"Home did not sort the card's books:\n{output[-3000:]}"
+        assert "Home downloads: on 1, report 1, got 3, left 9" in output, \
+            f"Home did not read the downloads report:\n{output[-3000:]}"
+        assert (fs.crosspoint / "home_card_books.bin").exists(), "Home did not save its pass over the card"
+        state = json.loads((fs.crosspoint / "state.json").read_text())
+        assert state.get("openEpubPath") == dusty, f"Confirm on Gathering dust did not open {dusty}: {state}"

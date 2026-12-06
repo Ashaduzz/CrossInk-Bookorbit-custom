@@ -64,6 +64,11 @@ enum class Widget : uint8_t {
   RateThese = 34,
   Favourites = 35,
   RatingsSummary = 36,
+  Downloads = 37,
+  PickForMe = 38,
+  GatheringDust = 39,
+  ToReadPile = 40,
+  SeriesProgress = 41,
   Count
 };
 

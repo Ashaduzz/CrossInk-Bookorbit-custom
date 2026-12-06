@@ -778,7 +778,12 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::Catalog, {}},
     {BookOrbitHomePages::Widget::Authors, {}},
     {BookOrbitHomePages::Widget::Series, {}},
+    {BookOrbitHomePages::Widget::SeriesProgress, {}},
+    {BookOrbitHomePages::Widget::PickForMe, {}},
+    {BookOrbitHomePages::Widget::ToReadPile, {}},
+    {BookOrbitHomePages::Widget::GatheringDust, {}},
     {BookOrbitHomePages::Widget::Card, {}},
+    {BookOrbitHomePages::Widget::Downloads, {}},
     {BookOrbitHomePages::Widget::BookOrbit, {}},
     {BookOrbitHomePages::Widget::Shortcuts, {}},
     {BookOrbitHomePages::Widget::Battery, {}},
@@ -1445,6 +1450,11 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::RateBook: {
       const std::string& path = bookOrbitUi->ratedBookPath(stop);
       if (!path.empty()) promptRateBook(path);
+      break;
+    }
+    case BookOrbitHomeUi::Action::OpenCardBook: {
+      const std::string* path = bookOrbitUi->cardBookPath(stop.arg);
+      if (path != nullptr) onSelectBook(*path);
       break;
     }
     case BookOrbitHomeUi::Action::OpenBatteryUse:

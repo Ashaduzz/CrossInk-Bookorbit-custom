@@ -76,6 +76,11 @@ class BookOrbitHomeUi final {
     if (stop.action == Action::OpenRatedBook && stop.arg < r.favouriteCount) return r.favourites[stop.arg].path;
     return kNone;
   }
+  // The card book behind an OpenCardBook stop; null when it lists none there.
+  const std::string* cardBookPath(const int arg) const {
+    const BookOrbitHomeCardBooks::Book* book = model.cardBooks.bookForArg(arg);
+    return book != nullptr && !book->path.empty() ? &book->path : nullptr;
+  }
 
   // The shelves the shown pages list and the covers they draw, at which sizes. Rescaling
   // a dithered 1-bit image aliases badly, so thumbnails are generated at each of them.

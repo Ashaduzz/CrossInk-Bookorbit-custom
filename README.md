@@ -20,7 +20,7 @@ Everything else — fonts, themes, reader features, reading stats, controls, the
 
 - **BookOrbit progress sync** — sync your reading position with a self-hosted BookOrbit server.
 - **BookOrbit highlight and bookmark sync** — two-way: what you highlight or bookmark on the device appears in the web reader at its exact place in the text, what you add on the web lands in the book, and deletions propagate both ways.
-- **BookOrbit Home** — the only Home theme (the other Home themes and the UI Theme setting are removed): Home as pages of tiles modeled on BookOrbit's dashboard: the current book, streak, week and yearly goal, the catalog's shelves with their covers, and a year of reading. Every page can be rearranged, on the device or from the web portal, with thirty-seven widgets and layouts of your own. Opening it never waits on the network: a sync keeps it up to date, and without an account it runs on your own numbers.
+- **BookOrbit Home** — the only Home theme (the other Home themes and the UI Theme setting are removed): Home as pages of tiles modeled on BookOrbit's dashboard: the current book, streak, week and yearly goal, the catalog's shelves with their covers, and a year of reading. Every page can be rearranged, on the device or from the web portal, with forty-two widgets and layouts of your own. Opening it never waits on the network: a sync keeps it up to date, and without an account it runs on your own numbers.
 - **BookOrbit catalog browser** — browse your server's library on the device and download EPUBs over WiFi: Continue Reading, All Books, Series, Authors and Want to Read.
 - **Reading statistics pushed to BookOrbit** — your reading time, streaks and pace on the server's dashboard, fed by the pages you turn on the device.
 - **Speed work on the X4 Classic** — while you rest on a page the reader draws the next page and lays out the next three chapters, keeps the letters it drew across sleep, gets new downloads and Home covers ready during the sleep sync, and joins Wi-Fi on the channel it used last. **Performance Mode** (Settings → System, on by default) keeps the processor at full speed between button presses.
@@ -54,7 +54,7 @@ Left and Right turn pages, Up and Down move between tiles; on touch devices, swi
 
 **Menu → Customize** changes the page on screen:
 
-- **Edit this page** — pick one of eleven layouts, or one of your own, and the widget of each slot. All thirty-seven widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
+- **Edit this page** — pick one of eleven layouts, or one of your own, and the widget of each slot. All forty-two widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
 - **Shelves** — a shelf lists Discover, Recently added, Want to Read, or one of your collections or SmartScopes.
 - **Pages** — add, name, move and delete pages, up to five.
 - **Layouts** — draw up to five of your own, tile by tile on the 4 × 6 grid.
