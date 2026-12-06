@@ -38,5 +38,11 @@ const BookOrbitHomeWidget& battery();
 const BookOrbitHomeWidget& updateReady();
 const BookOrbitHomeWidget& shortcuts();
 const BookOrbitHomeWidget& batteryUse();
+// book/: what the current book holds besides its page.
+const BookOrbitHomeWidget& peekPage();
+const BookOrbitHomeWidget& dogEars();
+const BookOrbitHomeWidget& wordsLookedUp();
+const BookOrbitHomeWidget& bookStats();
+const BookOrbitHomeWidget& nextInSeries();
 
 }  // namespace BookOrbitHomeWidgets

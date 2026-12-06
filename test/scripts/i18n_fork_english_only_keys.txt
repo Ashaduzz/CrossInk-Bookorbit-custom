@@ -75,3 +75,23 @@ STR_HOME_UPDATE_READY  # Updates widget: a newer build waits
 STR_HOME_NEW_BUILD  # Updates widget: unit after the newer build's number
 STR_HOME_INSTALLED_BUILD  # Updates widget: unit after the installed build's number
 STR_HOME_SHORTCUTS  # Shortcuts widget title
+STR_HOME_PEEK_PAGE  # Peek page widget title
+STR_HOME_DOG_EARS  # Dog-ears widget title
+STR_HOME_WORDS_LOOKED_UP  # Words looked up widget title
+STR_HOME_BOOK_STATS  # Book stats widget name
+STR_HOME_NEXT_IN_SERIES  # Next in series widget title
+STR_HOME_SELECT_TO_OPEN  # book widgets: what Confirm does
+STR_HOME_NO_PEEK_PAGE  # Peek page widget: no page pinned
+STR_HOME_PINNED  # Peek page widget: a page is pinned
+STR_HOME_NO_DOG_EARS  # Dog-ears widget: no bookmark
+STR_HOME_NO_WORDS  # Words looked up widget: empty history
+STR_HOME_BOOK_TIME  # Book stats widget: reading time
+STR_HOME_TIME_LEFT  # Book stats widget: time left
+STR_HOME_PER_PAGE  # Book stats widget: seconds per page
+STR_HOME_STARTED  # Book stats widget: start date
+STR_HOME_READ  # Book stats widget: progress
+STR_HOME_YES  # Book stats widget: finished
+STR_HOME_NO_SERIES  # Next in series widget: no series
+STR_HOME_NOT_ON_CARD  # Next in series widget: next book missing
+STR_HOME_NOT_ON_CARD_CATALOG  # Next in series widget: catalog hint
+STR_HOME_READY  # Next in series widget: next book on the card

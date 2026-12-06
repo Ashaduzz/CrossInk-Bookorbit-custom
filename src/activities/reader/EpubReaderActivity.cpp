@@ -4418,6 +4418,7 @@ bool EpubReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TW
     default:
       return false;
   }
+  LOG_INF("ERS", "External reader menu action %u", static_cast<unsigned>(action));
 }
 #endif
 
@@ -5601,10 +5602,19 @@ bool EpubReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult
 }
 
 bool EpubReaderActivity::handleExternalReaderMenuAction(const uint8_t action) {
-  // READING_STATS: a sync started there returns to that screen.
-  if (action != static_cast<uint8_t>(EpubReaderMenuAction::NEARBY_POSITION_SYNC) &&
-      action != static_cast<uint8_t>(EpubReaderMenuAction::READING_STATS))
-    return false;
+  // READING_STATS: a sync started there returns to that screen. PEEK_PAGE_GO,
+  // VIEW_BOOKMARKS and LOOKUP_HISTORY: the BookOrbit Home's Peek page, Dog-ears and Words
+  // looked up tiles open the book on them.
+  switch (static_cast<EpubReaderMenuAction>(action)) {
+    case EpubReaderMenuAction::NEARBY_POSITION_SYNC:
+    case EpubReaderMenuAction::READING_STATS:
+    case EpubReaderMenuAction::PEEK_PAGE_GO:
+    case EpubReaderMenuAction::VIEW_BOOKMARKS:
+    case EpubReaderMenuAction::LOOKUP_HISTORY:
+      break;
+    default:
+      return false;
+  }
   onReaderMenuConfirm(static_cast<EpubReaderMenuAction>(action));
   return true;
 }

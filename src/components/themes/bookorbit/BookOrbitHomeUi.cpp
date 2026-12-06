@@ -91,6 +91,8 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   inputs.highlight = snapshot && snapshot->highlightText[0] != '\0';
   bool showsCard = false;
   bool showsDevice = false;
+  bool showsBook = false;
+  bool showsSeries = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
@@ -100,10 +102,14 @@ void BookOrbitHomeUi::layOut(const Source& source) {
       showsCard = showsCard || widget == Widget::Card;
       showsDevice =
           showsDevice || widget == Widget::Battery || widget == Widget::BatteryUse || widget == Widget::UpdateReady;
+      showsBook = showsBook || widget == Widget::PeekPage || widget == Widget::DogEars ||
+                  widget == Widget::WordsLookedUp || widget == Widget::NextInSeries;
+      showsSeries = showsSeries || widget == Widget::NextInSeries;
     }
   }
   if (showsCard) model.loadCard();
   if (showsDevice) model.loadDevice();
+  if (showsBook) model.loadCurrentBook(showsSeries);
 
   buildStops();
   repaintRequested = true;

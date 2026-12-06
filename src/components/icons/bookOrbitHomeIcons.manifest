@@ -24,3 +24,6 @@ home_transfer = transfer
 home_sleep = moon
 home_search = search
 home_download = download
+home_pin = pin
+home_words = vocabulary
+home_chart = chart-bar

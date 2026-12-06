@@ -66,6 +66,8 @@ class BookOrbitHomeUi final {
   const Stop* stopAt(const int index) const { return stops.stopAt(index); }
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(const int arg) const { return model.catalogBook(arg); }
+  // Where the current book's series goes next on the card; empty when it goes nowhere there.
+  const std::string& nextInSeriesPath() const { return model.book.nextPath; }
 
   // The shelves the shown pages list and the covers they draw, at which sizes. Rescaling
   // a dithered 1-bit image aliases badly, so thumbnails are generated at each of them.

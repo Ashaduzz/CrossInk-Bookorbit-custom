@@ -39,6 +39,7 @@
 #include "SilentRestart.h"
 #include "activities/browser/bookorbit/BookOrbitBackgroundDownloads.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
+#include "activities/reader/EpubReaderMenuModel.h"
 #include "activities/settings/BatteryUseActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -742,6 +743,11 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::AlsoReading, {}},
     {BookOrbitHomePages::Widget::Forecast, {}},
     {BookOrbitHomePages::Widget::Highlight, {}},
+    {BookOrbitHomePages::Widget::PeekPage, {}},
+    {BookOrbitHomePages::Widget::DogEars, {}},
+    {BookOrbitHomePages::Widget::WordsLookedUp, {}},
+    {BookOrbitHomePages::Widget::BookStats, {}},
+    {BookOrbitHomePages::Widget::NextInSeries, {}},
     {BookOrbitHomePages::Widget::Today, {}},
     {BookOrbitHomePages::Widget::Streak, {}},
     {BookOrbitHomePages::Widget::Week, {}},
@@ -1388,6 +1394,29 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       // Settings' Check for Updates: it asks before installing what it finds.
       silentRestartToNetwork(NetworkBootTarget::OTA);
       break;
+    case BookOrbitHomeUi::Action::OpenPeekPage:
+    case BookOrbitHomeUi::Action::OpenDogEars:
+    case BookOrbitHomeUi::Action::OpenWordsLookedUp: {
+      if (recentBooks.empty()) break;
+      using MenuAction = EpubReaderMenuAction;
+      const MenuAction action = stop.action == BookOrbitHomeUi::Action::OpenPeekPage  ? MenuAction::PEEK_PAGE_GO
+                                : stop.action == BookOrbitHomeUi::Action::OpenDogEars ? MenuAction::VIEW_BOOKMARKS
+                                                                                      : MenuAction::LOOKUP_HISTORY;
+      activityManager.goToReaderAndRunMenuAction(recentBooks.front().path, static_cast<uint8_t>(action));
+      break;
+    }
+    case BookOrbitHomeUi::Action::OpenNextInSeries: {
+      const std::string& next = bookOrbitUi->nextInSeriesPath();
+      if (!next.empty()) {
+        onSelectBook(next);
+      } else {
+        BookOrbitCatalogLink link;
+        link.sectionId = "series";
+        link.title = tr(STR_HOME_SERIES);
+        activityManager.goToBookOrbitCatalog(std::move(link));
+      }
+      break;
+    }
     case BookOrbitHomeUi::Action::OpenBatteryUse:
       if (auto battery = makeUniqueNoThrow<BatteryUseActivity>(renderer, mappedInput)) {
         startActivityForResult(std::move(battery), [this](const ActivityResult&) { requestUpdate(); });
