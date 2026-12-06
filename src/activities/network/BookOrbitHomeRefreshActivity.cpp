@@ -5,17 +5,19 @@
 #include <HalClock.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <WallClock.h>
 
 #include <algorithm>
 #include <cstdio>
 
 #include "BookOrbitHomeStore.h"
+#include "CrossPointSettings.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
-#include "components/themes/bookorbit/BookOrbitHomeLayout.h"
+#include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
 #include "network/SavedWifiConnect.h"
 
@@ -96,8 +98,11 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
   if (halClock.isAvailable()) halClock.syncSystemTimeFromNTP();
   WallClock::checkpoint();
 
-  const auto sizes = BookOrbitHomeLayout::coverSizes(renderer);
-  const bool refreshed = BookOrbitHomeStore::refresh(nullptr, sizes);
+  // On the heap: the loop task's stack holds the TLS session.
+  const auto plan = makeUniqueNoThrow<BookOrbitHomeStore::CoverPlan>();
+  if (!plan) LOG_ERR("BookOrbit", "Cannot allocate the Home plan");
+  if (plan) BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *plan);
+  const bool refreshed = plan && BookOrbitHomeStore::refresh(nullptr, *plan);
   if (refreshed) {
     const BookOrbitDeviceScan::Progress progress{this, &BookOrbitHomeRefreshActivity::onScanProgress};
     setScanSummary(BookOrbitDeviceScan::run(nullptr, &progress));
@@ -105,9 +110,9 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
 
   SavedWifiConnect::disconnect();
 
-  if (refreshed && BookOrbitHomeStore::hasPendingCovers()) {
+  if (refreshed && BookOrbitHomeStore::hasPendingCovers(*plan)) {
     showStep(State::DecodingCovers);
-    BookOrbitHomeStore::decodePendingCovers(nullptr, sizes);
+    BookOrbitHomeStore::decodePendingCovers(nullptr, *plan);
   }
   LOG_INF("BookOrbit", "Home refresh over (ok=%d, free=%u maxAlloc=%u)", refreshed, ESP.getFreeHeap(),
           ESP.getMaxAllocHeap());

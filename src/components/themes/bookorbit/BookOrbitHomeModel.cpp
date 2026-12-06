@@ -132,13 +132,10 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
     if (snapshot && !BookOrbitHomeStore::load(*snapshot)) snapshot.reset();
   }
 
-  // Only the index header is read: the count as of the Library's last scan, no card walk.
   cardBookCount = -1;
-  if (snapshot && Storage.exists(library::libraryIndexPath())) {
-    library::LibraryIndexFile index;
-    if (index.open(library::libraryIndexPath())) cardBookCount = index.bookCount();
-  }
-  if (snapshot) readCardSpace(cardTotalBytes, cardUsedBytes, cardBookCount);
+  serverBookCount = 0;
+  cardTotalBytes = 0;
+  cardUsedBytes = 0;
 
   bookProgress.fill(-1.0f);
   if (data.books != nullptr) {
@@ -183,8 +180,9 @@ void BookOrbitHomeModel::computeRows() {
   const int continueCount = std::min<int>(snapshot->continueCount, OnCard::CONTINUE);
   for (int i = 0; i < continueCount; i++) onCard.ids[onCard.count++] = snapshot->continueReading[i].id;
   onCard.continueCount = onCard.count;
+  const int shelfCount = std::min<int>(snapshot->shelfCount, BookOrbitHomeSnapshot::SHELVES);
   std::array<size_t, BookOrbitHomeSnapshot::SHELVES> shelfStart{};
-  for (int s = 0; s < BookOrbitHomeSnapshot::SHELVES; s++) {
+  for (int s = 0; s < shelfCount; s++) {
     shelfStart[s] = onCard.count;
     const int books = std::min<int>(snapshot->shelves[s].count, OnCard::SHELF_BOOKS);
     for (int b = 0; b < books; b++) onCard.ids[onCard.count++] = snapshot->shelves[s].books[b].id;
@@ -207,7 +205,7 @@ void BookOrbitHomeModel::computeRows() {
     row.progress = book.progress != BookOrbitHomeBook::NO_PROGRESS ? static_cast<float>(book.progress) : -1.0f;
     row.onCard = onCard.has(static_cast<size_t>(i));
   }
-  for (int s = 0; s < BookOrbitHomeSnapshot::SHELVES; s++) {
+  for (int s = 0; s < shelfCount; s++) {
     BookOrbitHomeShelf& shelf = snapshot->shelves[s];
     const int books = std::min<int>(shelf.count, OnCard::SHELF_BOOKS);
     if (shelf.source.kind == BookOrbitHomeShelfKind::NEW_ON_READER) {
@@ -226,13 +224,28 @@ void BookOrbitHomeModel::computeRows() {
     }
     shelfOnCard[s] = mask;
   }
-  serverBookCount = static_cast<int32_t>(BookOrbitDownloadIndex::recordedCount());
+}
+
+void BookOrbitHomeModel::loadCard() {
+  // Only the index header is read: the count as of the Library's last scan, no card walk.
+  if (Storage.exists(library::libraryIndexPath())) {
+    library::LibraryIndexFile index;
+    if (index.open(library::libraryIndexPath())) cardBookCount = index.bookCount();
+  }
+  if (hasAccount) serverBookCount = static_cast<int32_t>(BookOrbitDownloadIndex::recordedCount());
+  readCardSpace(cardTotalBytes, cardUsedBytes, cardBookCount);
 }
 
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {
   if (!snapshot || arg < 0) return nullptr;
   if (arg < kShelfArgBase) return &snapshot->continueReading[arg];
   const int shelf = (arg - kShelfArgBase) / BookOrbitHomeShelf::BOOK_COUNT;
-  if (shelf >= BookOrbitHomeSnapshot::SHELVES) return nullptr;
+  if (shelf >= snapshot->shelfCount || shelf >= BookOrbitHomeSnapshot::SHELVES) return nullptr;
   return &snapshot->shelves[shelf].books[(arg - kShelfArgBase) % BookOrbitHomeShelf::BOOK_COUNT];
+}
+
+int BookOrbitHomeModel::shelfIndex(const BookOrbitHomeShelfSource& source) const {
+  if (!snapshot) return -1;
+  const BookOrbitHomeShelf* shelf = BookOrbitHomeStore::findShelf(*snapshot, source);
+  return shelf != nullptr ? static_cast<int>(shelf - snapshot->shelves) : -1;
 }

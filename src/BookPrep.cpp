@@ -5,14 +5,14 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <string>
 
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitNewBooks.h"
 #include "CrossPointSettings.h"
-#include "components/themes/BaseTheme.h"
-#include "components/themes/bookorbit/BookOrbitHomeLayout.h"
+#include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 
 namespace BookPrep {
 namespace {
@@ -20,27 +20,45 @@ constexpr int NEW_BOOKS_TO_PREPARE = 5;
 }  // namespace
 
 HomeCoverSizes homeCoverSize(GfxRenderer& renderer) {
+  HomeCoverSizes sizes;
+  using CoverPlan = BookOrbitHomeStore::CoverPlan;
+  // About 600 bytes, and the pages about 1 KB more inside forSync(): on the heap, beside
+  // the reader or the sleep sync.
+  const auto plan = makeUniqueNoThrow<CoverPlan>();
+  if (!plan) {
+    LOG_ERR("PREP", "Cannot allocate the Home cover plan (%u bytes)", static_cast<unsigned>(sizeof(CoverPlan)));
+    return sizes;
+  }
   const auto saved = renderer.getOrientation();
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
-  const BookOrbitHomeLayout::Grid grid = BookOrbitHomeLayout::grid(renderer);
-  const bool showStats = SETTINGS.shouldTrackReadingStats();
-  const Rect hero = BookOrbitHomeLayout::coverSlot(grid, showStats, 0);
-  const Rect row = BookOrbitHomeLayout::coverSlot(grid, showStats, 1);
+  BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *plan);
   renderer.setOrientation(saved);
-  return HomeCoverSizes{hero.width, hero.height, row.width, row.height};
+  // The sizes the pages draw a recent book at: the current book's tiles, then the rows.
+  for (int i = 0; i < plan->count && sizes.count < HomeCoverSizes::MAX; i++) {
+    const CoverPlan::Size& size = plan->sizes[static_cast<size_t>(i)];
+    if (size.list == CoverPlan::List::Shelf || size.books == 0) continue;
+    sizes.width[sizes.count] = size.width;
+    sizes.height[sizes.count++] = size.height;
+  }
+  return sizes;
 }
 
 bool hasHomeCovers(const Epub& epub, const HomeCoverSizes& sizes) {
-  return Storage.exists(epub.getAdaptiveThumbBmpPath(sizes.heroWidth, sizes.heroHeight).c_str()) &&
-         Storage.exists(epub.getAdaptiveThumbBmpPath(sizes.rowWidth, sizes.rowHeight).c_str());
+  for (int i = 0; i < sizes.count; i++) {
+    if (!Storage.exists(epub.getAdaptiveThumbBmpPath(sizes.width[i], sizes.height[i]).c_str())) return false;
+  }
+  return true;
 }
 
 bool makeHomeCovers(const Epub& epub, GfxRenderer& renderer, const HomeCoverSizes& sizes) {
   if (!epub.hasDecodableCoverImage()) return false;
   const int fontId = SETTINGS.getReaderFontId();
-  const bool hero = epub.generateAdaptiveThumbBmp(sizes.heroWidth, sizes.heroHeight, &renderer, fontId);
-  const bool row = epub.generateAdaptiveThumbBmp(sizes.rowWidth, sizes.rowHeight, &renderer, fontId);
-  return hero && row;
+  bool made = true;
+  for (int i = 0; i < sizes.count; i++) {
+    if (Storage.exists(epub.getAdaptiveThumbBmpPath(sizes.width[i], sizes.height[i]).c_str())) continue;
+    made = epub.generateAdaptiveThumbBmp(sizes.width[i], sizes.height[i], &renderer, fontId) && made;
+  }
+  return made;
 }
 
 void prepareNewBooks(GfxRenderer& renderer, bool (*stop)()) {

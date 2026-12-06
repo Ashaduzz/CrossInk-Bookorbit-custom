@@ -7,7 +7,7 @@ on; for everything inherited from upstream, see the
 
 ## [Unreleased]
 
-Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0.0+bookorbit.1 (CrossInk v2.0.0).
+Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0.0+bookorbit.2 (CrossInk v2.0.0).
 
 ### Added
 
@@ -16,7 +16,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 
 - **Sync on open.** With Wi-Fi at Home connected, opening a book first pulls its BookOrbit position and opens there when that save is the newer one.
 - **Download Missing Books** (Settings > BookOrbit Sync, off by default). Each sleep sync goes through your whole BookOrbit library, newest first, and downloads every book that is not on the card, into the folders BookOrbit names. It stops when the card would drop below 512 MB free, the battery is under 15% without a charger, memory runs low, or you wake the reader, and carries on at the next sleep. A book you delete from the reader stays deleted: the reader remembers every book it has seen on the card. The catalog still downloads it if you ask. Turning the setting off and on again forgets that list.
-- **Just downloaded** shelf on the BookOrbit Home's Library page, in place of Recently added: the last 8 books Download Missing Books brought to the card, newest first. Press a cover to open the book. A book you delete leaves the shelf. Settings > BookOrbit Sync > Home offers it as the second shelf choice, and a shelf you had set to Recently added now shows it.
+- **Just downloaded** shelf on the BookOrbit Home's Library page, in place of Recently added: the last 8 books Download Missing Books brought to the card, newest first. Press a cover to open the book. A book you delete leaves the shelf. Menu > Customize (on the reader or on the web page's Home Screen tab) offers it in place of Recently added when you choose a shelf, and a shelf you had set to Recently added now shows it.
 - **Background catalog downloads.** Download in the BookOrbit catalog no longer shows a downloading screen: the book downloads while you keep browsing, and its row shows how far it has got. Up to 8 books can wait their turn. Leaving the catalog or opening a book before they finish shows "Finishing downloads" until they do; Back cancels them.
 - A book on a BookOrbit Home shelf that is not on the card yet now downloads behind Home while Wi-Fi at Home is connected, with a short "Downloading..." notice, instead of opening the catalog's download screen.
 - **Next in series** at the end of a book. When the next book of the series is on the card, the end screen offers "Next in series: <title>" and opens it. When it is not, "Get the next in series from BookOrbit" finds the book numbered after the one you finished, downloads it and opens it, or says the series has nothing after it.
@@ -40,6 +40,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 
 ### Changed
 
+- **Brought in agosez's CrossInk-Bookorbit v2.0.0+bookorbit.2.** The BookOrbit Home's pages can now be rearranged from **Menu > Customize**: pick one of eleven layouts (or draw your own), choose the widget in every tile from twenty, choose what each shelf lists, and add, name, move or delete pages (up to five; Home stays first). The web page has a new **Home Screen** tab that does the same from a computer or phone, with a live preview. BookOrbit Sync > Home now only has **Refresh lists**: the Library page's two shelves are chosen in Customize like every other shelf. The Home page keeps its Search button, Just downloaded keeps its place in the shelf list, and the progress bars get round ends.
 - Library search now covers the whole Library, even from Recently Opened, and also matches series names. On the X4 Classic, Right in the Library opens Search straight away; Settings and Refresh Library moved to the end of the Left list.
 - Sync on Sleep no longer leaves a book's position for a manual sync when its rules cannot decide: the newest save wins, comparing BookOrbit's timestamp with the time the reader last moved the position (a new `saved_at.bin` beside the book's progress). A never-synced book with a time missing on one side takes the further position. A position the web reader only re-dated still never pulls the reader back.
 - Sync on Sleep also runs with no book open when the BookOrbit Home theme is in use, so its tile, shelves and stats stay fresh, and when Download Missing Books is on.
