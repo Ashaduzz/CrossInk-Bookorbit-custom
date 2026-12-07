@@ -530,6 +530,8 @@ class EpubReaderActivity final : public Activity {
   bool checkpointReadingStatsBeforeRestart();
   bool saveProgressBeforeRestart();
   bool saveReadingProgress();
+  // Dashboard sleep screen: keeps the closing page's last lines for the sleep screen.
+  void saveSleepText();
   bool saveLinkStack() const;
   void loadLinkStack();
 

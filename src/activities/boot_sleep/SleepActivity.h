@@ -48,6 +48,8 @@ class SleepActivity final : public Activity {
   void renderMinimalSleepScreen() const;
   void renderMinimalStatsSleepScreen() const;
   void renderDashboardSleepScreen() const;
+  // Outside a book: the latest books in rows. False when there are none.
+  bool renderDashboardShelfSleepScreen() const;
   struct BitmapPlacement {
     int x, y, width, height;
     float cropX, cropY;

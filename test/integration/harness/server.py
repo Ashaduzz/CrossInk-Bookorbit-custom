@@ -70,6 +70,11 @@ FRESH_BOOK = {
     "home_read_today": 91,
     "home_unread_first": 92,
     "home_unread_second": 93,
+    "dashboard_sleep_text": 94,
+    "dashboard_shelf_first": 95,
+    "dashboard_shelf_second": 96,
+    "dashboard_shelf_third": 97,
+    "dashboard_shelf_fourth": 98,
 }
 
 

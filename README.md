@@ -6,6 +6,8 @@ Little Library is a personal build of [CrossInk-Bookorbit](https://github.com/ag
 
 **Reading extras**: a **Previously…** card when you come back to a book after a few days (Settings → Reader → Recap After Time Away), a **Peek Page** you pin from the reader menu's Location tab and open with one press of the power button, and **Sleep at Chapter End** in the menu's More tab. See the [reader features guide](docs/reader-features.md#previously-recap).
 
+**Dashboard sleep screen** (Settings → Display → Sleep Screen → Dashboard): asleep inside a book it shows the last lines of the page you were on under the chapter name; asleep outside a book it lists your three latest books in rows, with their covers, chapters, time read and progress.
+
 **Device PIN, Search and Battery Use**: an optional 4-digit PIN on every wake (Settings → System → Device → Device PIN; delete `.crosspoint/device_pin.bin` from a computer if you forget it), a Search button on the BookOrbit Home that searches the whole Library by title, author or series, and a Battery Use page showing the drain asleep, awake and per sleep sync.
 
 > **This is a personal fork of [CrossInk](https://github.com/uxjulia/CrossInk)** that adds [BookOrbit](https://github.com/bookorbit/bookorbit) integration — two-way sync of reading progress, highlights and bookmarks, and a catalog browser for downloading books straight from your own server — plus a working clock on hardware that has no clock chip.

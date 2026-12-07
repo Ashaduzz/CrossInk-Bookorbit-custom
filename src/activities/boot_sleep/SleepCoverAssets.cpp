@@ -112,7 +112,11 @@ bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& 
 
 bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer& renderer) {
   const auto coverRect = DashboardTheme::getSleepCoverRect(renderer);
-  if (bookPath.empty() || coverRect.width <= 0 || coverRect.height <= 0) {
+  return prepareCoverForSize(bookPath, renderer, coverRect.width, coverRect.height);
+}
+
+bool prepareCoverForSize(const std::string& bookPath, const GfxRenderer& renderer, const int width, const int height) {
+  if (bookPath.empty() || width <= 0 || height <= 0) {
     return false;
   }
 
@@ -121,15 +125,14 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
     if (!epub.load(/*buildIfMissing=*/true, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
     }
-    return epub.generateAdaptiveThumbBmp(coverRect.width, coverRect.height, &renderer,
-                                         readerFontIdForRenderer(&renderer));
+    return epub.generateAdaptiveThumbBmp(width, height, &renderer, readerFontIdForRenderer(&renderer));
   }
   if (FsHelpers::hasXtcExtension(bookPath)) {
     Xtc xtc(bookPath, "/.crosspoint");
     if (!xtc.load()) {
       return false;
     }
-    return xtc.generateThumbBmp(static_cast<uint16_t>(coverRect.width), static_cast<uint16_t>(coverRect.height));
+    return xtc.generateThumbBmp(static_cast<uint16_t>(width), static_cast<uint16_t>(height));
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     Txt txt(bookPath, "/.crosspoint");
@@ -183,15 +186,19 @@ std::string cachedMinimalCoverPathFor(const std::string& bookPath, const GfxRend
 
 std::string cachedDashboardCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer) {
   const auto coverRect = DashboardTheme::getSleepCoverRect(renderer);
-  if (coverRect.width <= 0 || coverRect.height <= 0) return {};
+  return cachedCoverPathForSize(bookPath, coverRect.width, coverRect.height);
+}
+
+std::string cachedCoverPathForSize(const std::string& bookPath, const int width, const int height) {
+  if (width <= 0 || height <= 0) return {};
   if (FsHelpers::hasEpubExtension(bookPath)) {
     const Epub epub(bookPath, "/.crosspoint");
-    const std::string coverPath = epub.getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
+    const std::string coverPath = epub.getAdaptiveThumbBmpPath(width, height);
     return fileExists(coverPath) ? epub.getThumbBmpPath() : std::string{};
   }
 
   const std::string reusablePath = reusableCoverPathFor(bookPath);
-  const std::string coverPath = UITheme::getCoverThumbPath(reusablePath, coverRect.width, coverRect.height, false);
+  const std::string coverPath = UITheme::getCoverThumbPath(reusablePath, width, height, false);
   return fileExists(coverPath) ? reusablePath : std::string{};
 }
 

@@ -37,6 +37,7 @@
 #include "ImageFolderIndex.h"
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
+#include "activities/reader/ReaderRecap.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
@@ -302,7 +303,9 @@ BookReadingStats loadBookStatsForPath(const std::string& path) {
   return stats;
 }
 
-std::string loadChapterTitleForPath(const std::string& path) {
+// The chapter at the book's saved place. lastReadText, when given, also gets the last
+// lines the reader saved for that place (Dashboard sleep screen), or stays empty.
+std::string loadChapterTitleForPath(const std::string& path, std::string* lastReadText = nullptr) {
   if (!FsHelpers::hasEpubExtension(path)) {
     return {};
   }
@@ -315,6 +318,9 @@ std::string loadChapterTitleForPath(const std::string& path) {
   EpubReaderUtils::Progress progress;
   if (!EpubReaderUtils::loadProgress(epub, progress, "SLP")) {
     return {};
+  }
+  if (lastReadText) {
+    *lastReadText = ReaderRecap::loadSleepText(epub.getCachePath(), progress.spineIndex, progress.pageNumber);
   }
 
   const auto spineItem = epub.getSpineItem(progress.spineIndex);
@@ -690,7 +696,10 @@ void SleepActivity::renderSleepScreen() {
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
   const std::string& recentBookPath = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
-  if (sleepScreenUsesRecentBooks && !recentBookPath.empty()) {
+  // The Dashboard screen lists the latest books when the sleep is not from a book.
+  const bool dashboardShelf =
+      sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP && !APP_STATE.lastSleepFromReader;
+  if (sleepScreenUsesRecentBooks && (!recentBookPath.empty() || dashboardShelf)) {
     RECENT_BOOKS.ensureLoaded();
   }
 
@@ -1137,6 +1146,7 @@ void SleepActivity::renderMinimalStatsSleepScreen() const {
 }
 
 void SleepActivity::renderDashboardSleepScreen() const {
+  if (!APP_STATE.lastSleepFromReader && renderDashboardShelfSleepScreen()) return;
   const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (path.empty()) {
     return renderDefaultSleepScreen();
@@ -1155,12 +1165,56 @@ void SleepActivity::renderDashboardSleepScreen() const {
   const BookReadingStats bookStats = loadBookStatsForPath(path);
   const GlobalReadingStats globalStats = GlobalReadingStats::load();
   const float progressPercent = RecentBookProgress::loadPercent(book);
-  const std::string chapterTitle = loadChapterTitleForPath(path);
+  std::string lastReadText;
+  const std::string chapterTitle =
+      loadChapterTitleForPath(path, APP_STATE.lastSleepFromReader ? &lastReadText : nullptr);
+  LOG_INF("SLP", "Dashboard sleep: last-read text %u bytes", static_cast<unsigned>(lastReadText.size()));
   DashboardTheme theme;
   theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
-                        sleepCoverFilterInvertsGeneratedScreen());
+                        sleepCoverFilterInvertsGeneratedScreen(), lastReadText.c_str());
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
+}
+
+bool SleepActivity::renderDashboardShelfSleepScreen() const {
+  const Rect coverRect = DashboardTheme::getShelfCoverRect(renderer);
+  // Three rows (about 150 bytes each: the strings' text is on the heap) for one draw.
+  DashboardTheme::ShelfBook shelf[DashboardTheme::kShelfRows];
+  int count = 0;
+  for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
+    if (count == DashboardTheme::kShelfRows) break;
+    if (recent.path.empty() || !Storage.exists(recent.path.c_str())) continue;
+    DashboardTheme::ShelfBook& row = shelf[count++];
+    // A hand-copied book can be listed before its title is known: read it from the book.
+    row.book = recent;
+    if (row.book.title.empty()) {
+      const RecentBook loaded = RECENT_BOOKS.getDataFromBook(recent.path);
+      row.book.title = loaded.title.empty() ? filenameFromPath(recent.path) : loaded.title;
+      if (row.book.author.empty()) row.book.author = loaded.author;
+    }
+    row.book.coverBmpPath = SleepCoverAssets::cachedCoverPathForSize(recent.path, coverRect.width, coverRect.height);
+    if (row.book.coverBmpPath.empty() &&
+        SleepCoverAssets::prepareCoverForSize(recent.path, renderer, coverRect.width, coverRect.height)) {
+      row.book.coverBmpPath = SleepCoverAssets::cachedCoverPathForSize(recent.path, coverRect.width, coverRect.height);
+    }
+    row.chapterTitle = loadChapterTitleForPath(recent.path);
+    row.progressPercent = RecentBookProgress::loadPercent(recent);
+    if (BookStatsTracking::isEnabled(bookStatsCachePathFor(recent.path))) {
+      const BookReadingStats stats = loadBookStatsForPath(recent.path);
+      row.readSeconds = stats.totalReadingSeconds;
+      uint32_t left = 0;
+      if (!stats.isCompleted && stats.estimatedTimeLeft(row.progressPercent, left)) row.leftSeconds = left;
+    }
+  }
+  if (count == 0) return false;
+  LOG_INF("SLP", "Dashboard sleep: %d latest books", count);
+
+  const GlobalReadingStats globalStats = GlobalReadingStats::load();
+  DashboardTheme theme;
+  theme.drawShelfSleepScreen(renderer, shelf, count, &globalStats, sleepCoverFilterInvertsGeneratedScreen());
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  monochromeFrame = true;
+  return true;
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

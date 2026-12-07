@@ -55,4 +55,14 @@ void markShown(const std::string& stateDir, int64_t savedAt);
 // word broken by an inserted hyphen is joined back). Returns the length written.
 size_t lastLines(const Page& page, int lines, char* out, size_t outSize);
 
+// Dashboard sleep screen (this fork): the last lines of the page the reader was closed on,
+// kept in the book's cache dir (sleep_text.bin) with the place they came from, so the
+// sleep screen can show where reading stopped. Written on reader exit, at most once per
+// close; an empty text clears the old one.
+constexpr size_t SLEEP_TEXT_MAX = 320;
+void saveSleepText(const std::string& cacheDir, int spineIndex, int page, const char* text);
+// The saved text, or empty when none is saved or the book has since moved to another
+// place (a sync, or another device), so the screen never shows text from a stale page.
+std::string loadSleepText(const std::string& cacheDir, int spineIndex, int page);
+
 }  // namespace ReaderRecap
