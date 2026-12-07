@@ -1381,7 +1381,36 @@ Binary layout (all little-endian):
 last pass, rewritten by each pass: books listed and downloaded, why it stopped, how long it
 took, the internal heap at the end, and the card's free space (measured once per pass, less
 what came down; 0 when the card could not tell). It is the same line the serial log shows,
-for a look at the card when no log is at hand. Nothing reads it.
+for a look at the card when no log is at hand. A second line, for the BookOrbit Home's
+Downloads widget, holds the same pass as figures: `BOAD2`, then the books listed, downloaded
+and still missing, 1 if the pass looked at the whole library (0 if it stopped early), why it
+stopped (0 done, 1 the listing failed, 2 a wake press, 3 low battery, 4 low heap, 5 the card
+nearly full) and the reader's local day (`YYYY-MM-DD`, `0000-00-00` when the clock did not
+know), separated by spaces. A report without that line shows as no pass yet.
+
+## `home_card_books.bin`
+
+`/.crosspoint/home_card_books.bin` keeps the BookOrbit Home's last pass over the card's books
+for the Pick for me, To-read pile, Gathering dust and Series progress widgets, so Home does
+not walk the whole Library every time it opens. It is reused while its key matches and
+rebuilt otherwise; deleting it only costs one pass.
+
+Binary layout (all little-endian; a string is a `uint8_t` length then that many UTF-8 bytes;
+a book is its path and title strings, `uint16_t` days since read, `uint8_t` state (0 never
+opened, 1 started, 2 finished) and `uint8_t` 1 for the book being read):
+
+- `[0-3]` magic: ASCII `HCB1`
+- the key: the local day (`uint32_t`, days since 2000-01-01, 0 when the clock did not know), the
+  Library index's book count and next arrival number (`uint16_t` each) and its size
+  (`uint32_t`), the FNV-1a hash of the last-opened book's path (`uint64_t`, 0 for none) and
+  the recent list's length (`uint16_t`)
+- books never opened (`uint16_t`), books gathering dust (`uint16_t`)
+- `uint8_t` 1 when there is a pick, then the pick (a book, empty when there is none)
+- the pile: a `uint8_t` count (at most 4) and its books, newest arrival first
+- gathering dust: a `uint8_t` count (at most 5) and its books, longest untouched first
+- the series' name (a string, empty for none), its books on the card and those finished
+  (`uint16_t` each), then a `uint8_t` count (at most 8) and the books of a window of it, in
+  series order
 
 ## `bookorbit_new_books.bin`
 

@@ -9,6 +9,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -25,6 +26,8 @@ constexpr char SEEN_PATH[] = "/.crosspoint/bookorbit_auto_download.bin";
 constexpr char SEEN_MAGIC[4] = {'B', 'O', 'A', '1'};
 // The last pass in one line, for a look at the card when no serial log is at hand.
 constexpr char LAST_PASS_PATH[] = "/.crosspoint/bookorbit_auto_download_last.txt";
+// Starts the report's second line: listed, downloaded, left, complete, reason, local day.
+constexpr char LAST_PASS_TAG[] = "BOAD2";
 // Enough for a large library: the ids live in RAM while a pass runs.
 constexpr size_t MAX_SEEN = 8192;
 // Three requests for a library of a few hundred books, where the catalog's page takes 13.
@@ -149,12 +152,28 @@ Fetched download(const BookOrbitCatalogBook& book, Space& space) {
   return Fetched::Downloaded;
 }
 
-void saveLastPass(const char* line) {
+// Each reason as the report's first line says it, by StopReason.
+constexpr const char* kReasonText[] = {
+    "done", "the listing failed", "a wake press", "the battery is low", "the heap is low", "the card is nearly full"};
+static_assert(sizeof(kReasonText) / sizeof(kReasonText[0]) == static_cast<size_t>(StopReason::Count));
+
+// The line for people first, then the figures the Home's Downloads tile reads back.
+void saveLastPass(const char* line, const Summary& summary) {
+  ReadingStatsDateTime now;
+  const bool dated = getCurrentLocalReadingStatsDateTimeAnyClock(now);
+  char figures[96];
+  snprintf(figures, sizeof(figures), "%s %u %u %u %u %u %04u-%02u-%02u\n", LAST_PASS_TAG,
+           static_cast<unsigned>(summary.listed), static_cast<unsigned>(summary.downloaded),
+           static_cast<unsigned>(summary.left), summary.complete ? 1U : 0U, static_cast<unsigned>(summary.reason),
+           dated ? now.date.year : 0U, dated ? now.date.month : 0U, dated ? now.date.day : 0U);
   FsFile file;
   if (!Storage.openFileForWrite("BOAD", LAST_PASS_PATH, file)) return;  // logged by the storage layer
   const size_t length = strlen(line);
-  if (file.write(line, length) != length || file.write("\n", 1) != 1)
+  const size_t figuresLength = strlen(figures);
+  if (file.write(line, length) != length || file.write("\n", 1) != 1 ||
+      file.write(figures, figuresLength) != figuresLength) {
     LOG_ERR("BOAD", "Short write on %s", LAST_PASS_PATH);
+  }
   file.close();
 }
 
@@ -171,7 +190,7 @@ Summary run(bool (*stop)()) {
   const size_t seenBefore = seen.size();
   Space space = measureSpace();
   bool halted = false;
-  const char* why = "done";
+  StopReason why = StopReason::Done;
 
   BookOrbitBookQuery query;
   query.sort = "recently_added";  // newest first
@@ -179,7 +198,7 @@ Summary run(bool (*stop)()) {
     BookOrbitBookPage listing;
     if (!BookOrbitCatalogClient::fetchBooks(query, page, listing, LIST_PAGE_SIZE)) {
       halted = true;
-      why = "the listing failed";
+      why = StopReason::ListingFailed;
       break;
     }
     if (listing.books.empty()) break;
@@ -196,15 +215,18 @@ Summary run(bool (*stop)()) {
       if (isSeen(seen, book.id)) continue;  // deleted from the card: stays deleted
       if (stop != nullptr && stop()) {
         halted = true;
-        why = "a wake press";
+        why = StopReason::WakePress;
       } else if (batteryTooLow()) {
         halted = true;
-        why = "the battery is low";
+        why = StopReason::BatteryLow;
       } else if (heapTooLow()) {
         halted = true;
-        why = "the heap is low";
+        why = StopReason::HeapLow;
       }
-      if (halted) break;
+      if (halted) {
+        summary.left++;  // this one is still missing
+        break;
+      }
       switch (download(book, space)) {
         case Fetched::Downloaded:
           summary.downloaded++;
@@ -215,14 +237,17 @@ Summary run(bool (*stop)()) {
           break;
         case Fetched::Skipped:
         case Fetched::Failed:
+          summary.left++;
           break;  // tried again next sleep
         case Fetched::Stopped:
+          summary.left++;
           halted = true;
-          why = "a wake press";
+          why = StopReason::WakePress;
           break;
         case Fetched::CardFull:
+          summary.left++;
           halted = true;
-          why = "the card is nearly full";
+          why = StopReason::CardFull;
           break;
       }
     }
@@ -231,17 +256,49 @@ Summary run(bool (*stop)()) {
   }
   stopRequested = nullptr;
   summary.complete = !halted;
+  summary.reason = why;
   if (seen.size() != seenBefore || summary.downloaded > 0) saveSeen(seen);
   char line[192];
   snprintf(line, sizeof(line),
            "Download Missing Books: %u listed, %u downloaded, stopped for %s (%lu ms, free=%u maxAlloc=%u, "
            "card free=%llu MB)",
-           static_cast<unsigned>(summary.listed), static_cast<unsigned>(summary.downloaded), why, millis() - startMs,
-           ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
+           static_cast<unsigned>(summary.listed), static_cast<unsigned>(summary.downloaded),
+           kReasonText[static_cast<size_t>(why)], millis() - startMs, ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
            space.known ? static_cast<unsigned long long>(space.freeBytes / (1024ULL * 1024ULL)) : 0ULL);
   LOG_INF("BOAD", "%s", line);
-  saveLastPass(line);
+  saveLastPass(line, summary);
   return summary;
+}
+
+LastPass loadLastPass() {
+  LastPass pass;
+  FsFile file;
+  if (!Storage.exists(LAST_PASS_PATH) || !Storage.openFileForRead("BOAD", LAST_PASS_PATH, file)) return pass;
+  char text[320] = {};
+  const int length = file.read(text, sizeof(text) - 1);
+  file.close();
+  if (length <= 0) return pass;
+  text[length] = '\0';
+  // Reports from before the figures line hold the first line only: nothing to show.
+  const char* figures = strstr(text, LAST_PASS_TAG);
+  if (figures == nullptr) return pass;
+  unsigned listed = 0, downloaded = 0, left = 0, complete = 0, reason = 0, year = 0, month = 0, day = 0;
+  if (sscanf(figures + strlen(LAST_PASS_TAG), "%u %u %u %u %u %u-%u-%u", &listed, &downloaded, &left, &complete,
+             &reason, &year, &month, &day) != 8 ||
+      reason >= static_cast<unsigned>(StopReason::Count)) {
+    LOG_ERR("BOAD", "Unreadable figures in %s", LAST_PASS_PATH);
+    return pass;
+  }
+  pass.known = true;
+  pass.summary.listed = listed;
+  pass.summary.downloaded = downloaded;
+  pass.summary.left = left;
+  pass.summary.complete = complete != 0;
+  pass.summary.reason = static_cast<StopReason>(reason);
+  pass.day.year = static_cast<uint16_t>(year);
+  pass.day.month = static_cast<uint8_t>(month);
+  pass.day.day = static_cast<uint8_t>(day);
+  return pass;
 }
 
 }  // namespace BookOrbitAutoDownload

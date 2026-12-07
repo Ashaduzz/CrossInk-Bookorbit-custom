@@ -7,11 +7,13 @@
 #include <string>
 #include <vector>
 
+#include "BookOrbitHomeCardBooks.h"
 #include "BookOrbitHomeLayout.h"
 #include "BookOrbitHomeReadingData.h"
 #include "BookOrbitHomeStore.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "network/BookOrbitAutoDownload.h"
 #include "util/BatteryUsage.h"
 
 struct BookReadingStats;
@@ -72,6 +74,13 @@ class BookOrbitHomeModel {
   // also finds the highest-rated books in the Library index, toRate the finished recent
   // books with no rating.
   void loadRatings(bool favourites, bool toRate);
+
+  // Download Missing Books' last pass, for the Downloads tile: load() leaves it unread.
+  void loadDownloads();
+
+  // The card's unopened, dusty and series books (BookOrbitHomeCardBooks): load() leaves them
+  // unread.
+  void loadCardBooks() { cardBooks.load(today.date, hasToday); }
 
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
@@ -166,6 +175,10 @@ class BookOrbitHomeModel {
     Book toRate[kListed];
   };
   Ratings ratings;
+
+  bool autoDownload = false;  // Download Missing Books is on
+  BookOrbitAutoDownload::LastPass downloads;
+  BookOrbitHomeCardBooks cardBooks;
 
  private:
   void computeRows();

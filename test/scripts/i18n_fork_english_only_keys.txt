@@ -124,3 +124,32 @@ STR_HOME_NO_RATINGS
 STR_HOME_RATED_FORMAT
 STR_HOME_AVERAGE_FORMAT
 STR_HOME_STAR_DIGITS
+STR_HOME_DOWNLOADS  # Downloads widget: name
+STR_HOME_GOT  # Downloads widget: books downloaded last pass
+STR_HOME_LEFT_TO_GET  # Downloads widget: books still missing
+STR_HOME_IN_LIBRARY  # Downloads widget: books listed
+STR_HOME_DOWNLOADS_OFF  # Downloads widget: setting off
+STR_HOME_NO_PASS_YET  # Downloads widget: no report yet
+STR_HOME_ALL_DOWNLOADED  # Downloads widget: pass finished
+STR_HOME_STOPPED_LISTING  # Downloads widget: listing failed
+STR_HOME_STOPPED_WAKE  # Downloads widget: wake press
+STR_HOME_STOPPED_BATTERY  # Downloads widget: battery low
+STR_HOME_STOPPED_MEMORY  # Downloads widget: heap low
+STR_HOME_STOPPED_CARD  # Downloads widget: card full
+STR_HOME_YESTERDAY  # Downloads widget: when it ran
+STR_HOME_DAYS_AGO_FORMAT  # Downloads widget: when it ran
+STR_HOME_PICK_FOR_ME  # Pick for me widget: name
+STR_HOME_NO_UNREAD  # Pick for me and To-read pile widgets: none unread
+STR_HOME_NEW_TOMORROW  # Pick for me widget: footer
+STR_HOME_GATHERING_DUST  # Gathering dust widget: name
+STR_HOME_NO_DUST  # Gathering dust widget: empty
+STR_HOME_DAYS_SHORT_FORMAT  # Gathering dust widget: days since read
+STR_HOME_TO_READ  # To-read pile widget: name
+STR_HOME_UNOPENED  # To-read pile widget: count caption
+STR_HOME_SERIES_PROGRESS  # Series progress widget: name
+STR_HOME_OF_READ_FORMAT  # Series progress widget: books finished
+STR_HOME_NO_SERIES_READING  # Series progress widget: none
+STR_HOME_OPEN_LIBRARY  # card book widgets: no Library index
+STR_HOME_NEW  # Downloads widget: one-cell caption
+STR_HOME_DUSTY  # Gathering dust widget: one-cell caption
+STR_HOME_UNREAD  # To-read pile widget: one-cell caption

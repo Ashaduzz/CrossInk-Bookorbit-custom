@@ -434,6 +434,13 @@ void BookOrbitHomeModel::loadRatings(const bool favourites, const bool toRate) {
 #endif
 }
 
+void BookOrbitHomeModel::loadDownloads() {
+  autoDownload = BOOKORBIT_STORE.getAutoDownload();
+  downloads = BookOrbitAutoDownload::loadLastPass();
+  LOG_INF("HOME", "Home downloads: on %d, report %d, got %u, left %u", autoDownload ? 1 : 0, downloads.known ? 1 : 0,
+          static_cast<unsigned>(downloads.summary.downloaded), static_cast<unsigned>(downloads.summary.left));
+}
+
 const BookOrbitHomeBook* BookOrbitHomeModel::catalogBook(const int arg) const {
   if (!snapshot || arg < 0) return nullptr;
   if (arg < kShelfArgBase) return &snapshot->continueReading[arg];

@@ -260,6 +260,16 @@ StrId widgetName(const BookOrbitHomePages::Widget widget) {
       return StrId::STR_HOME_FAVOURITES;
     case Widget::RatingsSummary:
       return StrId::STR_HOME_RATINGS_SUMMARY;
+    case Widget::Downloads:
+      return StrId::STR_HOME_DOWNLOADS;
+    case Widget::PickForMe:
+      return StrId::STR_HOME_PICK_FOR_ME;
+    case Widget::GatheringDust:
+      return StrId::STR_HOME_GATHERING_DUST;
+    case Widget::ToReadPile:
+      return StrId::STR_HOME_TO_READ;
+    case Widget::SeriesProgress:
+      return StrId::STR_HOME_SERIES_PROGRESS;
   }
   return StrId::STR_HOME_EMPTY_SLOT;
 }
