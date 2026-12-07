@@ -153,3 +153,4 @@ STR_HOME_OPEN_LIBRARY  # card book widgets: no Library index
 STR_HOME_NEW  # Downloads widget: one-cell caption
 STR_HOME_DUSTY  # Gathering dust widget: one-cell caption
 STR_HOME_UNREAD  # To-read pile widget: one-cell caption
+STR_SLEEP_TIME_READ_FORMAT  # Dashboard sleep screen book rows: reading time

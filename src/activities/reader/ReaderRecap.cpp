@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "util/InPlaceFileWrite.h"
@@ -11,6 +12,9 @@
 namespace ReaderRecap {
 namespace {
 constexpr char SEEN_FILE[] = "/recap_seen.bin";
+constexpr char SLEEP_TEXT_FILE[] = "/sleep_text.bin";
+// sleep_text.bin: spine index and page (int32 each, little-endian), then the text bytes.
+constexpr size_t SLEEP_TEXT_HEADER = 2 * sizeof(int32_t);
 // The most lines lastLines() keeps: a few is a reminder, more would crowd the card.
 constexpr int MAX_LINES = 6;
 
@@ -87,6 +91,42 @@ size_t lastLines(const Page& page, int lines, char* out, const size_t outSize) {
     }
   }
   return length;
+}
+
+void saveSleepText(const std::string& cacheDir, const int spineIndex, const int page, const char* text) {
+  if (cacheDir.empty()) return;
+  // Header plus at most SLEEP_TEXT_MAX bytes of text: one small stack record (about
+  // 330 bytes) written once per reader close, cheaper than a heap round trip.
+  uint8_t record[SLEEP_TEXT_HEADER + SLEEP_TEXT_MAX];
+  const int32_t place[2] = {spineIndex, page};
+  memcpy(record, place, SLEEP_TEXT_HEADER);
+  const size_t length = text ? strnlen(text, SLEEP_TEXT_MAX) : 0;
+  if (length > 0) memcpy(record + SLEEP_TEXT_HEADER, text, length);
+  const std::string path = cacheDir + SLEEP_TEXT_FILE;
+  if (!writeFileInPlace("RECAP", path.c_str(), record, SLEEP_TEXT_HEADER + length)) {
+    LOG_ERR("RECAP", "Could not save %s", path.c_str());
+  }
+}
+
+std::string loadSleepText(const std::string& cacheDir, const int spineIndex, const int page) {
+  if (cacheDir.empty()) return {};
+  const std::string path = cacheDir + SLEEP_TEXT_FILE;
+  if (!Storage.exists(path.c_str())) return {};
+  FsFile file;
+  if (!Storage.openFileForRead("RECAP", path, file)) return {};
+  int32_t place[2] = {};
+  std::string text;
+  if (file.read(reinterpret_cast<uint8_t*>(place), SLEEP_TEXT_HEADER) == static_cast<int>(SLEEP_TEXT_HEADER) &&
+      place[0] == spineIndex && place[1] == page) {
+    const size_t size = file.fileSize();
+    const size_t length = size > SLEEP_TEXT_HEADER ? std::min(size - SLEEP_TEXT_HEADER, SLEEP_TEXT_MAX) : 0;
+    text.resize(length);
+    if (length > 0 && file.read(reinterpret_cast<uint8_t*>(&text[0]), length) != static_cast<int>(length)) {
+      text.clear();
+    }
+  }
+  file.close();
+  return text;
 }
 
 }  // namespace ReaderRecap

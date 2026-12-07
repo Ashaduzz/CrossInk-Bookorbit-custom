@@ -13,12 +13,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <numeric>
 #include <string>
 #include <vector>
 
 #include "CrossPointSettings.h"
 #include "RecentBooksStore.h"
+#include "activities/home/RecentBookProgress.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -58,6 +60,20 @@ constexpr int kFooterBottomGap = 57;
 constexpr int kStatsRowCount = 7;
 constexpr int kStatsRowCountX4 = 6;
 constexpr int kStatsValueLabelGap = 1;
+// Last-read text under the chapter name (this fork).
+constexpr int kLastTextTopGap = 14;
+constexpr int kLastTextMaxLines = 5;
+constexpr int kLastTextRuleWidth = 2;
+constexpr int kLastTextIndent = 12;
+// Out-of-book shelf rows (this fork).
+constexpr int kShelfFooterGap = 24;
+constexpr int kShelfRowPadding = 12;
+constexpr int kShelfCoverTextGap = 16;
+constexpr int kShelfLineGap = 4;
+constexpr int kShelfBarHeight = 8;
+constexpr int kShelfBarLabelGap = 10;
+constexpr int kShelfTitleMaxLines = 2;
+constexpr int kShelfChapterMaxLines = 2;
 
 bool isWideScreen(const GfxRenderer& renderer) { return renderer.getScreenWidth() >= 560; }
 
@@ -68,7 +84,8 @@ struct DashboardLayout {
   Rect footer;
 };
 
-DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
+// The content area inside the side insets, below the top inset.
+Rect insetContent(const GfxRenderer& renderer, Rect content) {
   const auto edges = renderer.getViewableInsets().rotated(static_cast<unsigned>(renderer.getOrientation())).edges;
   const int inset = isWideScreen(renderer) ? kContentInsetX3 : kContentInsetX4;
   const int shift = (gpio.deviceIsX3() ? kPairInwardShiftX3 : 0) + kExtraContentInset;
@@ -80,13 +97,23 @@ DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
   const int topInset = std::min(kTopInset, content.height);
   content.y += topInset;
   content.height -= topInset;
+  return content;
+}
 
+// The streak and reader-type row at the bottom of the content area.
+Rect footerFor(const GfxRenderer& renderer, const Rect& content) {
   const int footerH = halClock.isAvailable() ? std::max(kFooterIconSize, renderer.getLineHeight(UI_10_FONT_ID))
                                              : renderer.getLineHeight(UI_12_FONT_ID) + kStatsValueLabelGap +
                                                    renderer.getLineHeight(UI_10_FONT_ID);
   const int bottom = content.y + content.height;
   const int footerCenter = std::max(content.y + footerH / 2, bottom - std::max(kFooterBottomGap, (footerH + 1) / 2));
-  const Rect footer{content.x, footerCenter - footerH / 2, content.width, footerH};
+  return Rect{content.x, footerCenter - footerH / 2, content.width, footerH};
+}
+
+DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
+  content = insetContent(renderer, content);
+  const int right = content.x + content.width;
+  const Rect footer = footerFor(renderer, content);
   // Tracking can change while Home retains its cover buffer. Keep the artwork
   // geometry stable; disabling stats only hides the footer, not its reserved space.
   const int textBottom = footer.y - kTitleChapterGap;
@@ -102,6 +129,27 @@ DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
   const Rect stats{statsLeft, content.y, std::max(0, right - statsLeft), blockH};
   const int textY = content.y + blockH + kTitleTopGap;
   return {cover, stats, Rect{content.x, textY, content.width, std::max(0, textBottom - textY)}, footer};
+}
+
+struct ShelfLayout {
+  Rect rows;
+  Rect footer;
+  int rowH = 0;
+};
+
+ShelfLayout shelfLayout(const GfxRenderer& renderer) {
+  const Rect content =
+      insetContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::sleepTopPadding));
+  const Rect footer = footerFor(renderer, content);
+  const int rowH = std::max(0, (footer.y - kShelfFooterGap - content.y) / DashboardTheme::kShelfRows);
+  return {Rect{content.x, content.y, content.width, rowH * DashboardTheme::kShelfRows}, footer, rowH};
+}
+
+Rect shelfCoverRect(const ShelfLayout& layout, const int row) {
+  const Rect area{layout.rows.x, layout.rows.y + row * layout.rowH + kShelfRowPadding, layout.rows.width / 3,
+                  std::max(0, layout.rowH - 2 * kShelfRowPadding)};
+  return CalibratedThemeLayout::fitCover(area, DashboardMetrics::coverImageWidth, DashboardMetrics::coverImageHeight,
+                                         false);
 }
 
 std::string coverPathForRect(const RecentBook& book, const Rect& coverRect) {
@@ -550,8 +598,46 @@ void drawFooterStats(const GfxRenderer& renderer, const Rect& footer, const Glob
                             inverted);
 }
 
+// The last lines of `text` that fit in maxLines, led by an ellipsis: the page's end
+// is where reading stopped, so its start is what gives way.
+std::vector<std::string> tailLines(const GfxRenderer& renderer, const int fontId, const char* text, const int width,
+                                   const int maxLines) {
+  if (maxLines <= 0 || text == nullptr || text[0] == '\0') return {};
+  // A saved page's few lines wrap to far fewer than this.
+  constexpr int kWrapAll = 32;
+  const auto all = renderer.wrappedText(fontId, text, width, kWrapAll);
+  const size_t first = all.size() > static_cast<size_t>(maxLines) ? all.size() - maxLines : 0;
+  for (size_t start = first; start < all.size(); ++start) {
+    std::string tail = "\xE2\x80\xA6";
+    for (size_t i = start; i < all.size(); ++i) {
+      if (i > start) tail += ' ';
+      tail += all[i];
+    }
+    auto lines = renderer.wrappedText(fontId, tail.c_str(), width, maxLines + 1);
+    if (lines.size() <= static_cast<size_t>(maxLines)) return lines;
+  }
+  return {};
+}
+
+// Where reading stopped, under the chapter name: a quote rule and the page's last lines.
+void drawLastReadText(const GfxRenderer& renderer, const Rect& text, const int y, const char* lastReadText,
+                      const bool black) {
+  const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
+  const int bottom = text.y + text.height;
+  const int maxLines = std::min(kLastTextMaxLines, lineH > 0 ? (bottom - y) / lineH : 0);
+  const int textX = text.x + kLastTextIndent;
+  const auto lines = tailLines(renderer, UI_10_FONT_ID, lastReadText, text.width - kLastTextIndent, maxLines);
+  if (lines.empty()) return;
+  renderer.fillRect(text.x, y + 2, kLastTextRuleWidth, static_cast<int>(lines.size()) * lineH - 4, black);
+  int lineY = y;
+  for (const auto& line : lines) {
+    renderer.drawText(UI_10_FONT_ID, textX, lineY, line.c_str(), black);
+    lineY += lineH;
+  }
+}
+
 void drawBookText(const GfxRenderer& renderer, const Rect& text, const RecentBook& book,
-                  const char* currentChapterTitle, const bool black = true) {
+                  const char* currentChapterTitle, const bool black = true, const char* lastReadText = nullptr) {
   const int textW = text.width;
   const char* title = book.title.empty() ? book.path.c_str() : book.title.c_str();
   auto titleLines = renderer.wrappedText(renderer.filenameFontId(UI_12_FONT_ID), title, textW, kBookTitleMaxLines,
@@ -575,7 +661,87 @@ void drawBookText(const GfxRenderer& renderer, const Rect& text, const RecentBoo
       renderer.drawText(renderer.filenameFontId(UI_12_FONT_ID), text.x, subtitleY, line.c_str(), black);
       subtitleY += titleLineH;
     }
+    textY = subtitleY;
   }
+
+  if (lastReadText != nullptr && lastReadText[0] != '\0') {
+    drawLastReadText(renderer, text, textY + kLastTextTopGap, lastReadText, black);
+  }
+}
+
+// Wrapped lines from y down, stopping before `bottom`. Returns the y after the last line drawn.
+int drawWrappedLines(const GfxRenderer& renderer, const int fontId, const char* text, const int x, int y,
+                     const int width, const int maxLines, const int bottom, const bool black,
+                     const EpdFontFamily::Style style = EpdFontFamily::REGULAR) {
+  if (text == nullptr || text[0] == '\0') return y;
+  const int lineH = renderer.getLineHeight(fontId);
+  for (const auto& line : renderer.wrappedText(fontId, text, width, maxLines, style)) {
+    if (y + lineH > bottom) break;
+    renderer.drawText(fontId, x, y, line.c_str(), black, style);
+    y += lineH;
+  }
+  return y;
+}
+
+// One shelf row: cover on the left; title, author and chapter at the top of the text
+// column; time read and left, then a progress bar, at its bottom.
+void drawShelfRow(const GfxRenderer& renderer, const Rect& cover, const int right,
+                  const DashboardTheme::ShelfBook& shelfBook, const Color coverBackground, const bool black) {
+  drawBookCover(renderer, cover, shelfBook.book, coverBackground);
+  const int x = cover.x + cover.width + kShelfCoverTextGap;
+  const int width = right - x;
+  if (width <= 0) return;
+
+  int bottom = cover.y + cover.height;
+  if (RecentBookProgress::hasPercent(shelfBook.progressPercent)) {
+    const std::string percent = RecentBookProgress::formatPercent(shelfBook.progressPercent);
+    const int lineH = renderer.getLineHeight(UI_10_FONT_ID);
+    const int labelW = renderer.getTextWidth(UI_10_FONT_ID, percent.c_str(), EpdFontFamily::BOLD);
+    const int labelY = bottom - lineH;
+    renderer.drawText(UI_10_FONT_ID, right - labelW, labelY, percent.c_str(), black, EpdFontFamily::BOLD);
+    const int barW = width - labelW - kShelfBarLabelGap;
+    if (barW > 0) {
+      const int barY = labelY + (lineH - kShelfBarHeight) / 2;
+      const float fraction = std::min(100.0f, std::max(0.0f, shelfBook.progressPercent)) / 100.0f;
+      renderer.drawRect(x, barY, barW, kShelfBarHeight, black);
+      renderer.fillRect(x, barY, static_cast<int>(static_cast<float>(barW) * fraction + 0.5f), kShelfBarHeight, black);
+    }
+    bottom = labelY - kShelfLineGap;
+  }
+
+  if (shelfBook.readSeconds > 0 || shelfBook.leftSeconds > 0) {
+    char read[24] = {};
+    char left[24] = {};
+    char line[96] = {};
+    if (shelfBook.readSeconds > 0) {
+      formatCompactDuration(shelfBook.readSeconds, read, sizeof(read));
+      snprintf(line, sizeof(line), tr(STR_SLEEP_TIME_READ_FORMAT), read);
+    }
+    if (shelfBook.leftSeconds > 0) {
+      formatCompactDuration(shelfBook.leftSeconds, left, sizeof(left));
+      const size_t used = strlen(line);
+      if (used > 0) snprintf(line + used, sizeof(line) - used, "  \xC2\xB7  ");
+      const size_t joined = strlen(line);
+      snprintf(line + joined, sizeof(line) - joined, tr(STR_HOME_LEFT_FORMAT), left);
+    }
+    const int lineH = renderer.getLineHeight(SMALL_FONT_ID);
+    const int y = bottom - lineH;
+    if (y > cover.y) {
+      const auto visible = renderer.truncatedText(SMALL_FONT_ID, line, width);
+      renderer.drawText(SMALL_FONT_ID, x, y, visible.c_str(), black);
+      bottom = y;
+    }
+  }
+  bottom -= kShelfLineGap;
+
+  const RecentBook& book = shelfBook.book;
+  const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
+  const char* title = book.title.empty() ? book.path.c_str() : book.title.c_str();
+  int y = drawWrappedLines(renderer, titleFont, title, x, cover.y, width, kShelfTitleMaxLines, bottom, black,
+                           EpdFontFamily::BOLD);
+  y = drawWrappedLines(renderer, UI_10_FONT_ID, book.author.c_str(), x, y + kShelfLineGap, width, 1, bottom, black);
+  drawWrappedLines(renderer, UI_10_FONT_ID, shelfBook.chapterTitle.c_str(), x, y + kShelfLineGap, width,
+                   kShelfChapterMaxLines, bottom, black);
 }
 }  // namespace
 
@@ -583,9 +749,12 @@ Rect DashboardTheme::getSleepCoverRect(const GfxRenderer& renderer) {
   return layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::sleepTopPadding)).cover;
 }
 
+Rect DashboardTheme::getShelfCoverRect(const GfxRenderer& renderer) { return shelfCoverRect(shelfLayout(renderer), 0); }
+
 void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBook& book, const BookReadingStats* stats,
                                      const GlobalReadingStats* globalStats, const float progressPercent,
-                                     const char* currentChapterTitle, const bool inverted) const {
+                                     const char* currentChapterTitle, const bool inverted,
+                                     const char* lastReadText) const {
   renderer.clearScreen(inverted ? 0xFF : 0x00);
 
   const auto layout =
@@ -594,6 +763,24 @@ void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBo
   if (coverRect.width <= 0 || coverRect.height <= 0) return;
   drawBookCover(renderer, coverRect, book, inverted ? Color::White : Color::Black);
   drawDashboardStats(renderer, layout.stats, stats, progressPercent, showBookStatsForPath(book.path), inverted);
-  drawBookText(renderer, layout.text, book, currentChapterTitle, inverted);
+  drawBookText(renderer, layout.text, book, currentChapterTitle, inverted, lastReadText);
+  if (SETTINGS.shouldTrackReadingStats()) drawFooterStats(renderer, layout.footer, globalStats, !inverted);
+}
+
+void DashboardTheme::drawShelfSleepScreen(const GfxRenderer& renderer, const ShelfBook* books, const int count,
+                                          const GlobalReadingStats* globalStats, const bool inverted) const {
+  renderer.clearScreen(inverted ? 0xFF : 0x00);
+  const ShelfLayout layout = shelfLayout(renderer);
+  if (layout.rowH <= 0) return;
+  const int rows = std::min(count, kShelfRows);
+  const int right = layout.rows.x + layout.rows.width;
+  for (int row = 0; row < rows; ++row) {
+    if (row > 0)
+      renderer.drawLine(layout.rows.x, layout.rows.y + row * layout.rowH, right - 1, layout.rows.y + row * layout.rowH,
+                        inverted);
+    const Rect cover = shelfCoverRect(layout, row);
+    if (cover.width <= 0 || cover.height <= 0) return;
+    drawShelfRow(renderer, cover, right, books[row], inverted ? Color::White : Color::Black, inverted);
+  }
   if (SETTINGS.shouldTrackReadingStats()) drawFooterStats(renderer, layout.footer, globalStats, !inverted);
 }

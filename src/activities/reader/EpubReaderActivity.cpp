@@ -2974,6 +2974,7 @@ void EpubReaderActivity::onExit() {
   if (!saveReadingProgress()) {
     LOG_ERR("ERS", "Failed to flush debounced reader progress on exit");
   }
+  saveSleepText();
   pluginEvents.exit(getCurrentBookPath(), getScreenshotInfo().progressPercent);
 
   // Reset orientation back to portrait for the rest of the UI
@@ -8458,6 +8459,33 @@ bool EpubReaderActivity::saveReadingProgress() {
   if (!progress) return true;
   return saveProgress(progress->spineIndex, progress->pageNumber, progress->pageCount,
                       /*allowDuringFootnotePreview=*/preview);
+}
+
+void EpubReaderActivity::saveSleepText() {
+  // Only the Dashboard sleep screen shows it: other screens cost no SD write.
+  if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP || !epub) return;
+  // A few lines fill the space under the chapter name; the sleep screen wraps them.
+  static constexpr int SLEEP_TEXT_LINES = 4;
+  char text[ReaderRecap::SLEEP_TEXT_MAX + 1] = {};
+  int spineIndex = -1;
+  int page = -1;
+  // A peek or footnote page is not where reading stopped: save no text for it.
+  const bool detour = peekingDepth() > 0 || activeFootnotePreview || footnoteDepth.load() > 0;
+  if (section && !detour && section->pageCount > 0) {
+    spineIndex = currentSpineIndex;
+    page = section->currentPage;
+    // X4/SdFat can refuse another open while a building section keeps its file.
+    if (section->isBuilding()) section->releaseBuildFile();
+    if (auto shown = section->loadPage(page)) {
+      // lastLines() stops at the buffer's end, which would cut the page's last words:
+      // with small type, take fewer lines until they fit with room to spare.
+      for (int lines = SLEEP_TEXT_LINES; lines > 0; --lines) {
+        const size_t length = ReaderRecap::lastLines(*shown, lines, text, sizeof(text));
+        if (length + 48 < ReaderRecap::SLEEP_TEXT_MAX) break;
+      }
+    }
+  }
+  ReaderRecap::saveSleepText(epub->getCachePath(), spineIndex, page, text);
 }
 
 bool EpubReaderActivity::saveLinkStack() const {

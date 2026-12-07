@@ -177,3 +177,55 @@ def scenario_sleep_at_chapter_end() -> None:
         progress = read_progress_bin(fs.progress_file(sim_path))
         assert progress and progress["spine"] == 2 and progress["page"] == 0, \
             f"the new chapter's first page was not saved: {progress}"
+
+
+DASHBOARD_SLEEP = 11  # CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP
+SLEEP_TEXT_FILE = "sleep_text.bin"
+SLEEP_SCRIPT = "9000:SLEEP:120;14000:QUIT"
+
+
+def scenario_dashboard_sleep_last_read_text() -> None:
+    """Sleeping inside a book with the Dashboard sleep screen saves the closing page's last
+    lines with its place (sleep_text.bin), and the sleep screen draws them under the chapter
+    name."""
+    manifest, library = load_seed()
+    book = library[FRESH_BOOK["dashboard_sleep_text"]]
+    with sd_card(manifest) as fs:
+        sim_path = open_asleep(fs, book, 3, 1)
+        fs.write_settings(sleepScreen=DASHBOARD_SLEEP, recapAfterDays=0)
+
+        output = reader_run(fs, SLEEP_SCRIPT)
+        saved = fs.epub_cache_dir(sim_path) / SLEEP_TEXT_FILE
+        assert saved.exists(), f"the reader saved no last-read text:\n{output[-3000:]}"
+        raw = saved.read_bytes()
+        spine, page = struct.unpack_from("<ii", raw)
+        text = raw[8:].decode("utf-8", errors="replace")
+        position = read_progress_bin(fs.progress_file(sim_path))
+        assert position and (spine, page) == (position["spine"], position["page"]), \
+            f"the text's place {(spine, page)} is not the saved position {position}"
+        assert len(text.split()) >= 3, f"the saved text is too short: {text!r}"
+        drawn = [line for line in output.splitlines() if "Dashboard sleep: last-read text" in line]
+        assert drawn and not drawn[-1].rstrip().endswith(" 0 bytes"), \
+            f"the sleep screen drew no last-read text:\n{output[-3000:]}"
+
+
+def scenario_dashboard_sleep_latest_books() -> None:
+    """Sleeping outside a book with the Dashboard sleep screen shows the three latest books in
+    rows, one under another, skipping a recent book whose file is gone; the reader keeps no
+    last-read text for that sleep."""
+    manifest, library = load_seed()
+    with sd_card(manifest) as fs:
+        paths = []
+        for key in ("dashboard_shelf_first", "dashboard_shelf_second", "dashboard_shelf_third",
+                    "dashboard_shelf_fourth"):
+            paths.append(fs.open_book(library[FRESH_BOOK[key]], progress=(2, 0, 10)))
+        missing = "/books/gone-before-sleep.epub"
+        fs.write_recent_books([paths[0], missing, paths[1], paths[2], paths[3]])
+        # The last book opened, but the sleep comes from Home.
+        fs.set_open_book(paths[0])
+        fs.write_settings(sleepScreen=DASHBOARD_SLEEP, releaseNotesSeen=1)
+
+        output = run_simulator(fs, SLEEP_SCRIPT, choice="none", timeout_s=RUN_TIMEOUT_S)
+        assert "Dashboard sleep: 3 latest books" in output, \
+            f"the sleep screen did not list three books:\n{output[-3000:]}"
+        assert "Dashboard sleep: last-read text" not in output, "the one-book screen was drawn instead"

@@ -510,7 +510,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Minimal** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.      |
 | **Minimal**        | A compact sleep screen based on the Minimal home layout.                                                                                               |
 | **Minimal Stats**  | A compact sleep screen with recent reading stats, on supported devices; falls back to **Minimal** while tracking is off for the device or recent book. |
-| **Dashboard**      | A dashboard-style sleep screen with the current book, its stats and your reading totals.                                                               |
+| **Dashboard**      | Inside a book: the book's cover, its stats, the chapter and the last lines of the page you were on. Outside a book: your three latest books in rows, each with its cover, chapter, time read and progress. |
 | **Quick Resume**   | Keeps whatever was on the screen (a page or a menu) visible while the device sleeps.                                                                   |
 
 The same screen also has **Quick Resume on Timeout**. When it is on, the device uses **Quick Resume** whenever it falls asleep from inactivity (see **Time to Sleep** in [Settings > System > Device](#364-system)), whatever mode you chose above. Pressing Power to sleep still uses your chosen mode.
