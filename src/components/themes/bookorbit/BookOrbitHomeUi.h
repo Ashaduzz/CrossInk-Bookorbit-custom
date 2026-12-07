@@ -68,6 +68,11 @@ class BookOrbitHomeUi final {
   const BookOrbitHomeBook* catalogBook(const int arg) const { return model.catalogBook(arg); }
   // Where the current book's series goes next on the card; empty when it goes nowhere there.
   const std::string& nextInSeriesPath() const { return model.book.nextPath; }
+  // My Words changed (a word deleted there): read the Words looked up widget's words again.
+  void reloadSavedWords() {
+    model.loadSavedWords();
+    repaintRequested = true;
+  }
   // The book behind a RateBook or OpenRatedBook stop; empty when there is none.
   const std::string& ratedBookPath(const Stop& stop) const {
     static const std::string kNone;

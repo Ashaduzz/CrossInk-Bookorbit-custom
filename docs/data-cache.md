@@ -29,6 +29,8 @@ Reader settings such as font, layout, and reading aids normally come from the gl
 
 Clippings (highlights) are saved separately from the book cache, in `/.crosspoint/clippings/`, so clearing the reading cache does not remove them. CrossInk also adds each clipping to a readable text file, `/My Clippings.txt`, in the top folder of the SD card. That file only ever grows. If you delete a clipping on the reader, it is removed from the reader but stays in `/My Clippings.txt` until you edit that file yourself.
 
+Words saved for **My Words** (see the [Dictionary guide](dictionary.md#my-words)) are kept in `/.crosspoint/saved_words.txt`, outside the book caches, so clearing the reading cache or deleting a book keeps them. A book's own Lookup History is part of its cache and goes with it.
+
 Deleting a book inside CrossInk also removes its cache. If you delete books from a computer, their old cache folders stay behind until you run **Clear Reading Cache**.
 
 Backups of your all-time reading stats are kept outside `.crosspoint`, in:

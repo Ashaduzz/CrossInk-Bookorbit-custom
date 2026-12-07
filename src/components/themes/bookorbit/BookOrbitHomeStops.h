@@ -31,7 +31,7 @@ class BookOrbitHomeStops {
     OpenBatteryUse,
     OpenPeekPage,       // the current book, on its pinned page
     OpenDogEars,        // the current book's bookmark list
-    OpenWordsLookedUp,  // the current book's looked-up words
+    OpenWordsLookedUp,  // My Words: the words looked up in every book
     OpenNextInSeries,   // the next book of the current one's series, or the catalog's series
     OpenRecentBook,     // arg: the book's index in the whole recent list (RECENT_BOOKS)
     RateBook,           // arg: the book's index in the model's books to rate

@@ -12,6 +12,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "AppCapabilities.h"
 #include "AppVersion.h"
@@ -27,8 +28,8 @@
 #include "network/UpdateNotice.h"
 #include "util/BookContentId.h"
 #include "util/CardSpace.h"
-#include "util/LookupHistory.h"
 #include "util/RecentBookData.h"
+#include "util/SavedWords.h"
 #include "util/SeriesNextFinder.h"
 
 namespace {
@@ -268,6 +269,29 @@ void BookOrbitHomeModel::loadDevice() {
 #endif
 }
 
+void BookOrbitHomeModel::loadSavedWords() {
+  savedWords = WordsSummary{};
+  // About 1.3 KB while it reads: on the heap, as Home's stack is the main task's.
+  auto entries = makeUniqueNoThrow<SavedWords::Entry[]>(WordsSummary::kWords);
+  if (!entries) {
+    LOG_ERR("HOME", "OOM: saved words");
+    return;
+  }
+  const int count = SavedWords::load(entries.get(), WordsSummary::kWords);
+  for (int i = 0; i < count; i++) {
+    snprintf(savedWords.words[i], WordsSummary::kWordSize, "%s", entries[i].word);
+  }
+  savedWords.count = static_cast<uint8_t>(count);
+  LOG_INF("HOME", "Home words: %d", count);
+  if (count == 0) return;
+  snprintf(savedWords.book, sizeof(savedWords.book), "%s", entries[0].book);
+  auto definition = makeUniqueNoThrow<char[]>(SavedWords::kDefinitionSize);
+  if (definition && SavedWords::readDefinition(entries[0], definition.get(), SavedWords::kDefinitionSize)) {
+    std::replace(definition.get(), definition.get() + strlen(definition.get()), '\n', ' ');
+    snprintf(savedWords.definition, sizeof(savedWords.definition), "%s", definition.get());
+  }
+}
+
 void BookOrbitHomeModel::loadCurrentBook(const bool series) {
   book = CurrentBook{};
   if (!hasCurrentBook()) return;
@@ -287,18 +311,7 @@ void BookOrbitHomeModel::loadCurrentBook(const bool series) {
     snprintf(book.dogEarSnippet, sizeof(book.dogEarSnippet), "%s", newest.snippet);
   }
 
-  // Newest first, each word once.
-  for (const LookupHistory::Entry& entry : LookupHistory::load(Epub::cachePathForFilePath(path, "/.crosspoint"))) {
-    if (book.wordCount >= CurrentBook::kWords) break;
-    if (entry.word.empty()) continue;
-    bool seen = false;
-    for (int i = 0; i < book.wordCount && !seen; i++) seen = entry.word == book.words[i];
-    if (seen) continue;
-    snprintf(book.words[book.wordCount++], CurrentBook::kWordSize, "%s", entry.word.c_str());
-  }
-
-  LOG_INF("HOME", "Home book: peek %d, dog-ears %u, words %u", book.peekPinned ? 1 : 0,
-          static_cast<unsigned>(book.dogEars), static_cast<unsigned>(book.wordCount));
+  LOG_INF("HOME", "Home book: peek %d, dog-ears %u", book.peekPinned ? 1 : 0, static_cast<unsigned>(book.dogEars));
   if (!series) return;
   SeriesNextFinder::Result next = SeriesNextFinder::find(path);
   book.series = std::move(next.series);

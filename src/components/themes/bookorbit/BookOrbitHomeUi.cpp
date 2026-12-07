@@ -99,6 +99,7 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   bool showsToRate = false;
   bool showsDownloads = false;
   bool showsCardBooks = false;
+  bool showsWords = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
@@ -108,8 +109,9 @@ void BookOrbitHomeUi::layOut(const Source& source) {
       showsCard = showsCard || widget == Widget::Card;
       showsDevice =
           showsDevice || widget == Widget::Battery || widget == Widget::BatteryUse || widget == Widget::UpdateReady;
-      showsBook = showsBook || widget == Widget::PeekPage || widget == Widget::DogEars ||
-                  widget == Widget::WordsLookedUp || widget == Widget::NextInSeries;
+      showsBook =
+          showsBook || widget == Widget::PeekPage || widget == Widget::DogEars || widget == Widget::NextInSeries;
+      showsWords = showsWords || widget == Widget::WordsLookedUp;
       showsSeries = showsSeries || widget == Widget::NextInSeries;
       showsRecent = showsRecent || widget == Widget::FinishedThisYear || widget == Widget::MostRead;
       showsFavourites = showsFavourites || widget == Widget::Favourites;
@@ -123,6 +125,7 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   if (showsCard) model.loadCard();
   if (showsDevice) model.loadDevice();
   if (showsBook) model.loadCurrentBook(showsSeries);
+  if (showsWords) model.loadSavedWords();
   if (showsRecent) model.loadRecentStats();
   if (showsRatings) model.loadRatings(showsFavourites, showsToRate);
   if (showsDownloads) model.loadDownloads();

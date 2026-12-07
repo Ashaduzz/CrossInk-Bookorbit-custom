@@ -87,6 +87,7 @@ class DictionaryDefinitionActivity final : public Activity {
   bool chainBackNavInProgress = false;
   bool dictionarySwitchLookupInProgress = false;
   void navigateBack();
+  void saveForMyWords();
   bool exitAllOnBackRelease_ = false;
   // The reader activity beneath this modal owns the page and outlives us. A
   // small callback lets it redraw that page without retaining a second 48 KB

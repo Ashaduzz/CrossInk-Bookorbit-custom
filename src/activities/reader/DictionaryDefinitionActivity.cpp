@@ -19,8 +19,10 @@
 
 #include "../settings/DictionarySelectActivity.h"
 #include "CrossPointSettings.h"
+#include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "Memory.h"
+#include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "components/UITheme.h"
 #if CROSSINK_APP_CAP_TOUCH
@@ -32,6 +34,7 @@
 #include "util/DictionaryActivityUtils.h"
 #include "util/IpaUtils.h"
 #include "util/LookupHistory.h"
+#include "util/SavedWords.h"
 #include "util/TextPool.h"
 
 namespace {
@@ -361,6 +364,7 @@ void DictionaryDefinitionActivity::onEnter() {
   requestUpdate();
   // SD write overlaps the e-ink refresh kicked by requestUpdate() on the render task.
   LookupHistory::addWordIf(cachePath, historyWord, historyStatus, recordHistory);
+  if (recordHistory && !cachePath.empty()) saveForMyWords();
 
   // Seed the back-nav chain. The initial word is the newest history entry iff it
   // was just logged (same condition addWordIf applies internally).
@@ -561,6 +565,44 @@ bool DictionaryDefinitionActivity::modalContains(const int x, const int y) const
          y < modalY_ + modalHeight_ + frameThickness;
 }
 #endif
+
+// Saves the headword with the start of its definition for My Words: the text of page 0, its
+// wrapped lines joined with spaces and a line break before each list item. Runs only while
+// page 0 is the loaded page.
+void DictionaryDefinitionActivity::saveForMyWords() {
+  if (definitionReadFailed_ || headword.empty()) return;
+  auto text = makeUniqueNoThrow<char[]>(SavedWords::kDefinitionSize);
+  if (!text) {
+    LOG_ERR("DICT", "OOM: My Words definition");
+    return;
+  }
+  size_t used = 0;
+  const size_t room = SavedWords::kDefinitionSize - 1;
+  for (const PooledLine& line : layoutLines) {
+    if (used >= room) break;
+    if (used > 0) text[used++] = line.isListItem ? '\n' : ' ';
+    for (uint16_t i = 0; i < line.segmentCount && used < room; ++i) {
+      const PooledSegment& seg = layoutSegments[line.firstSegment + i];
+      const size_t take = std::min<size_t>(seg.len, room - used);
+      memcpy(text.get() + used, pagePool_.data() + seg.offset, take);
+      used += take;
+    }
+    while (used > 0 && text[used - 1] == ' ') --used;
+  }
+  text[used] = '\0';
+
+  // The book being read is the newest recent book; its file name stands in for a title.
+  const std::string& path = APP_STATE.openEpubPath;
+  std::string book;
+  for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
+    if (recent.path == path) {
+      book = recent.title;
+      break;
+    }
+  }
+  if (book.empty() && !path.empty()) book = path.substr(path.find_last_of('/') + 1);
+  SavedWords::add(headword.c_str(), book.c_str(), text.get());
+}
 
 // ---------------------------------------------------------------------------
 // Layout helpers — shared setup
@@ -1315,6 +1357,8 @@ void DictionaryDefinitionActivity::loop() {
         // Chain-forward records; chain-back-nav does not.
         LookupHistory::addWordIf(cachePath, controller.getLookupWord(),
                                  DictionaryLookupController::toHistStatus(controller.getFoundStatus()), willLog);
+        // Page 0 is still loaded: only a back-navigation, which never logs, moved off it.
+        if (willLog) saveForMyWords();
         break;
       }
       case DictionaryLookupController::LookupEvent::NotFoundDismissedBack:
