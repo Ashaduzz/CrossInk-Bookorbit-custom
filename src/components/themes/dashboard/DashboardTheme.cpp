@@ -710,14 +710,14 @@ void drawShelfRow(const GfxRenderer& renderer, const Rect& cover, const int righ
   }
 
   if (shelfBook.readSeconds > 0 || shelfBook.leftSeconds > 0) {
-    char read[24] = {};
-    char left[24] = {};
     char line[96] = {};
     if (shelfBook.readSeconds > 0) {
+      char read[24] = {};
       formatCompactDuration(shelfBook.readSeconds, read, sizeof(read));
       snprintf(line, sizeof(line), tr(STR_SLEEP_TIME_READ_FORMAT), read);
     }
     if (shelfBook.leftSeconds > 0) {
+      char left[24] = {};
       formatCompactDuration(shelfBook.leftSeconds, left, sizeof(left));
       const size_t used = strlen(line);
       if (used > 0) snprintf(line + used, sizeof(line) - used, "  \xC2\xB7  ");
