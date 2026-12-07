@@ -54,6 +54,7 @@ Result find(const std::string& bookPath) {
       Storage.exists(next.path.c_str())) {
     result.nextPath = next.path;
     result.nextTitle = next.title;
+    result.nextIndex = positionText(next.position);
   }
   LOG_INF("SERIES", "%s: series \"%s\" #%s, next on the card: %s", bookPath.c_str(), result.series.c_str(),
           result.seriesIndex.c_str(), result.nextPath.empty() ? "none" : result.nextPath.c_str());

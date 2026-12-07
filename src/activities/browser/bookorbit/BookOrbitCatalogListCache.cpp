@@ -393,7 +393,7 @@ bool saveEntryLink(const BookOrbitCatalogLink& link) {
   appendJsonEscaped(json, link.seriesAfter);
   json += ",\"returnPath\":";
   appendJsonEscaped(json, link.returnPath);
-  json += "}";
+  json += link.openWhenDone ? ",\"openWhenDone\":true}" : "}";
   return writeJsonStringFile(BOOKORBIT_ENTRY_LINK_PATH, json);
 }
 
@@ -415,6 +415,7 @@ bool takeEntryLink(BookOrbitCatalogLink& outLink) {
   outLink.series = doc["series"] | "";
   outLink.seriesAfter = doc["seriesAfter"] | "";
   outLink.returnPath = doc["returnPath"] | "";
+  outLink.openWhenDone = doc["openWhenDone"] | false;
   return outLink.bookId != 0 || !outLink.sectionId.empty() || !outLink.series.empty();
 }
 

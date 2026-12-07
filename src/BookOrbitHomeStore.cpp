@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "BookOrbitDownloadIndex.h"
+#include "BookOrbitHomeSeries.h"
 #include "BookOrbitNewBooks.h"
 #include "BookOrbitStatsQueue.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -443,6 +444,7 @@ bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
 
   fetchMissingCovers(*next, shouldStop, plan);
   evictCovers(*next, plan);
+  if (plan.series && (shouldStop == nullptr || !shouldStop())) BookOrbitHomeSeries::refresh();
   return true;
 }
 

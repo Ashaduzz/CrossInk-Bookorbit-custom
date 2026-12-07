@@ -75,6 +75,9 @@ FRESH_BOOK = {
     "dashboard_shelf_second": 96,
     "dashboard_shelf_third": 97,
     "dashboard_shelf_fourth": 98,
+    "home_series_first": 81,
+    "home_series_second": 82,
+    "home_series_third": 83,
 }
 
 

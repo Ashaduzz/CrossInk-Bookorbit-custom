@@ -1373,6 +1373,7 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
         BookOrbitCatalogLink link;
         link.bookId = book->id;
         link.title = book->title;
+        link.openWhenDone = true;
         activityManager.goToBookOrbitCatalog(std::move(link));
       }
       break;
@@ -1425,13 +1426,39 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       break;
     }
     case BookOrbitHomeUi::Action::OpenNextInSeries: {
-      const std::string& next = bookOrbitUi->nextInSeriesPath();
-      if (!next.empty()) {
-        onSelectBook(next);
+      const BookOrbitHomeModel::SeriesNext next = bookOrbitUi->seriesNext();
+      if (next.path != nullptr) {
+        onSelectBook(*next.path);
+        break;
+      }
+      // Not on the card: BookOrbit's book when its list of the series names it, else the
+      // catalog finds the one after the current book's number, as the end-of-book screen does.
+      // Either way it downloads the book and opens it.
+      BookOrbitCatalogLink link;
+      if (next.bookId != 0) {
+        link.bookId = next.bookId;
+        link.title = *next.title;
+        link.openWhenDone = true;
       } else {
+        link.series = bookOrbitUi->currentSeries();
+        link.seriesAfter = bookOrbitUi->currentSeriesIndex();
+        link.title = link.series;
+        // Back, or a series with nothing after it, opens the current book.
+        if (!recentBooks.empty()) link.returnPath = recentBooks.front().path;
+      }
+      activityManager.goToBookOrbitCatalog(std::move(link));
+      break;
+    }
+    case BookOrbitHomeUi::Action::OpenSeriesBook: {
+      const BookOrbitHomeSeries::Book* book = bookOrbitUi->seriesBook(stop.arg);
+      if (book == nullptr) break;
+      if (!book->path.empty()) {
+        onSelectBook(book->path);
+      } else if (book->id != 0) {
         BookOrbitCatalogLink link;
-        link.sectionId = "series";
-        link.title = tr(STR_HOME_SERIES);
+        link.bookId = book->id;
+        link.title = book->title;
+        link.openWhenDone = true;
         activityManager.goToBookOrbitCatalog(std::move(link));
       }
       break;

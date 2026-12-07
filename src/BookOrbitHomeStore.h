@@ -95,6 +95,7 @@ struct CoverPlan {
   void clear() {
     shelfCount = 0;
     count = 0;
+    series = false;
   }
   // The shelf's index, the same for every slot that lists it; -1 once the plan holds as
   // many as a snapshot does.
@@ -107,13 +108,16 @@ struct CoverPlan {
   int shelfCount = 0;
   std::array<Size, MAX_SIZES> sizes{};
   int count = 0;
+  // A page shows Next in series or Series progress: the sync saves the series from BookOrbit.
+  bool series = false;
 };
 
 // Reads the saved snapshot. False when there is none or it comes from another version.
 bool load(BookOrbitHomeSnapshot& out);
 
 // Replaces the snapshot from the server, then fetches the covers the plan draws and the
-// card lacks at some size. Needs Wi-Fi up. shouldStop, when set, is checked between
+// card lacks at some size, and the series being read when the plan asks for it
+// (BookOrbitHomeSeries). Needs Wi-Fi up. shouldStop, when set, is checked between
 // requests. The local reading the new snapshot cannot hold, what still waits in the
 // books' upload queues, becomes the pending time of ReadingDailyMinutes.
 bool refresh(StopCheck shouldStop, const CoverPlan& plan);
