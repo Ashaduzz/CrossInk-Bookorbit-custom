@@ -247,7 +247,7 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Gathering dust | The books you started and have not read for 30 days or more, the longest first, with the days since. Selecting a book opens it. |
 | Downloads | What **Download Missing Books** did in its last sleep sync: the books it got, the ones still missing ("12+" when it stopped before looking at them all), the books in BookOrbit, and why and when it stopped. |
 | Peek page | Whether the current book has a pinned Peek Page, with its title. Selecting it opens the book on that page. |
-| Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's bookmarks. |
+| Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's dog-ear list. |
 | Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
 | Book stats | The current book's own figures: time read, time left, sessions, pages, seconds per page, start date, progress, finished. Selecting it opens Reading Stats. |
 | Next in series | The next book of the current book's series, ready to open when it is on the card. When it is not, selecting it opens the catalog's series. |
