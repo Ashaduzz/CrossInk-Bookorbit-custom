@@ -92,6 +92,8 @@ STR_HOME_NO_PEEK_PAGE  # Peek page widget: no page pinned
 STR_HOME_PINNED  # Peek page widget: a page is pinned
 STR_HOME_NO_DOG_EARS  # Dog-ears widget: no bookmark
 STR_HOME_NO_WORDS  # Words looked up widget: empty history
+STR_MY_WORDS  # My Words screen title
+STR_MY_WORDS_EMPTY  # My Words screen: nothing saved yet
 STR_HOME_BOOK_TIME  # Book stats widget: reading time
 STR_HOME_TIME_LEFT  # Book stats widget: time left
 STR_HOME_PER_PAGE  # Book stats widget: seconds per page

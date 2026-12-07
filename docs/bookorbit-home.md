@@ -248,7 +248,7 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Downloads | What **Download Missing Books** did in its last sleep sync: the books it got, the ones still missing ("12+" when it stopped before looking at them all), the books in BookOrbit, and why and when it stopped. |
 | Peek page | Whether the current book has a pinned Peek Page, with its title. Selecting it opens the book on that page. |
 | Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's dog-ear list. |
-| Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
+| Words looked up | The newest words looked up in the dictionary, from any book, and in the larger sizes the start of the newest word's definition. Selecting it opens **My Words** (see the [Dictionary guide](dictionary.md#my-words)). |
 | Book stats | The current book's own figures: time read, time left, sessions, pages, seconds per page, start date, progress, finished. Selecting it opens Reading Stats. |
 | Next in series | The book after the current one in its series, with its number, from the series the sleep sync saved from BookOrbit (or the card's books without it). Selecting it opens it, or downloads it from BookOrbit and opens it when it is not on the card. "Last in the series" when nothing follows. |
 | Today | The date, the minutes read today, and this week's time and your streak in the larger sizes. Selecting it opens Reading Stats. |

@@ -64,9 +64,12 @@ class BookOrbitHomeModel {
   // The reader itself, for the pages that show it: load() leaves it unread.
   void loadDevice();
 
-  // The current book's pinned page, dog-ears, looked-up words and, when series is set, where
-  // its series goes next: load() leaves them unread.
+  // The current book's pinned page, dog-ears and, when series is set, where its series goes
+  // next: load() leaves them unread.
   void loadCurrentBook(bool series);
+
+  // The newest words in My Words, from any book: load() leaves them unread.
+  void loadSavedWords();
 
   // The recent books' own stats, for the tiles that rank them: load() leaves them unread.
   void loadRecentStats();
@@ -145,22 +148,29 @@ class BookOrbitHomeModel {
 
   // What loadCurrentBook() read about the current book, an EPUB.
   struct CurrentBook {
-    static constexpr int kWords = 8;
-    static constexpr int kWordSize = 24;
     bool epub = false;
     bool peekPinned = false;
     uint16_t dogEars = 0;
     char dogEarChapter[48] = {};  // the newest dog-ear's chapter and the words it starts on
     char dogEarSnippet[64] = {};
-    uint8_t wordCount = 0;
-    char words[kWords][kWordSize] = {};  // newest first
-    std::string series;                  // empty: in no series the reader knows of
-    std::string seriesIndex;             // the current book's number in it; may be empty
-    std::string nextPath;                // the next book of the series on the card; empty when none
+    std::string series;       // empty: in no series the reader knows of
+    std::string seriesIndex;  // the current book's number in it; may be empty
+    std::string nextPath;     // the next book of the series on the card; empty when none
     std::string nextTitle;
     std::string nextIndex;  // the next book's number in the series; may be empty
   };
   CurrentBook book;
+
+  // What loadSavedWords() read: the newest words in My Words, of any book.
+  struct WordsSummary {
+    static constexpr int kWords = 8;
+    static constexpr int kWordSize = 24;
+    uint8_t count = 0;
+    char words[kWords][kWordSize] = {};  // newest first
+    char book[40] = {};                  // the newest word's book
+    char definition[160] = {};           // the start of the newest word's definition, on one line
+  };
+  WordsSummary savedWords;
 
   // What loadRecentStats() found among the recent books, by their index in RECENT_BOOKS.
   struct RecentStats {

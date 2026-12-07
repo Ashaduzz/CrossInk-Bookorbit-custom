@@ -42,6 +42,7 @@
 #include "activities/browser/bookorbit/BookOrbitBackgroundDownloads.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/reader/EpubReaderMenuModel.h"
+#include "activities/reader/MyWordsActivity.h"
 #include "activities/settings/BatteryUseActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
@@ -1415,16 +1416,27 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       silentRestartToNetwork(NetworkBootTarget::OTA);
       break;
     case BookOrbitHomeUi::Action::OpenPeekPage:
-    case BookOrbitHomeUi::Action::OpenDogEars:
-    case BookOrbitHomeUi::Action::OpenWordsLookedUp: {
+    case BookOrbitHomeUi::Action::OpenDogEars: {
       if (recentBooks.empty()) break;
       using MenuAction = EpubReaderMenuAction;
-      const MenuAction action = stop.action == BookOrbitHomeUi::Action::OpenPeekPage  ? MenuAction::PEEK_PAGE_GO
-                                : stop.action == BookOrbitHomeUi::Action::OpenDogEars ? MenuAction::VIEW_BOOKMARKS
-                                                                                      : MenuAction::LOOKUP_HISTORY;
+      const MenuAction action =
+          stop.action == BookOrbitHomeUi::Action::OpenPeekPage ? MenuAction::PEEK_PAGE_GO : MenuAction::VIEW_BOOKMARKS;
       activityManager.goToReaderAndRunMenuAction(recentBooks.front().path, static_cast<uint8_t>(action));
       break;
     }
+    case BookOrbitHomeUi::Action::OpenWordsLookedUp:
+      if (auto words = makeUniqueNoThrow<MyWordsActivity>(renderer, mappedInput)) {
+        startActivityForResult(std::move(words), [this](const ActivityResult&) {
+          {
+            RenderLock lock;
+            bookOrbitUi->reloadSavedWords();
+          }
+          requestUpdate();
+        });
+      } else {
+        LOG_ERR("HOME", "OOM: My Words activity");
+      }
+      break;
     case BookOrbitHomeUi::Action::OpenNextInSeries: {
       const BookOrbitHomeModel::SeriesNext next = bookOrbitUi->seriesNext();
       if (next.path != nullptr) {

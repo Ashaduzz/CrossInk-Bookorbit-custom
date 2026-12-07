@@ -7,9 +7,11 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import struct
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from formats import write_progress_bin
@@ -81,7 +83,7 @@ def scenario_home_book_widgets() -> None:
                                                  "next_in_series")]
         write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, slots)})
         output = run_simulator(fs, "4000:QUIT", choice="none", timeout_s=30)
-        assert "Home book: peek 0, dog-ears 1, words 0" in output, f"Home did not read the dog-ear:\n{output[-3000:]}"
+        assert "Home book: peek 0, dog-ears 1" in output, f"Home did not read the dog-ear:\n{output[-3000:]}"
         assert "Home book series:" in output, "Home did not look for the next in series"
 
         output = run_simulator(fs, "4000:CONFIRM:120;9000:QUIT", choice="none", timeout_s=40)
@@ -276,3 +278,92 @@ def scenario_home_series_widgets() -> None:
         index = {book_id: path for book_id, path, _ in fs.read_download_index()}
         assert ids[2] in index and fs.path(index[ids[2]]).exists(), "Next in series did not download the third book"
         assert opened_book(fs) == index[ids[2]], f"the download did not open: {opened_book(fs)!r}"
+
+
+# CrossPointSettings::SHORT_PWRBTN::LOOKUP_WORD: Power opens the word-select overlay in a book.
+SHORT_PWRBTN_LOOKUP_WORD = 22
+SAVED_WORDS = "saved_words.txt"
+
+
+def write_test_dictionary(fs, words: set[str]) -> None:
+    """A StarDict dictionary in /dictionaries/Test with a plain-text entry for each word:
+    "A test meaning of <word>."."""
+    folder = fs.path("/dictionaries/Test")
+    folder.mkdir(parents=True)
+    index, data = bytearray(), bytearray()
+    for word in sorted(words, key=lambda w: (w.lower(), w)):
+        definition = f"A test meaning of {word}.".encode()
+        index += word.encode() + b"\0" + struct.pack(">II", len(data), len(definition))
+        data += definition
+    (folder / "test.idx").write_bytes(bytes(index))
+    (folder / "test.dict").write_bytes(bytes(data))
+    (folder / "test.ifo").write_text(
+        "StarDict's dict ifo file\nversion=2.4.2\nbookname=Test\n"
+        f"wordcount={len(words)}\nidxfilesize={len(index)}\nsametypesequence=m\n")
+
+
+def book_words(book: dict) -> set[str]:
+    """Every word of a library book's text, as written and in lower case."""
+    words: set[str] = set()
+    with zipfile.ZipFile(LIBRARY / book["file"]) as epub:
+        for name in epub.namelist():
+            if name.endswith((".xhtml", ".html", ".htm")):
+                text = re.sub(r"<[^>]+>", " ", epub.read(name).decode("utf-8", "replace"))
+                for word in re.findall(r"[A-Za-z]+", text):
+                    words.update((word, word.lower()))
+    return words
+
+
+def write_saved_words(fs, records: list[tuple[str, str, str]]) -> None:
+    """My Words' file, oldest first, as (word, book, definition)."""
+    lines = [f"{word}\t{book}\t1733500000\t{definition}\n" for word, book, definition in records]
+    (fs.crosspoint / SAVED_WORDS).write_text("".join(lines))
+
+
+@needs("x4-classic-simulator")
+def scenario_dictionary_saves_definition() -> None:
+    """A word looked up while reading is saved for My Words with the start of its definition
+    and the book's title, beside the book's own Lookup History."""
+    manifest, library = load_seed()
+    book = library[FRESH_BOOK["dictionary_saves_definition"]]
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1, recapAfterDays=0, shortPwrBtn=SHORT_PWRBTN_LOOKUP_WORD)
+        write_test_dictionary(fs, book_words(book))
+        sim_path = fs.open_book(book, progress=(1, 0, 10))
+        fs.set_asleep_in_book(sim_path)
+        fs.write_recent_books([sim_path])
+        # The reader menu finds the dictionary and selects it; then Power opens word select on
+        # the page, and Confirm looks up the highlighted word.
+        output = run_simulator(fs, "8000:CONFIRM:120;10500:BACK:120;13000:POWER:120;16000:CONFIRM:120;21000:QUIT",
+                               choice="none", timeout_s=45, wake_into_reader=True)
+        saved = fs.crosspoint / SAVED_WORDS
+        assert saved.exists(), f"the lookup saved no word:\n{output[-3000:]}"
+        word, title, saved_at, definition = saved.read_text().rstrip("\n").split("\t")
+        assert definition == f"A test meaning of {word}.", (word, definition)
+        assert title and title != Path(sim_path).name, f"the record has no book title: {title!r}"
+        assert int(saved_at) > 0, "the record has no time"
+        assert (fs.epub_cache_dir(sim_path) / "dictionary_history.txt").exists(), "Lookup History lost the word"
+
+
+def scenario_my_words() -> None:
+    """The Words looked up tile reads My Words (each word once, newest first) and opens it;
+    a word shows its saved definition with no dictionary on the card, and holding Confirm on
+    a word deletes every record of it."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1)
+        fs.set_open_book("")
+        write_saved_words(fs, [("lantern", "Old Book", "A lamp with a case."),
+                               ("harbour", "Sea Book", "A sheltered port."),
+                               ("Lantern", "New Book", "A light carried by hand.")])
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, [NEW_WIDGETS["words_looked_up"]])})
+
+        output = run_simulator(fs, "4000:CONFIRM:120;7000:CONFIRM:120;10000:QUIT", choice="none", timeout_s=30)
+        assert "Home words: 2" in output, f"Home did not read My Words:\n{output[-3000:]}"
+        assert "My Words: 2 words" in output, f"the tile did not open My Words:\n{output[-3000:]}"
+        assert "My Words: showing Lantern" in output, f"the newest word did not open:\n{output[-3000:]}"
+
+        output = run_simulator(fs, "4000:CONFIRM:120;7000:CONFIRM:1500;9800:DOWN:120;10800:CONFIRM:120;13000:QUIT", choice="none",
+                               timeout_s=30)
+        left = (fs.crosspoint / SAVED_WORDS).read_text()
+        assert "antern" not in left and "harbour" in left, f"the delete left {left!r}:\n{output[-3000:]}"

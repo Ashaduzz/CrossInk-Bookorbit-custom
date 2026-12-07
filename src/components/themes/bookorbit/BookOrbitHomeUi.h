@@ -75,6 +75,11 @@ class BookOrbitHomeUi final {
   // The current book's series and number, for the catalog to find what comes after it.
   const std::string& currentSeries() const { return model.book.series; }
   const std::string& currentSeriesIndex() const { return model.book.seriesIndex; }
+  // My Words changed (a word deleted there): read the Words looked up widget's words again.
+  void reloadSavedWords() {
+    model.loadSavedWords();
+    repaintRequested = true;
+  }
   // The book behind a RateBook or OpenRatedBook stop; empty when there is none.
   const std::string& ratedBookPath(const Stop& stop) const {
     static const std::string kNone;

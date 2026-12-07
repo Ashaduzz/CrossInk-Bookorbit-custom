@@ -190,6 +190,30 @@ The history screen shows the 50 most recent entries. You can go back through up 
 
 ---
 
+## My Words
+
+Every word the dictionary finds while you read is also saved, from every book, with the
+start of its definition (about 500 characters), the book's title and the date. Looking a
+word up again moves it back to the top instead of saving it twice. The card keeps about the
+last 300 words, in `.crosspoint/saved_words.txt`.
+
+To browse them, add the **Words looked up** widget to a Home page (Menu > Customize). It shows
+your newest words, and in the larger sizes the start of the newest word's definition.
+Selecting it opens **My Words**:
+
+1. Every saved word, newest first, with the book it came from.
+2. Select a word to read its saved definition. It shows straight away and needs no dictionary,
+   so it still works after you remove one.
+3. On a saved definition, **Up** and **Down** step to the next and previous word, **Confirm**
+   (**Look Up**) opens the full definition from your dictionary, and **Back** returns to the list.
+4. To delete a word, hold **Confirm** on it in the list, then press **Confirm** to delete or
+   **Back** to keep it.
+
+Lookups made from My Words itself are not saved again. A book's own **Lookup History** in the
+reader menu is unchanged and still lists only that book's words.
+
+---
+
 ## IPA Phonetic Characters
 
 Dictionary definitions use the active reader font and size by default. If at least one dictionary is installed, you can set the default dictionary font and size in **Settings > Reader > Font Options**. Books inherit those defaults unless you choose a different font or size in the reader menu's **Dictionary Font** option. Choose **Use Global** there to return a book to the global dictionary font

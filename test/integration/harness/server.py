@@ -78,6 +78,7 @@ FRESH_BOOK = {
     "home_series_first": 81,
     "home_series_second": 82,
     "home_series_third": 83,
+    "dictionary_saves_definition": 88,
 }
 
 
