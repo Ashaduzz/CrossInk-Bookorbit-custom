@@ -104,7 +104,7 @@ The device then presents the token with every BookOrbit request, as the `CF-Acce
 
 ## Syncing reading progress
 
-Open a book, then **Menu → Bookmarks tab → BookOrbit Sync**. The device compares the position stored on the server with your local one — chapter, page, percentage and the device name that last uploaded — and offers two choices:
+Open a book, then **Menu → Dog-ears tab → BookOrbit Sync**. The device compares the position stored on the server with your local one — chapter, page, percentage and the device name that last uploaded — and offers two choices:
 
 - **Apply remote progress** — jump to the position from your other reader.
 - **Upload local progress** — publish your current position to the server.
