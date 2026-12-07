@@ -10,14 +10,17 @@ import struct
 import urllib.request
 
 from server import FRESH_BOOK, load_seed
-from sim import file_transfer_portal, needs, run_simulator, sd_card
+from sim import file_transfer_portal, needs, presses, run_simulator, sd_card
 
+from .downloads import PSRAM_SIM_ENVS
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
+from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
 
 # BookOrbitHomePages::Widget, appended after the twenty upstream ones.
 NEW_WIDGETS = {"today": 20, "battery": 21, "update_ready": 22, "shortcuts": 23, "battery_use": 24,
                "peek_page": 25, "dog_ears": 26, "words_looked_up": 27, "book_stats": 28, "next_in_series": 29,
-               "this_month": 30, "reading_speed": 31, "finished_this_year": 32, "most_read": 33}
+               "this_month": 30, "reading_speed": 31, "finished_this_year": 32, "most_read": 33,
+               "rate_these": 34, "favourites": 35, "ratings_summary": 36}
 # EpubReaderMenuAction::VIEW_BOOKMARKS, the action the Dog-ears tile opens the book on.
 VIEW_BOOKMARKS = 22
 NEW_WIDGET_NAMES = {20: "Today", 21: "Battery", 22: "Updates", 23: "Shortcuts", 24: "Battery Use"}
@@ -125,3 +128,51 @@ def scenario_home_reading_widgets() -> None:
             f"Home did not rank the recent books:\n{output[-3000:]}"
         state = json.loads((fs.crosspoint / "state.json").read_text())
         assert state.get("openEpubPath") == most, f"Confirm on Most read did not open {most}: {state}"
+
+
+@needs(*PSRAM_SIM_ENVS)
+def scenario_home_ratings_widgets() -> None:
+    """Rate these, Your favourites and Ratings summary (PSRAM boards, which keep ratings): the
+    portal lists them by name; Home counts the rated books and finds the best ones in the
+    Library index, lists the finished book with no rating, and Confirm on that row opens the
+    star picker, whose 4.5 stars save and take the book off the list."""
+    manifest, library = load_seed()
+    with sd_card(manifest) as fs:
+        # Power opens the Library; sorted by title, it builds its index (Recently Read does not).
+        fs.write_settings(releaseNotesSeen=1, shortPwrBtn=SHORT_PWRBTN_LIBRARY, librarySortMethod=LIBRARY_SORT_TITLE)
+        to_rate_book = library[FRESH_BOOK["home_rate_these"]]
+        best_book = library[FRESH_BOOK["home_favourite_best"]]
+        next_book = library[FRESH_BOOK["home_favourite_next"]]
+        to_rate = fs.open_book(to_rate_book)
+        best = fs.open_book(best_book)
+        second = fs.open_book(next_book)
+        write_book_stats(fs, to_rate, 3600, 200, finished=datetime.date.today())
+        fs.write_recent_books([to_rate, best, second])
+        fs.set_open_book("")
+        (fs.crosspoint / RATINGS_FILE).write_text(
+            f"{next_book['hash']} 3 0 0 {path_hash(second)}\n{best_book['hash']} 4.5 0 0 {path_hash(best)}\n")
+
+        with file_transfer_portal(fs) as url:
+            with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
+                offered = {w["id"]: w["name"] for w in json.load(response)["widgets"]}
+        names = {34: "Rate these", 35: "Your favourites", 36: "Ratings summary"}
+        for widget, name in names.items():
+            assert offered.get(widget) == name, (widget, offered.get(widget))
+
+        # The Library builds its index, where Your favourites finds the rated books.
+        run_simulator(fs, "4000:POWER:120;8000:QUIT", choice="none", timeout_s=30)
+        slots = [NEW_WIDGETS[name] for name in ("rate_these", "favourites", "ratings_summary")]
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, slots)})
+        script = ";".join([
+            "4000:CONFIRM:120",  # Rate these' first row: the picker, on "No rating"
+            *presses(6000, "UP:120", 2, 400),
+            "7500:CONFIRM:120",  # 5, then 4.5 stars
+            "12000:QUIT",
+        ])
+        output = run_simulator(fs, script, choice="none", timeout_s=40)
+        assert "Home ratings: 2 rated, 2 favourites, 1 to rate" in output, \
+            f"Home did not read the ratings:\n{output[-3000:]}"
+        assert f"Rating saved: 4.5 stars for {to_rate_book['hash']}" in output, \
+            f"Confirm on Rate these did not rate the book:\n{output[-3000:]}"
+        assert "Home ratings: 3 rated, 3 favourites, 0 to rate" in output, \
+            f"Home did not take the rated book off the list:\n{output[-3000:]}"

@@ -23,6 +23,8 @@
 #include "../reader/BookStatsActivity.h"
 #include "../reader/BookStatsTracking.h"
 #include "../reader/EpubReaderUtils.h"
+#include "AppCapabilities.h"
+#include "BookActions.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitHomeStore.h"
@@ -42,6 +44,7 @@
 #include "activities/reader/EpubReaderMenuModel.h"
 #include "activities/settings/BatteryUseActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "activities/util/OptionSelectionActivity.h"
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -761,6 +764,11 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::ReadingSpeed, {}},
     {BookOrbitHomePages::Widget::FinishedThisYear, {}},
     {BookOrbitHomePages::Widget::MostRead, {}},
+#if CROSSINK_APP_BOOK_RATINGS
+    {BookOrbitHomePages::Widget::RateThese, {}},
+    {BookOrbitHomePages::Widget::Favourites, {}},
+    {BookOrbitHomePages::Widget::RatingsSummary, {}},
+#endif
     {BookOrbitHomePages::Widget::Badge, {}},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::DISCOVER},
     {BookOrbitHomePages::Widget::Shelf, homeShelfKindOnThisBoard(BookOrbitHomeShelfKind::RECENTLY_ADDED)},
@@ -778,9 +786,11 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::UpdateReady, {}},
 };
 constexpr int kPickerCount = static_cast<int>(sizeof(kPickerRows) / sizeof(kPickerRows[0]));
+// The three ratings widgets are left out where the board keeps no ratings.
+constexpr int kRatingsRowsLeftOut = CROSSINK_APP_BOOK_RATINGS ? 0 : 3;
 // Recently added and Just downloaded share a row: each board offers one of them.
-static_assert(kPickerCount ==
-                  static_cast<int>(BookOrbitHomePages::Widget::Count) - 1 + BOOKORBIT_HOME_SHELF_KIND_COUNT - 1,
+static_assert(kPickerCount == static_cast<int>(BookOrbitHomePages::Widget::Count) - 1 +
+                                  BOOKORBIT_HOME_SHELF_KIND_COUNT - 1 - kRatingsRowsLeftOut,
               "Every widget, each kind of shelf, and Empty");
 
 // What a new page starts from, in the order the list offers them.
@@ -1427,6 +1437,16 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       if (stop.arg < books.size()) onSelectBook(books[stop.arg].path);
       break;
     }
+    case BookOrbitHomeUi::Action::OpenRatedBook: {
+      const std::string& path = bookOrbitUi->ratedBookPath(stop);
+      if (!path.empty()) onSelectBook(path);
+      break;
+    }
+    case BookOrbitHomeUi::Action::RateBook: {
+      const std::string& path = bookOrbitUi->ratedBookPath(stop);
+      if (!path.empty()) promptRateBook(path);
+      break;
+    }
     case BookOrbitHomeUi::Action::OpenBatteryUse:
       if (auto battery = makeUniqueNoThrow<BatteryUseActivity>(renderer, mappedInput)) {
         startActivityForResult(std::move(battery), [this](const ActivityResult&) { requestUpdate(); });
@@ -1937,6 +1957,26 @@ void HomeActivity::render(RenderLock&&) {
 }
 
 void HomeActivity::onSelectBook(const std::string& path) { activityManager.goToReader(path); }
+
+// Rate these: the Library's Rate Book picker; Home is laid out again with the new rating.
+void HomeActivity::promptRateBook(const std::string& path) {
+  auto picker =
+      makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "HomeRateBook", StrId::STR_RATE_BOOK,
+                                                 BookActions::ratingOptions(), BookActions::savedRating(path));
+  if (!picker) {
+    LOG_ERR("HOME", "OOM: Rate Book picker");
+    return;
+  }
+  // A copy: begin() below rebuilds the list the path came from.
+  startActivityForResult(std::move(picker), [this, book = path](const ActivityResult& result) {
+    const auto* picked = std::get_if<OptionSelectionResult>(&result.data);
+    if (result.isCancelled || picked == nullptr) return;
+    BookActions::saveRating(renderer, book, picked->index);
+    delay(1000);
+    RenderLock lock;
+    beginBookOrbitUi();
+  });
+}
 
 void HomeActivity::onFileBrowserOpen() { activityManager.goToFileBrowser(); }
 

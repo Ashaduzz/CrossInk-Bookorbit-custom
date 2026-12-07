@@ -376,6 +376,8 @@ class ListStars {
     return any() ? BookRatings::quartersForPath(*table, pathHash) : 0;
   }
   uint8_t quartersForBook(const std::string& path) const { return any() ? quartersFor(pathHashOf(path)) : 0; }
+  // Every entry, for a summary of them all; null before reload() or when none could load.
+  const Table* loaded() const { return table.get(); }
 
  private:
   std::unique_ptr<Table> table;
