@@ -576,32 +576,30 @@ void DictionaryDefinitionActivity::saveForMyWords() {
     LOG_ERR("DICT", "OOM: My Words definition");
     return;
   }
+  char* out = text.get();
   size_t used = 0;
   const size_t room = SavedWords::kDefinitionSize - 1;
   for (const PooledLine& line : layoutLines) {
     if (used >= room) break;
-    if (used > 0) text[used++] = line.isListItem ? '\n' : ' ';
+    if (used > 0) out[used++] = line.isListItem ? '\n' : ' ';
     for (uint16_t i = 0; i < line.segmentCount && used < room; ++i) {
       const PooledSegment& seg = layoutSegments[line.firstSegment + i];
       const size_t take = std::min<size_t>(seg.len, room - used);
-      memcpy(text.get() + used, pagePool_.data() + seg.offset, take);
+      memcpy(out + used, pagePool_.data() + seg.offset, take);
       used += take;
     }
-    while (used > 0 && text[used - 1] == ' ') --used;
+    while (used > 0 && out[used - 1] == ' ') --used;
   }
-  text[used] = '\0';
+  out[used] = '\0';
 
   // The book being read is the newest recent book; its file name stands in for a title.
   const std::string& path = APP_STATE.openEpubPath;
-  std::string book;
-  for (const RecentBook& recent : RECENT_BOOKS.getBooks()) {
-    if (recent.path == path) {
-      book = recent.title;
-      break;
-    }
-  }
+  const auto& recents = RECENT_BOOKS.getBooks();
+  const auto recent =
+      std::find_if(recents.begin(), recents.end(), [&path](const RecentBook& book) { return book.path == path; });
+  std::string book = recent != recents.end() ? recent->title : std::string();
   if (book.empty() && !path.empty()) book = path.substr(path.find_last_of('/') + 1);
-  SavedWords::add(headword.c_str(), book.c_str(), text.get());
+  SavedWords::add(headword.c_str(), book.c_str(), out);
 }
 
 // ---------------------------------------------------------------------------
