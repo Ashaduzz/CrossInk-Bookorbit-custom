@@ -23,7 +23,7 @@ such as:
 - [Focus Reading](#focus-reading) and [Guide Dots](#guide-dots)
 
 Changes take effect straight away, with a live preview for font, spacing, and
-margin choices. The **More**, **Bookmarks**, and **Settings** tabs hold
+margin choices. The **More**, **Dog-ears**, and **Settings** tabs hold
 navigation, reading tools, and per-book settings. See the
 [Reader Menu](./user-guide.md#5-reader-menu) for the full tab map and button
 controls.
@@ -296,28 +296,28 @@ If the estimate was thrown off by unusual reading (for example, skimming), use
 **Reset Reading Pace** in the EPUB Reader Menu's **Settings** tab to start
 learning again from fresh page turns.
 
-## Bookmarks
+## Dog-ears
 
-CrossInk supports EPUB bookmarks from the reader.
+In this fork bookmarks are called dog-ears, everywhere on the reader.
 
 You can:
 
-- Add a bookmark while reading
-- See bookmark indicators in the reader
-- Open a bookmark list
+- Add a dog-ear while reading
+- See a folded corner on dog-eared pages
+- Open a dog-ear list
 - Jump back to saved locations
-- Delete individual bookmarks
+- Delete individual dog-ears
 
-### Dog-ears
+### Folding a page
 
-In this fork a bookmark is a dog-ear. Hold **Confirm** on a page to fold its corner, and
-hold it again to unfold it: a bookmarked page shows a small folded corner at its top
+Hold **Confirm** on a page to fold its corner, and
+hold it again to unfold it: a dog-eared page shows a small folded corner at its top
 right, whatever the status bars show. On a folded page the top status bar's right-hand
 items (the battery, usually) move left of the corner so the two never overlap. **Next Dog-Ear** and **Previous Dog-Ear**, in the
-Reader Menu's **Location** tab beside **View Bookmarks**, jump to the nearest bookmarked
+Reader Menu's **Location** tab beside **View Dog-Ears**, jump to the nearest dog-eared
 page after or before the one you are on; with none that way, a short note says so.
 
-Holding **Confirm** toggles the bookmark by default. To give the hold another action, change
+Holding **Confirm** toggles the dog-ear by default. To give the hold another action, change
 **Settings > Controls > Front Buttons > Long-press Menu**. A reader updated from an older
 build that had it set to **Off** gets the new default once; choosing **Off** again keeps it
 off.
@@ -350,7 +350,7 @@ clipping from CrossInk removes the saved clipping and highlight from the device
 UI, but it does not rewrite old entries that were already appended to
 `/My Clippings.txt`.
 
-Open **Clippings** from the Reader Menu's **Bookmarks** tab after saving a
+Open **Clippings** from the Reader Menu's **Dog-ears** tab after saving a
 clipping. On touchscreen devices, tap a clipping to read its full text, swipe
 up or down to move through a long clipping, and tap **Open** to return to its
 location in the book. Touch and hold a clipping in the list, or its text in
@@ -417,7 +417,7 @@ Stats** view. Turn it back on to show the history and resume recording.
 CrossInk can copy your place in an EPUB from one nearby CrossInk reader to
 another, directly and without Wi-Fi or an account. Open the same EPUB on both
 readers, then open **Nearby Position Sync** on both. On button devices it is in
-the Reader Menu's **Bookmarks** tab. You can also give it to a shortcut. Press
+the Reader Menu's **Dog-ears** tab. You can also give it to a shortcut. Press
 **Share** on the reader that is already at the correct page.
 
 The receiving reader shows the incoming position and only applies it after you

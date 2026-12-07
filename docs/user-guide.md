@@ -49,7 +49,7 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
     - [Supported Languages](#supported-languages)
   - [5. Reader Menu](#5-reader-menu)
     - [5.1 Chapter Selection](#51-chapter-selection)
-    - [5.2 Bookmarks](#52-bookmarks)
+    - [5.2 Dog-ears](#52-dog-ears)
     - [5.3 Dictionary](#53-dictionary)
   - [6. Current Limitations & Roadmap](#6-current-limitations--roadmap)
   - [7. Troubleshooting Issues & Escaping Bootloop](#7-troubleshooting-issues--escaping-bootloop)
@@ -89,7 +89,7 @@ Button layout can be customized in **Settings > Controls**.
 
 Press the **Power** and **Down** buttons at the same time to take a screenshot. It is saved as a `.bmp` image in the `screenshots` folder on the SD card.
 
-You can also open the Reader Menu while reading, go to the **Bookmarks** tab, and choose **Take Screenshot**, or assign **Screenshot** to a Power button action.
+You can also open the Reader Menu while reading, go to the **Dog-ears** tab, and choose **Take Screenshot**, or assign **Screenshot** to a Power button action.
 
 ---
 
@@ -114,7 +114,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. The Home screen is **BookOrbit Home** (see **[BookOrbit Home](./bookorbit-home.md)**). To start reading, see **[Reading Mode](#4-reading-mode)**.
+The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Dog-ears**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. The Home screen is **BookOrbit Home** (see **[BookOrbit Home](./bookorbit-home.md)**). To start reading, see **[Reading Mode](#4-reading-mode)**.
 
 To add extra services, enable **Settings > System > Plugins**, then open
 **Home > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
@@ -319,7 +319,7 @@ Which entries you see depends on your device. Button devices show **Front Button
   - "Sleep" - Put the awake device to sleep without enabling short-press wake
   - "Wake" - When selected as the short-press action, a short press wakes the device; does nothing while the device is awake
   - "Next Page" - Turn to the next page while reading
-  - "Toggle Bookmark", "Reading Stats", "Mark Finished", "Refresh", "Change Font", "Guide Dots", "Focus Reading", "Auto Page Turn", "Sync Book", "File Transfer", "Calibre Wireless", "Join a Network", "Create Hotspot", "Screenshot", "Dark Mode", "Browse Files", "Library", or "Save Clipping" - Run the matching action
+  - "Toggle Dog-Ear", "Reading Stats", "Mark Finished", "Refresh", "Change Font", "Guide Dots", "Focus Reading", "Auto Page Turn", "Sync Book", "File Transfer", "Calibre Wireless", "Join a Network", "Create Hotspot", "Screenshot", "Dark Mode", "Browse Files", "Library", or "Save Clipping" - Run the matching action
   - "Footnotes" - Select a footnote reference on the current page, with a list fallback when needed; see [Footnote Navigation](#footnote-navigation).
 
   **Quick-return from Footnotes** appears in this menu after you assign **Footnotes** to the short- or long-press Power action, or to **Long-press Back** or **Long-press Menu**. When it is on, a short Power press returns from a footnote page to the page you were reading.
@@ -327,7 +327,7 @@ Which entries you see depends on your device. Button devices show **Front Button
 - **Front Buttons** (devices with front buttons): **Remap Buttons** and **Remap Buttons (Reader)** let you choose which physical button does what. **Orientation Aware** can make the front buttons follow the screen orientation (**No**, **Nav Buttons**, or **All Buttons**). The other three set what holding a button does while you read:
   - **Long-press** (default **Off**): what holding a page-turn button does - **Chapter Skip** (next or previous chapter), **Change Font Size**, or **Orientation Change**.
   - **Long-press Back** (default **Browse Files**): the action for holding **Back**.
-  - **Long-press Menu** (default **Toggle Bookmark**, so holding Confirm folds or unfolds the page's dog-ear): the action for holding **Confirm** (the menu button). Choose any of the shortcut actions above, such as **Sync Book** or **Library**, or **Off**.
+  - **Long-press Menu** (default **Toggle Dog-Ear**, so holding Confirm folds or unfolds the page's dog-ear): the action for holding **Confirm** (the menu button). Choose any of the shortcut actions above, such as **Sync Book** or **Library**, or **Off**.
 
 - **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text; they cannot rotate or resize pre-rendered XTC pages.
 
@@ -488,7 +488,7 @@ to remove it; saved values are hidden.
 
 ##### Syncing While Reading
 
-Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Bookmarks** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
+Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Dog-ears** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
 
 - With **Sync Behavior** set to **Ask on conflicts**, CrossInk asks only when the server's position differs from yours: choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress. With no remote position it uploads without asking, and matching positions show **Already synced**.
 - With **Sync Behavior** set to **Smart sync**, CrossInk auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
@@ -747,7 +747,7 @@ EPUB books use the same five icon tabs on touch and button devices:
 | **Font** (letters)       | Reader Font (family, size, character spacing), Dictionary Font, Line/Word Spacing, Text Anti-Aliasing, Focus Reading, Guide Dots                                |
 | **Layout** (text lines)  | Margins, Orientation, Alignment, Images, Hyphenation, Publisher Page Numbers, paragraph spacing and publisher styling                                           |
 | **More** (three dots)    | Word lookup, Select Chapter, Go to %, Go to Stable Page when available, Auto Page Turn, Footnotes; Reading Stats on button devices when tracking is enabled     |
-| **Bookmarks** (bookmark) | Add/remove and view bookmarks, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
+| **Dog-ears** (bookmark icon) | Add/remove and view dog-ears, create/view clippings, screenshot, position QR; Sync Book, Nearby Position Sync, and Send Nearby Book on button devices          |
 | **Settings** (gear)      | Status Bars, Controls, Book Dictionary, EPUB Render Mode, Indexing Method, finished status, Track Reading Stats, cache/stats resets, Reset Book Reader Settings |
 
 Some actions appear only when the book or device supports them. On touch
@@ -777,15 +777,15 @@ In EPUB books, open the Reader Menu's **More** tab and select **Select Chapter**
 
 ---
 
-### 5.2 Bookmarks
+### 5.2 Dog-ears
 
-Bookmarks save your place in an EPUB so you can return to it later.
+Dog-ears (bookmarks) save your place in an EPUB so you can return to it later.
 
-To add or remove a bookmark: press **Confirm** to open the Reader Menu, open the **Bookmarks** tab, and choose **Add Bookmark** (or **Remove Bookmark** if the page already has one). A short popup confirms the change. You can also assign **Toggle Bookmark** to a button; see [Controls](#363-controls).
+To add or remove a dog-ear: press **Confirm** to open the Reader Menu, open the **Dog-ears** tab, and choose **Add Dog-Ear** (or **Remove Dog-Ear** if the page already has one). A short popup confirms the change. You can also assign **Toggle Dog-Ear** to a button; see [Controls](#363-controls).
 
-A bookmarked page shows a small folded corner (a dog-ear) at its top right, and holding **Confirm** adds or removes the page's bookmark. **Next Dog-Ear** and **Previous Dog-Ear**, beside **View Bookmarks**, jump to the nearest bookmarked page after or before the current one. See [Dog-ears](./reader-features.md#dog-ears).
+A dog-eared page shows a small folded corner at its top right, and holding **Confirm** adds or removes the page's dog-ear. **Next Dog-Ear** and **Previous Dog-Ear**, beside **View Dog-Ears**, jump to the nearest dog-eared page after or before the current one. See [Dog-ears](./reader-features.md#dog-ears).
 
-To go to a bookmark: open the Reader Menu, open the **Bookmarks** tab, choose **View Bookmarks**, select a bookmark, and press **Confirm**. To delete all of a book's bookmarks, choose **Clear Bookmark List** in the same tab; you will be asked to confirm.
+To go to a dog-ear: open the Reader Menu, open the **Dog-ears** tab, choose **View Dog-Ears**, select a dog-ear, and press **Confirm**. To delete all of a book's dog-ears, choose **Clear Dog-Ear List** in the same tab; you will be asked to confirm.
 
 Each book's bookmarks are saved on the SD card in the `.crosspoint/bookmarks` folder.
 

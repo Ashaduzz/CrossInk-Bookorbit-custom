@@ -228,7 +228,7 @@ Available actions include:
   **Wake**, which do only one of the two.
 - **Next Page**, **Previous Page**
 - **Select Chapter**
-- **Toggle Bookmark**
+- **Toggle Dog-Ear**
 - **Peek Page**: opens the book's pinned Peek Page, and returns to where you were on the next press (EPUB reader)
 - **Reading Stats** (only when reading stats tracking is on)
 - **Mark as Finished**

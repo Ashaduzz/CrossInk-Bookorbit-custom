@@ -57,7 +57,7 @@ Open File Transfer to access OPDS Browser.
 
 - **Library**
 - **OPDS Browser**, if you have added an OPDS server
-- **Bookmarks & Clippings**, if you have saved any
+- **Dog-ears & Clippings**, if you have saved any
 - **Reading Stats**, if reading stats tracking is on
 - **File Transfer**
 
