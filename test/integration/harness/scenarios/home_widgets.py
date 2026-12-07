@@ -14,10 +14,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from server import FRESH_BOOK, load_seed
-from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card
+from formats import write_progress_bin
+from server import FRESH_BOOK, admin_book, load_seed, request_json, sim_device
+from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card, sleep_sync
 
-from .downloads import PSRAM_SIM_ENVS
+from .downloads import PSRAM_SIM_ENVS, opened_book, series_copy
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
 from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
 
@@ -231,6 +232,52 @@ def scenario_home_library_widgets() -> None:
         assert (fs.crosspoint / "home_card_books.bin").exists(), "Home did not save its pass over the card"
         state = json.loads((fs.crosspoint / "state.json").read_text())
         assert state.get("openEpubPath") == dusty, f"Confirm on Gathering dust did not open {dusty}: {state}"
+
+
+HOME_SERIES = "Home Saga"
+
+
+@needs("x4-classic-simulator")
+def scenario_home_series_widgets() -> None:
+    """Next in series and Series progress count the whole series as BookOrbit lists it, not
+    just the card's books: with only the second of three books on the card and the first read
+    on BookOrbit, the sleep sync saves the series, Home reads "book 2 of 3, 1 read" with the
+    third book next, and Confirm on Next in series downloads that book and opens it."""
+    manifest, books = load_seed()
+    first, second, third = (books[FRESH_BOOK[name]] for name in
+                            ("home_series_first", "home_series_second", "home_series_third"))
+    # One login for the three: BookOrbit throttles logins.
+    admin, first_id = admin_book(manifest, first)
+    ids = [first_id]
+    for book in (second, third):
+        found = admin.find_book_ids([book["title"], Path(book["file"]).stem])
+        assert found, f"the server does not list {book['file']}"
+        ids.append(next(iter(found.values())))
+    for book_id, number in zip(ids, ("1", "2", "3")):
+        request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
+                     {"seriesName": HOME_SERIES, "seriesIndex": number}, ok=(200,))
+    sim_device(manifest).set_read_status(ids[0], "read")
+
+    with sd_card(manifest, download_folder="/Downloads") as fs:
+        fs.enable_sync_on_sleep()
+        fs.update_settings(releaseNotesSeen=1, recapAfterDays=0)
+        two = series_copy(fs, second, "/books/two.epub", "2", series=HOME_SERIES)
+        write_progress_bin(fs.progress_file(two), 1, 0, 10)
+        fs.write_recent_books([two])
+        fs.set_open_book(two)
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, [NEW_WIDGETS["next_in_series"], NEW_WIDGETS["series_progress"]])})
+
+        output = sleep_sync(fs)
+        assert f"Home series: '{HOME_SERIES}' 3 books, 1 read" in output, \
+            f"the sleep sync did not save the series:\n{output[-3000:]}"
+
+        fs.set_open_book("")
+        output = run_simulator(fs, "4000:CONFIRM:120;40000:QUIT", choice="none", timeout_s=70)
+        assert f"Home series: '{HOME_SERIES}' 3 books, 1 read, reading #2 (1), next 2" in output, \
+            f"Home did not read the saved series:\n{output[-3000:]}"
+        index = {book_id: path for book_id, path, _ in fs.read_download_index()}
+        assert ids[2] in index and fs.path(index[ids[2]]).exists(), "Next in series did not download the third book"
+        assert opened_book(fs) == index[ids[2]], f"the download did not open: {opened_book(fs)!r}"
 
 
 # CrossPointSettings::SHORT_PWRBTN::LOOKUP_WORD: Power opens the word-select overlay in a book.

@@ -494,6 +494,7 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
   if (bySeries) {
     filter["items"][0]["seriesName"] = true;
     filter["items"][0]["seriesIndex"] = true;
+    filter["items"][0]["readStatus"] = true;
   }
   if (byDateAdded) filter["items"][0]["addedAt"] = true;
   if (withLetters) {
@@ -521,6 +522,8 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
         snprintf(text, sizeof(text), "%g", static_cast<double>(index.as<float>()));
         book.seriesIndex = text;
       }
+      const char* status = item["readStatus"] | "";
+      book.finished = strcmp(status, "read") == 0;
     }
     if (byDateAdded) book.addedAt = parseUtcTimestamp(item["addedAt"] | "");
     outPage.books.push_back(std::move(book));

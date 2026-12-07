@@ -102,7 +102,7 @@ STR_HOME_READ  # Book stats widget: progress
 STR_HOME_YES  # Book stats widget: finished
 STR_HOME_NO_SERIES  # Next in series widget: no series
 STR_HOME_NOT_ON_CARD  # Next in series widget: next book missing
-STR_HOME_NOT_ON_CARD_CATALOG  # Next in series widget: catalog hint
+STR_HOME_NOT_ON_CARD_CATALOG  # Next in series widget: download hint
 STR_HOME_READY  # Next in series widget: next book on the card
 STR_HOME_THIS_MONTH  # This month widget: name
 STR_HOME_MONTH_SO_FAR  # This month widget: time read so far
@@ -156,3 +156,6 @@ STR_HOME_NEW  # Downloads widget: one-cell caption
 STR_HOME_DUSTY  # Gathering dust widget: one-cell caption
 STR_HOME_UNREAD  # To-read pile widget: one-cell caption
 STR_SLEEP_TIME_READ_FORMAT  # Dashboard sleep screen book rows: reading time
+STR_HOME_BOOK_OF_FORMAT  # Series progress widget: the book being read
+STR_HOME_READING_NOW  # Series progress widget: the book being read
+STR_HOME_LAST_IN_SERIES  # Next in series widget: nothing after it

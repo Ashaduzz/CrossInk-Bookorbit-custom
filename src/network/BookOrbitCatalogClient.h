@@ -43,6 +43,7 @@ struct BookOrbitCatalogBook {
   // unknown) under the date-added sort.
   std::string series;
   std::string seriesIndex;  // the book's number in it, under the series sort; may be empty
+  bool finished = false;    // this account marked it read, under the series sort
   uint32_t addedAt = 0;
 };
 

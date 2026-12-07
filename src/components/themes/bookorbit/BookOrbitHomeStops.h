@@ -32,11 +32,12 @@ class BookOrbitHomeStops {
     OpenPeekPage,       // the current book, on its pinned page
     OpenDogEars,        // the current book's bookmark list
     OpenWordsLookedUp,  // My Words: the words looked up in every book
-    OpenNextInSeries,   // the next book of the current one's series, or the catalog's series
+    OpenNextInSeries,   // the next book of the current one's series, on the card or from BookOrbit
     OpenRecentBook,     // arg: the book's index in the whole recent list (RECENT_BOOKS)
     RateBook,           // arg: the book's index in the model's books to rate
     OpenRatedBook,      // arg: the book's index in the model's favourites
     OpenCardBook,       // arg: a book the library tiles list (BookOrbitHomeCardBooks::bookForArg)
+    OpenSeriesBook,     // arg: the book's index in BookOrbit's list of the series (BookOrbitHomeSeries)
     EditSlot,           // arg: the slot of the page being customised
     EditCell,           // arg: the cell of the layout being drawn, row * 4 + column
   };

@@ -209,16 +209,16 @@ def scenario_home_shelf_background_download() -> None:
 # --- next in series ---------------------------------------------------------------
 
 
-def series_copy(fs: SimFs, book: dict, sim_path: str, number: str) -> str:
+def series_copy(fs: SimFs, book: dict, sim_path: str, number: str, series: str = SERIES) -> str:
     """A library book on the card under sim_path, its OPF naming it number `number` of
-    SERIES, as Calibre writes it."""
+    `series`, as Calibre writes it."""
     dest = fs.path(sim_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(LIBRARY / book["file"]) as src, zipfile.ZipFile(dest, "w") as out:
         for item in src.infolist():
             data = src.read(item.filename)
             if item.filename.endswith(".opf"):
-                meta = (f'<meta name="calibre:series" content="{SERIES}"/>'
+                meta = (f'<meta name="calibre:series" content="{series}"/>'
                         f'<meta name="calibre:series_index" content="{number}"/></metadata>')
                 data = data.decode("utf-8").replace("</metadata>", meta, 1).encode("utf-8")
             compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED

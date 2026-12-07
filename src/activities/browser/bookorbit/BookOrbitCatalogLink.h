@@ -19,4 +19,6 @@ struct BookOrbitCatalogLink {
   std::string seriesAfter;
   // Where Back, or a series with nothing after it, returns: the book just finished.
   std::string returnPath;
+  // A Home series tile's book (bookId): opened once downloaded, rather than back on Home.
+  bool openWhenDone = false;
 };
