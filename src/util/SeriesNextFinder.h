@@ -12,6 +12,7 @@ struct Result {
   std::string seriesIndex;  // the book's number in it, as text ("3", "2.5"); may be empty
   std::string nextPath;     // the next book on the card; empty when there is none
   std::string nextTitle;
+  std::string nextIndex;  // the next book's number, as text; may be empty
 };
 
 Result find(const std::string& bookPath);

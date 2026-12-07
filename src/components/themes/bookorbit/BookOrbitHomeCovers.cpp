@@ -25,7 +25,11 @@ BookOrbitHomeTile slotTile(const BookOrbitHomeLayout::Grid& grid, const BookOrbi
 void addPage(const BookOrbitHomeLayout::Grid& grid, const BookOrbitHomePages::Config& config,
              const BookOrbitHomePages::Page& page, BookOrbitHomeStore::CoverPlan& plan) {
   for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, page.layout); slot++) {
-    const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(page.widgets[slot]);
+    const BookOrbitHomePages::Widget kind = page.widgets[slot];
+    if (kind == BookOrbitHomePages::Widget::NextInSeries || kind == BookOrbitHomePages::Widget::SeriesProgress) {
+      plan.series = true;
+    }
+    const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(kind);
     if (widget != nullptr) widget->addCovers(grid, slotTile(grid, config, page, slot), plan);
   }
 }

@@ -1399,11 +1399,12 @@ Binary layout (all little-endian; a string is a `uint8_t` length then that many 
 a book is its path and title strings, `uint16_t` days since read, `uint8_t` state (0 never
 opened, 1 started, 2 finished) and `uint8_t` 1 for the book being read):
 
-- `[0-3]` magic: ASCII `HCB1`
+- `[0-3]` magic: ASCII `HCB2`
 - the key: the local day (`uint32_t`, days since 2000-01-01, 0 when the clock did not know), the
   Library index's book count and next arrival number (`uint16_t` each) and its size
   (`uint32_t`), the FNV-1a hash of the last-opened book's path (`uint64_t`, 0 for none) and
-  the recent list's length (`uint16_t`)
+  the recent list's length (`uint16_t`), and `uint8_t` 1 when that book is finished (so
+  finishing it counts at once in Series progress)
 - books never opened (`uint16_t`), books gathering dust (`uint16_t`)
 - `uint8_t` 1 when there is a pick, then the pick (a book, empty when there is none)
 - the pile: a `uint8_t` count (at most 4) and its books, newest arrival first
@@ -1411,6 +1412,24 @@ opened, 1 started, 2 finished) and `uint8_t` 1 for the book being read):
 - the series' name (a string, empty for none), its books on the card and those finished
   (`uint16_t` each), then a `uint8_t` count (at most 8) and the books of a window of it, in
   series order
+
+## `home_series.bin`
+
+`/.crosspoint/home_series.bin` keeps BookOrbit's list of the series being read (the first of
+the recent books in one) for the BookOrbit Home's Next in series and Series progress widgets.
+The sleep sync and Home's refresh write it when a Home page shows one of them; Home reads it,
+marks the most recent book of that series as the one being read and finds the books on the
+card in the Library index. A recent list in no series removes it; deleting it only means the
+widgets count the card's books until the next sync.
+
+Binary layout (all little-endian; a string is a `uint8_t` length then that many UTF-8 bytes):
+
+- `[0-3]` magic: ASCII `HSR1`
+- the series' name, the path of the book it was fetched for and that book's number (strings)
+- the books BookOrbit lists in it and those this account has read (`uint16_t` each)
+- the first saved book's place in the series, from 0 (`uint16_t`)
+- a `uint8_t` count (at most 16), then each book in series order: its BookOrbit id
+  (`int64_t`), its number and title (strings), and `uint8_t` 1 when read
 
 ## `bookorbit_new_books.bin`
 

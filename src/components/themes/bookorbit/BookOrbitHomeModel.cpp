@@ -8,6 +8,7 @@
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
+#include <LibraryText.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -305,8 +306,33 @@ void BookOrbitHomeModel::loadCurrentBook(const bool series) {
   book.seriesIndex = std::move(next.seriesIndex);
   book.nextPath = std::move(next.nextPath);
   book.nextTitle = std::move(next.nextTitle);
+  book.nextIndex = std::move(next.nextIndex);
   LOG_INF("HOME", "Home book series: '%s' #%s, next on card: %s", book.series.c_str(), book.seriesIndex.c_str(),
           book.nextPath.empty() ? "none" : book.nextPath.c_str());
+}
+
+BookOrbitHomeModel::SeriesNext BookOrbitHomeModel::seriesNext() const {
+  SeriesNext out;
+  if (book.series.empty()) return out;
+  if (series.valid && series.current >= 0 && library::fold(series.name) == library::fold(book.series)) {
+    out.listed = true;
+    if (series.next < 0) {
+      out.last = true;
+      return out;
+    }
+    const BookOrbitHomeSeries::Book& next = series.books[series.next];
+    out.title = &next.title;
+    out.number = &next.number;
+    out.bookId = next.id;
+    if (!next.path.empty()) out.path = &next.path;
+    return out;
+  }
+  if (!book.nextPath.empty()) {
+    out.title = &book.nextTitle;
+    out.number = &book.nextIndex;
+    out.path = &book.nextPath;
+  }
+  return out;
 }
 
 void BookOrbitHomeModel::loadRecentStats() {

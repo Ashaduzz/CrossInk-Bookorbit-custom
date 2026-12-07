@@ -241,7 +241,7 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |
 | BookOrbit | When the reader last synced; selecting it syncs. Without an account, it opens the Library. |
-| Series progress | The series you are reading (the first of your recent books the Library knows in a series): how many of its books on the card you have finished, such as "3 of 7 read", over a bar, then its books with the one you are reading in bold. Selecting a book opens it. |
+| Series progress | The series you are reading (the first of your recent books in one): where the book you are reading stands in it, such as "Book 2 of 3" (2/3 in the small size), beside a bar of the books you have read, then its books with the one you are reading in bold. The sleep sync saves the series from BookOrbit, books not on the card included; without it, the tile counts the books on the card ("3 of 7 read"). Selecting a book opens it, or downloads it from BookOrbit and opens it. |
 | Pick for me | A book on the card you have never opened, a different one each day, with its cover when the reader has made one. Selecting it opens it. |
 | To-read pile | How many books on the card you have never opened, and the covers of the newest of them. Selecting a cover opens the book; in the small sizes, selecting it opens the Library. |
 | Gathering dust | The books you started and have not read for 30 days or more, the longest first, with the days since. Selecting a book opens it. |
@@ -250,12 +250,16 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Dog-ears | How many pages of the current book are dog-eared, and the newest one's chapter and first words. Selecting it opens the book's bookmarks. |
 | Words looked up | The latest words looked up in the dictionary while reading the current book. Selecting it opens the book's Looked-up Words list. |
 | Book stats | The current book's own figures: time read, time left, sessions, pages, seconds per page, start date, progress, finished. Selecting it opens Reading Stats. |
-| Next in series | The next book of the current book's series, ready to open when it is on the card. When it is not, selecting it opens the catalog's series. |
+| Next in series | The book after the current one in its series, with its number, from the series the sleep sync saved from BookOrbit (or the card's books without it). Selecting it opens it, or downloads it from BookOrbit and opens it when it is not on the card. "Last in the series" when nothing follows. |
 | Today | The date, the minutes read today, and this week's time and your streak in the larger sizes. Selecting it opens Reading Stats. |
 | Shortcuts | Search, Settings, File Transfer and Sleep, each one a button of its own. |
 | Battery | The battery level and about how many days it lasts at your recent use, or "Charging". Selecting it opens Battery Use. |
 | Battery use | How much battery the reader uses a day asleep, an hour awake and per sleep sync, from **Battery Use**. Selecting it opens Battery Use. |
 | Updates | The build installed, or the newer one the sleep sync found waiting. Selecting it opens **Check for Updates**, which asks before installing. |
+
+Next in series and Series progress use the series BookOrbit lists: each sleep sync (and
+Home's refresh) saves the series of the first recent book in one, while a Home page shows
+either widget (`home_series.bin`).
 
 Pick for me, To-read pile, Gathering dust and Series progress read the Library's index and
 each opened book's progress file: a book with no progress was never opened, and the day its

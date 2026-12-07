@@ -227,6 +227,7 @@ void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connect
     // A sync sent this one to replace the open book's outdated copy: back to that book after,
     // whatever the outcome.
     reopenPath = link.replacePath;
+    openWhenDone = link.openWhenDone;
     // A shelf book is selected as a catalog row is: a copy already at its place opens.
     downloadBook(link.bookId, link.title, link.replacePath, /*openExisting=*/link.replacePath.empty());
     return;
@@ -1266,7 +1267,7 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
   const bool downloadFailed = result != HttpDownloader::OK && result != HttpDownloader::ABORTED;
 
   if (result == HttpDownloader::OK) {
-    if (!reopenPath.empty()) {
+    if (!reopenPath.empty() || openWhenDone) {
       openLocalBook(finalPath);
       return;
     }

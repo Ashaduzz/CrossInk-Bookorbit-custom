@@ -25,7 +25,7 @@ using State = BookOrbitHomeCardBooks::State;
 
 constexpr char kCacheDir[] = "/.crosspoint";
 constexpr char kSavedPath[] = "/.crosspoint/home_card_books.bin";
-constexpr char kMagic[4] = {'H', 'C', 'B', '1'};
+constexpr char kMagic[4] = {'H', 'C', 'B', '2'};
 constexpr char kEpubPrefix[] = "epub_";
 constexpr size_t kMaxTitle = 96;
 constexpr size_t kMaxSaved = 4096;
@@ -41,9 +41,11 @@ struct Key {
   uint32_t indexSize = 0;
   uint64_t recentFront = 0;  // the book last opened
   uint16_t recentCount = 0;
+  uint8_t frontFinished = 0;  // finishing the book last opened changes the series' count
   bool operator==(const Key& other) const {
     return day == other.day && bookCount == other.bookCount && nextFirstSeen == other.nextFirstSeen &&
-           indexSize == other.indexSize && recentFront == other.recentFront && recentCount == other.recentCount;
+           indexSize == other.indexSize && recentFront == other.recentFront && recentCount == other.recentCount &&
+           frontFinished == other.frontFinished;
   }
 };
 
@@ -159,6 +161,7 @@ void writeKey(Writer& w, const Key& key) {
   w.value(key.indexSize);
   w.value(key.recentFront);
   w.value(key.recentCount);
+  w.value(key.frontFinished);
 }
 
 Key readKey(Reader& r) {
@@ -172,6 +175,7 @@ Key readKey(Reader& r) {
   key.indexSize = r.value<uint32_t>();
   key.recentFront = r.value<uint64_t>();
   key.recentCount = r.value<uint16_t>();
+  key.frontFinished = r.value<uint8_t>();
   return key;
 }
 
@@ -201,6 +205,9 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
   const auto& recent = RECENT_BOOKS.getBooks();
   key.recentFront = recent.empty() ? 0 : pathHash(recent.front().path);
   key.recentCount = static_cast<uint16_t>(recent.size());
+  if (!recent.empty() && FsHelpers::hasEpubExtension(recent.front().path)) {
+    key.frontFinished = BookReadingStats::peekCompleted(Epub::cachePathForFilePath(recent.front().path, kCacheDir));
+  }
 
   // The saved pass, while it still holds.
   if (Storage.exists(kSavedPath)) {

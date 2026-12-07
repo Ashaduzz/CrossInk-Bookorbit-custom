@@ -123,6 +123,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // The book a sync sent this session to update (BookOrbitCatalogLink::replacePath): the
   // session ends by reopening it rather than on Home, the download done or not.
   std::string reopenPath;
+  // A Home series tile's book (BookOrbitCatalogLink::openWhenDone): opened once downloaded.
+  bool openWhenDone = false;
   bool goHomeAfterCancel = false;
   size_t downloadProgress = 0;
   size_t downloadTotal = 0;
