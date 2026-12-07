@@ -186,8 +186,12 @@ Every BookOrbit sync of a book also uploads the reading it has recorded since th
 one: one event per page you read, with when you started it and how long you stayed on it.
 That is what the official BookOrbit KOReader plugin sends too, so the server's reading
 time, streaks, pace and reading-DNA views fill in the same way. It is one-way — BookOrbit
-has no API to read stats back — so the device's own Reading Stats screens are unaffected
-and keep working offline.
+has no API to read per-book stats back, so the device's own all-time totals are unaffected
+and keep working offline. What the reader does read back is BookOrbit's minutes per day,
+streak and yearly goal (with the BookOrbit Home refresh): Home's statistics tiles and the
+**Last 12 Months** page of Reading Stats show those, so they count reading on every device
+and on the website. The **This Device** page ("This Reader, All Time") counts only this
+reader.
 
 Nothing to enable: if an account is configured, the events ride along with each sync. They
 are queued per book on the SD card in the meantime, so nothing is lost if you read offline

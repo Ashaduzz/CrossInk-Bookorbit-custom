@@ -253,6 +253,13 @@ The statistics widgets use the reading recorded on the device, and the server's 
 once a sync has brought them. The server-only widgets (Highlight of the day, Next badge,
 shelves, Catalog, Authors, Series) need a BookOrbit account.
 
+Selecting the Year in reading widget opens **Reading Stats** on its **Last 12 Months**
+page, which shows the same numbers the statistics widgets do, worked out the same way: from BookOrbit once a
+sync has brought them (reading on every device and the website), from this reader before
+that. The page after it, **This Device**, is different on purpose: its "This Reader, All
+Time" card counts only this reader, since stats tracking began on it, so its reading time
+can be higher or lower than the 12-month figure.
+
 ## Limits
 
 | | At most |

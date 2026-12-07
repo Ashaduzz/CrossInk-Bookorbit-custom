@@ -17,6 +17,8 @@
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/syncIcons.h"
+#include "components/themes/bookorbit/BookOrbitHomeReadingData.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "fontIds.h"
 
 namespace {
@@ -445,7 +447,7 @@ void formatDailyDuration(const uint32_t seconds, char* buf, const size_t len) {
 
 void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
                          const GlobalReadingStats& stats, const StatsLayout& layout,
-                         const DailyReadingStats::Summary* daily = nullptr) {
+                         const DailyReadingStats::Summary* daily = nullptr, const uint16_t* streakOverride = nullptr) {
   renderer.drawRect(x, y, w, h);
   renderer.drawLine(x, y + layout.topCardTitleH, x + w, y + layout.topCardTitleH);
   const bool showRtcStats = shouldShowRtcBasedStats();
@@ -478,7 +480,10 @@ void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const 
   if (showRtcStats) {
     ReadingStatsDateTime today;
     const bool hasToday = getCurrentLocalReadingStatsDateTime(today);
-    const uint16_t currentStreak = hasToday ? stats.currentReadingStreak(&today.date) : 0;
+    // The streak Home shows, when given, so the two screens never disagree on it.
+    const uint16_t currentStreak = streakOverride ? *streakOverride
+                                   : hasToday     ? stats.currentReadingStreak(&today.date)
+                                                  : 0;
     if (currentStreak > 0) {
       snprintf(buf, sizeof(buf), "%u %s", static_cast<unsigned>(currentStreak), dayCountText(currentStreak));
     } else {
@@ -540,6 +545,104 @@ void drawDateAdjustButton(const GfxRenderer& renderer, const int x, const int y,
                         static_cast<int16_t>(size)},
       bitmap, freeink::ui::BitmapMode::Center,
       [&renderer](const int16_t px, const int16_t py) { renderer.drawPixel(px, py, true); });
+}
+
+// Home's Year in reading figures, in the stats page's own card style: two rows of three.
+void drawYearFiguresCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
+                         const BookOrbitHomeReadingData& year, const bool fromServer, const StatsLayout& layout) {
+  renderer.drawRect(x, y, w, h);
+  renderer.drawLine(x, y + layout.topCardTitleH, x + w, y + layout.topCardTitleH);
+  drawCenteredLabel(renderer, UI_10_FONT_ID, x, w,
+                    y + (layout.topCardTitleH - renderer.getLineHeight(UI_10_FONT_ID)) / 2, title, true);
+  const int thirdW = w / 3;
+  const int rowH = (h - layout.topCardTitleH) / 2;
+  const int row1 = y + layout.topCardTitleH;
+  const int row2 = row1 + rowH;
+  char buf[24];
+
+  snprintf(buf, sizeof(buf), "%u", static_cast<unsigned>(year.yearDaysRead));
+  drawStatCell(renderer, x, thirdW, row1, rowH, buf, tr(STR_STATS_DAYS_READ_LBL));
+  // Whole hours, rounded down, exactly as the Home tile prints them.
+  BookOrbitHomeText::formatHours(year.yearMinutes / 60u, buf, sizeof(buf));
+  drawStatCell(renderer, x + thirdW, thirdW, row1, rowH, buf, tr(STR_STATS_TIME_LBL));
+  BookOrbitHomeText::formatHours(year.yearBestMonthMinutes / 60u, buf, sizeof(buf));
+  drawStatCell(renderer, x + thirdW * 2, thirdW, row1, rowH, buf, tr(STR_STATS_BEST_MONTH_LBL));
+
+  if (year.streak > 0) {
+    snprintf(buf, sizeof(buf), "%u %s", static_cast<unsigned>(year.streak), dayCountText(year.streak));
+  } else {
+    snprintf(buf, sizeof(buf), "-");
+  }
+  drawStatCell(renderer, x, thirdW, row2, rowH, buf, tr(STR_STATS_READING_STREAK_LBL));
+  snprintf(buf, sizeof(buf), "%u %s", static_cast<unsigned>(year.longestStreak), dayCountText(year.longestStreak));
+  drawStatCell(renderer, x + thirdW, thirdW, row2, rowH, buf, tr(STR_STATS_BEST_STREAK_LBL));
+  // BookOrbit's yearly goal count; this device alone has no per-year count.
+  if (fromServer) {
+    snprintf(buf, sizeof(buf), "%ld", static_cast<long>(year.goalCompleted));
+  } else {
+    snprintf(buf, sizeof(buf), "-");
+  }
+  drawStatCell(renderer, x + thirdW * 2, thirdW, row2, rowH, buf, tr(STR_STATS_BOOKS_THIS_YEAR_LBL));
+}
+
+// The Home tile's heatmap: a column per week, Monday on top, the same four shades.
+void drawYearHeatmapCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h,
+                         const BookOrbitHomeReadingData& year, const StatsLayout& layout) {
+  drawSectionCard(renderer, x, y, w, h, tr(STR_HOME_YEAR_IN_READING), layout);
+  constexpr int kInitialsW = 16;
+  constexpr int kSidePad = 8;
+  const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int gridW = w - 2 * kSidePad - kInitialsW;
+  const int pitch = std::max(3, std::min(8, gridW / BookOrbitHomeReadingData::YEAR_WEEKS));
+  const int cell = pitch - 1;
+  const int weeks = std::min(BookOrbitHomeReadingData::YEAR_WEEKS, gridW / pitch);
+  const int firstWeek = BookOrbitHomeReadingData::YEAR_WEEKS - weeks;
+  const int gridX = x + w - kSidePad - weeks * pitch;
+  const int contentH = smallH + 4 + 7 * pitch;
+  const int monthsY = y + layout.sectionTitleH + std::max(4, (h - layout.sectionTitleH - contentH) / 2);
+  const int gridY = monthsY + smallH + 4;
+
+  // Month names every other month, as on Home: every month would run together.
+  const char* months = tr(STR_HOME_MONTHS_SHORT);
+  int previousMonth = 0;
+  int monthsSeen = 0;
+  for (int week = firstWeek; week < BookOrbitHomeReadingData::YEAR_WEEKS; week++) {
+    ReadingStatsDate monday;
+    if (!readingStatsDateFromDayIndex(year.yearFirstDay + static_cast<uint32_t>(week) * 7u, monday)) continue;
+    if (monday.month == previousMonth) continue;
+    previousMonth = monday.month;
+    if (week == firstWeek && monday.day > 7) continue;
+    if (monthsSeen++ % 2 != 0) continue;
+    char token[16];
+    BookOrbitHomeText::copyToken(months, monday.month - 1, token, sizeof(token));
+    renderer.drawText(SMALL_FONT_ID, gridX + (week - firstWeek) * pitch, monthsY, token);
+  }
+
+  const char* initials = tr(STR_HOME_WEEKDAY_INITIALS);
+  for (const int day : {0, 3, 6}) {
+    char initial[5];
+    BookOrbitHomeText::copyInitial(initials, day, initial, sizeof(initial));
+    renderer.drawText(SMALL_FONT_ID, x + kSidePad, gridY + day * pitch + cell / 2 - smallH / 2, initial);
+  }
+
+  for (uint16_t index = static_cast<uint16_t>(firstWeek * 7); index < year.yearCellCount; index++) {
+    const int cx = gridX + (index / 7 - firstWeek) * pitch;
+    const int cy = gridY + (index % 7) * pitch;
+    switch (year.yearLevel(index)) {
+      case 0:
+        renderer.drawPixel(cx + cell / 2, cy + cell / 2);
+        break;
+      case 1:
+        renderer.fillRectDither(cx, cy, cell, cell, Color::LightGray);
+        break;
+      case 2:
+        renderer.fillRectDither(cx, cy, cell, cell, Color::DarkGray);
+        break;
+      default:
+        renderer.fillRect(cx, cy, cell, cell);
+        break;
+    }
+  }
 }
 }  // namespace
 
@@ -631,7 +734,9 @@ void renderPerBookStatsPage(GfxRenderer& renderer, const MappedInputManager* map
 
 void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* screenTitle,
                            const GlobalReadingStats& stats, const bool showButtonHints, const bool showMoreButton,
-                           const DailyReadingStats::Summary* daily, const bool showSyncAction) {
+                           const DailyReadingStats::Summary* daily, const bool showSyncAction, const char* cardTitle,
+                           const uint16_t* streakOverride) {
+  if (cardTitle == nullptr) cardTitle = tr(STR_STATS_ALL_TIME);
   renderer.clearScreen();
   const bool showRtcStats = shouldShowRtcBasedStats();
   // With the daily row the card has three data rows, so it is sized exactly like the per-book card.
@@ -657,8 +762,8 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
     const int timeH = sectionCardHeight(layout, static_cast<int>(TIME_BUCKET_LABELS.size()));
     const int dayH = sectionCardHeight(layout, static_cast<int>(DAY_LABELS.size()));
     const int bodyH = std::max(globalCardH, timeH + layout.cardGap + dayH);
-    drawGlobalStatsCard(renderer, cardX, y, leftW, bodyH, tr(STR_STATS_ALL_TIME), stats, layout,
-                        showDailyRow ? daily : nullptr);
+    drawGlobalStatsCard(renderer, cardX, y, leftW, bodyH, cardTitle, stats, layout, showDailyRow ? daily : nullptr,
+                        streakOverride);
     drawSectionCard(renderer, chartX, y, chartW, timeH, tr(STR_STATS_TIME_OF_DAY), layout);
     drawHorizontalBars(renderer, chartX, y, chartW, timeH, stats.timeOfDaySeconds, TIME_BUCKET_LABELS, layout);
     const int dayY = y + timeH + layout.cardGap;
@@ -686,8 +791,8 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
     const int dayOfWeekCardH = dayOfWeekH + dayOfWeekExtraHeight;
     globalCardH += extraTopCardHeight;
 
-    drawGlobalStatsCard(renderer, cardX, y, cardW, globalCardH, tr(STR_STATS_ALL_TIME), stats, layout,
-                        showDailyRow ? daily : nullptr);
+    drawGlobalStatsCard(renderer, cardX, y, cardW, globalCardH, cardTitle, stats, layout,
+                        showDailyRow ? daily : nullptr, streakOverride);
     y += globalCardH + layout.cardGap;
 
     drawSectionCard(renderer, cardX, y, cardW, timeOfDayCardH, tr(STR_STATS_TIME_OF_DAY), layout);
@@ -699,7 +804,7 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
   } else {
     const int compactContentHeight = headerHeight + layout.topGap + layout.globalCardH;
     globalCardH += std::max(0, availableHeight - compactContentHeight);
-    drawGlobalStatsCard(renderer, cardX, y, cardW, globalCardH, tr(STR_STATS_ALL_TIME), stats, layout);
+    drawGlobalStatsCard(renderer, cardX, y, cardW, globalCardH, cardTitle, stats, layout);
   }
 
   if (showButtonHints && mappedInput) {
@@ -710,12 +815,60 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
   }
 }
 
+void renderYearStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput,
+                         const BookOrbitHomeReadingData& year, const bool fromServer, const bool showButtonHints,
+                         const bool showMoreButton) {
+  renderer.clearScreen();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto& layout = getStatsLayout(renderer, mappedInput, true, showButtonHints, true);
+  drawStatsHeader(renderer, mappedInput, tr(STR_STATS_LAST_12_MONTHS_SCREEN), showButtonHints);
+  const auto safe = statsSafeArea(renderer, showButtonHints);
+  const int cardX = safe.x + metrics.contentSidePadding;
+  const int cardW = safe.width - metrics.contentSidePadding * 2;
+  const int availableHeight = statsAvailableHeight(renderer, showButtonHints);
+  const int headerHeight = statsHeaderHeight(metrics, layout, mappedInput);
+  const auto header = UITheme::getHeaderRect(renderer, headerHeight, safe);
+  const char* title = fromServer ? tr(STR_STATS_FROM_BOOKORBIT) : tr(STR_STATS_THIS_DEVICE_SCREEN);
+  int y = header.y + header.height + layout.topGap;
+
+  const int smallH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int heatmapH = layout.sectionTitleH + 2 * 8 + smallH + 4 + 7 * 8;
+  const int dayH = sectionCardHeight(layout, static_cast<int>(DAY_LABELS.size()));
+  if (statsLandscape(renderer)) {
+    const int leftW = (cardW - layout.cardGap) / 2;
+    const int rightX = cardX + leftW + layout.cardGap;
+    const int rightW = cardW - leftW - layout.cardGap;
+    drawYearFiguresCard(renderer, cardX, y, leftW, heatmapH, title, year, fromServer, layout);
+    drawYearHeatmapCard(renderer, rightX, y, rightW, heatmapH, year, layout);
+  } else {
+    const int compactH = headerHeight + layout.topGap + layout.globalCardH + layout.cardGap + heatmapH +
+                         layout.cardGap + dayH + (showButtonHints ? kPageIndicatorClearance : 0);
+    const int extra = std::max(0, availableHeight - compactH);
+    const int figuresH = layout.globalCardH + extra / 3;
+    const int mapH = heatmapH + extra / 3;
+    const int weekdaysH = dayH + extra - 2 * (extra / 3);
+    drawYearFiguresCard(renderer, cardX, y, cardW, figuresH, title, year, fromServer, layout);
+    y += figuresH + layout.cardGap;
+    drawYearHeatmapCard(renderer, cardX, y, cardW, mapH, year, layout);
+    y += mapH + layout.cardGap;
+    drawSectionCard(renderer, cardX, y, cardW, weekdaysH, tr(STR_STATS_DAY_OF_WEEK), layout);
+    drawHorizontalBars(renderer, cardX, y, cardW, weekdaysH, year.weekdayMinutes, DAY_LABELS, layout);
+  }
+
+  if (showButtonHints && mappedInput) {
+    const auto labels =
+        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_EXIT)), "", mappedInput->withBackArrow(tr(STR_BACK)),
+                               showMoreButton ? tr(STR_MORE) : "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
+  }
+}
+
 void renderNoRtcCombinedStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput,
                                   const std::string& bookTitle, const BookReadingStats& bookStats,
                                   const float progressPercent, const bool hasEstimatedTimeLeft,
                                   const uint32_t estimatedTimeLeftSeconds, const GlobalReadingStats& deviceStats,
                                   const GlobalReadingStats* allDevicesStats, const bool showButtonHints,
-                                  const bool showSyncAction) {
+                                  const bool showSyncAction, const bool showMoreButton) {
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& layout = getNoRtcCombinedLayout(renderer, mappedInput, showButtonHints, allDevicesStats != nullptr);
@@ -767,7 +920,8 @@ void renderNoRtcCombinedStatsPage(GfxRenderer& renderer, const MappedInputManage
 
   if (showButtonHints && mappedInput) {
     const auto labels =
-        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_BACK)), showSyncAction ? tr(STR_SYNC) : "", "", "");
+        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_BACK)), showSyncAction ? tr(STR_SYNC) : "", "",
+                               showMoreButton ? tr(STR_MORE) : "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
 }

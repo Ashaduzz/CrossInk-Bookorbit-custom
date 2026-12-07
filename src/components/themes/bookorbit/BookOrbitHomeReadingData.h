@@ -6,6 +6,7 @@
 #include "activities/reader/ReadingStatsUtils.h"
 
 struct BookOrbitHomeSnapshot;
+struct GlobalReadingStats;
 struct BookOrbitHomeSource;
 
 // The reading numbers the BookOrbit Home's tiles show: streaks, the week, the year's
@@ -18,6 +19,12 @@ struct BookOrbitHomeReadingData {
   // when hasToday is set.
   void compute(const BookOrbitHomeSource& data, const BookOrbitHomeSnapshot* snapshot, bool showStats, bool hasToday,
                const ReadingStatsDateTime& today);
+
+  // The same numbers for a screen outside Home, so Reading Stats agrees with the Home
+  // tiles: reads today's date and the saved BookOrbit snapshot itself. stats is what Home
+  // shows (all devices once nearby stats are synced), localFinishedBooks this device's
+  // own count. False without a date; fromServer says whether BookOrbit's record was used.
+  bool computeStandalone(const GlobalReadingStats& stats, uint32_t localFinishedBooks, bool& fromServer);
 
   int32_t goalCompleted = 0;
   uint16_t streak = 0;

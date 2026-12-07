@@ -1340,7 +1340,7 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
       activityManager.goToLibrary(/*openSearch=*/true);
       break;
     case BookOrbitHomeUi::Action::OpenStats:
-      onReadingStatsOpen();
+      onReadingStatsOpen(/*yearPage=*/true);
       break;
     case BookOrbitHomeUi::Action::OpenSavedItems:
       onSavedItemsOpen();
@@ -1954,7 +1954,7 @@ void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 
-void HomeActivity::onReadingStatsOpen() {
+void HomeActivity::onReadingStatsOpen(const bool yearPage) {
   if (!SETTINGS.shouldTrackReadingStats()) return;
   const int highlightedBookIdx = getHighlightedBookIndex();
   std::string bookTitle =
@@ -1975,6 +1975,7 @@ void HomeActivity::onReadingStatsOpen() {
     auto stats = std::make_unique<BookStatsActivity>(renderer, mappedInput, bookTitle, cachePath, displayBookStats,
                                                      progress, false, 0, globalStats, allDevicesGlobalStats, true);
     stats->setSyncBookPath(syncBookPath);
+    if (yearPage) stats->setStartOnYearPage();
     startActivityForResult(std::move(stats), [this](const ActivityResult& result) {
       mappedInput.suppressNextConfirmRelease();
       const auto* statsResult = std::get_if<ReadingStatsResult>(&result.data);
@@ -1990,6 +1991,7 @@ void HomeActivity::onReadingStatsOpen() {
     auto stats = std::make_unique<BookStatsActivity>(renderer, mappedInput, bookTitle, cachePath, displayBookStats,
                                                      progress, false, 0, globalStats, true);
     stats->setSyncBookPath(syncBookPath);
+    if (yearPage) stats->setStartOnYearPage();
     startActivityForResult(std::move(stats), [this](const ActivityResult& result) {
       mappedInput.suppressNextConfirmRelease();
       const auto* statsResult = std::get_if<ReadingStatsResult>(&result.data);

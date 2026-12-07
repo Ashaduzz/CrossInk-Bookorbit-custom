@@ -8,9 +8,10 @@
 #include "BookReadingStats.h"
 #include "BookStatsView.h"
 #include "GlobalReadingStats.h"
+#include "components/themes/bookorbit/BookOrbitHomeReadingData.h"
 
 class BookStatsActivity final : public Activity {
-  enum class Page : uint8_t { PerBook, ThisDevice, AllDevices, EditDates };
+  enum class Page : uint8_t { PerBook, Year, ThisDevice, AllDevices, EditDates };
 
   std::string bookTitle;
   std::string bookCachePath;
@@ -20,6 +21,11 @@ class BookStatsActivity final : public Activity {
   GlobalReadingStats globalStats;
   GlobalReadingStats allDevicesStats;
   DailyReadingStats::Summary dailySummary;
+  // Home's Year in reading numbers, so the Year page and the streaks match the Home tiles.
+  BookOrbitHomeReadingData yearData;
+  bool hasYearPage = false;
+  bool yearFromServer = false;
+  bool startOnYearPage = false;
   bool showAllDevicesStats = false;
   bool returnToHomeOnExit = false;
   float progressPercent = -1.0f;
@@ -41,6 +47,9 @@ class BookStatsActivity final : public Activity {
   bool usesNoRtcSingleScreenLayout() const { return !halClock.isAvailable(); }
   void refreshAllDevicesStats();
   void loadDailySummary();
+  void loadYear();
+  int pageIndicatorIndex() const;
+  int pageIndicatorCount() const;
   void saveStats();
   void beginDateEditing();
   void finishDateEditing(bool saveChanges);
@@ -62,6 +71,8 @@ class BookStatsActivity final : public Activity {
  public:
   // The book these stats belong to, so date edits are queued for the next sync.
   void setSyncBookPath(std::string path) { syncBookPath = std::move(path); }
+  // Opens on the Last 12 Months page, for Home's Year in reading tile.
+  void setStartOnYearPage() { startOnYearPage = true; }
   BookStatsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
                     const std::string& bookCachePath, const BookReadingStats& stats, float progressPercent,
                     bool hasEstimatedTimeLeft, uint32_t estimatedTimeLeftSeconds, const GlobalReadingStats& globalStats,

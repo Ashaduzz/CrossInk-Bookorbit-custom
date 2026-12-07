@@ -121,7 +121,8 @@ class HomeActivity final : public Activity {
   void onSettingsOpen();
   void onFileTransferOpen();
   void onPluginsOpen();
-  void onReadingStatsOpen();
+  // yearPage opens on Last 12 Months: the Year in reading tile's numbers.
+  void onReadingStatsOpen(bool yearPage = false);
   void onSavedItemsOpen();
 
   bool storeCoverBuffer();    // Store frame buffer for cover image
