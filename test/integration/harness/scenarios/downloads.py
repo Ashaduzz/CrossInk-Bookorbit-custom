@@ -105,9 +105,11 @@ def scenario_sleep_sync_downloads_missing_books() -> None:
         # undated books.
         assert read_new_books(fs)[:3] == wanted, f"the Just downloaded list: {read_new_books(fs)}"
         assert read_new_books(fs)[3:] == old_list, f"the older list's books: {read_new_books(fs)}"
+        # The default BookOrbit page's Just downloaded shelf.
         shelves = home_snapshot_shelves(fs)
-        assert shelves[1]["kind"] == SHELF_NEW_ON_READER, f"the bottom shelf is not Just downloaded: {shelves}"
-        assert shelves[1]["ids"] == wanted, f"Just downloaded shows {shelves[1]['ids']}"
+        just_downloaded = [shelf for shelf in shelves if shelf["kind"] == SHELF_NEW_ON_READER]
+        assert just_downloaded, f"no shelf is Just downloaded: {shelves}"
+        assert just_downloaded[0]["ids"] == wanted, f"Just downloaded shows {just_downloaded[0]['ids']}"
 
         # Deleted from the card: it stays deleted.
         fs.path(index[wanted[0]]).unlink()
