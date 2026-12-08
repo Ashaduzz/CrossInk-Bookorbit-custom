@@ -108,11 +108,41 @@ StrId layoutName(const BookOrbitHomePages::Layout layout) {
       return StrId::STR_HOME_LAYOUT_COLUMNS;
     case Layout::Bands:
       return StrId::STR_HOME_LAYOUT_BANDS;
+    case Layout::NowReading:
+      return StrId::STR_HOME_LAYOUT_NOW_READING;
+    case Layout::BookOrbit:
+      return StrId::STR_BOOKORBIT;
+    case Layout::MyYear:
+      return StrId::STR_HOME_MY_YEAR;
+    case Layout::MyBooks:
+      return StrId::STR_HOME_MY_BOOKS;
     case Layout::Compact:
     case Layout::Count:
       break;
   }
   return StrId::STR_HOME_LAYOUT_COMPACT;
+}
+
+StrId templateName(const BookOrbitHomePages::Template origin) {
+  using BookOrbitHomePages::Template;
+  switch (origin) {
+    case Template::Home:
+      return StrId::STR_HOME;
+    case Template::Library:
+      return StrId::STR_LIBRARY;
+    case Template::Stats:
+      return StrId::STR_HOME_STATS;
+    case Template::BookOrbit:
+      return StrId::STR_BOOKORBIT;
+    case Template::MyYear:
+      return StrId::STR_HOME_MY_YEAR;
+    case Template::MyBooks:
+      return StrId::STR_HOME_MY_BOOKS;
+    case Template::Empty:
+    case Template::Count:
+      break;
+  }
+  return StrId::STR_HOME_EMPTY_PAGE;
 }
 
 void formatPageName(const BookOrbitHomePages::Config& config, const int page, char* out, const size_t outSize) {
@@ -124,10 +154,8 @@ void formatPageName(const BookOrbitHomePages::Config& config, const int page, ch
   const BookOrbitHomePages::PageEntry& entry = config.pages[page];
   if (entry.name[0] != '\0') {
     snprintf(out, outSize, "%s", entry.name);
-  } else if (entry.origin == Template::Library) {
-    snprintf(out, outSize, "%s", tr(STR_LIBRARY));
-  } else if (entry.origin == Template::Stats) {
-    snprintf(out, outSize, "%s", tr(STR_HOME_STATS));
+  } else if (entry.origin != Template::Empty && entry.origin < Template::Count) {
+    snprintf(out, outSize, "%s", I18N.get(templateName(entry.origin)));
   } else {
     snprintf(out, outSize, tr(STR_HOME_PAGE_NUMBER_FORMAT), page + 1);
   }

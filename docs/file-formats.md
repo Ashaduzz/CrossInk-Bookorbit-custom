@@ -1893,8 +1893,8 @@ own source; no screen changes them now.
 The BookOrbit Home's pages (`src/BookOrbitHomePagesStore.h`): one to five, Home first,
 each one of the layouts of its grid of 4 columns by 6 rows with a widget in each of the
 layout's slots, with its source for a shelf, and up to five layouts drawn on the device.
-Without the file Home has its three default pages, Home, Library and Statistics, each
-showing its template's screen. A write goes to `bookorbit_home_pages.tmp`, then is
+Without the file Home has its four default pages, Home, BookOrbit, My year and My books,
+each showing its template's screen. A write goes to `bookorbit_home_pages.tmp`, then is
 renamed into place.
 
 A file with another magic, version, payload size or a page count outside 1 to 5 is
@@ -1923,12 +1923,12 @@ Each page:
 
 | Offset | Size | Field |
 | --- | --- | --- |
-| 0 | 1 | `BookOrbitHomePages::Template`: 0 Home (the first page's, and only its), 1 Library, 2 Statistics, 3 an empty page. A page that is not customised shows its template's screen; Reset returns to it. A Library page shows once there is a snapshot, a Statistics page while reading stats are tracked |
+| 0 | 1 | `BookOrbitHomePages::Template`: 0 Home (the first page's, and only its), 1 Library, 2 Statistics, 3 an empty page, 4 BookOrbit, 5 My year, 6 My books. A page that is not customised shows its template's screen; Reset returns to it. A Library or BookOrbit page shows once there is a snapshot, a Statistics or My year page while reading stats are tracked. Templates 4 to 6 came without a version change: an older release reads them as empty pages |
 | 1 | 1 | Flags: bit 0 the page is customised (otherwise the layout, widgets and shelves are ignored) |
-| 2 | 1 | `BookOrbitHomePages::Layout`: 0 to 10 a built-in layout, 128 to 132 a custom one |
+| 2 | 1 | `BookOrbitHomePages::Layout`: 0 to 14 a built-in layout, 128 to 132 a custom one |
 | 3 | 16 | `BookOrbitHomePages::Widget` per slot, in the layout's reading order; 0 is an empty slot, and slots past the layout's count are 0 |
-| 19 | 16 | Per Shelf slot, its source: 0 to 5 one of the six shelves, 6 and 7 the Library page's top and bottom shelves from `bookorbit.json`; 0 for another widget |
-| 35 | 24 | Name, UTF-8, zero-terminated; empty for the template's own (Library, Statistics, or "Page" and its number), so it follows the language. Home's is always empty |
+| 19 | 16 | Per Shelf slot, its source: 0 to 5 one of the six shelves, 6 and 7 the top and bottom shelves from `bookorbit.json` (the Library and BookOrbit pages'); 0 for another widget |
+| 35 | 24 | Name, UTF-8, zero-terminated; empty for the template's own (BookOrbit, My year, My books, Library, Statistics, or "Page" and its number), so it follows the language. Home's is always empty |
 
 Each custom layout:
 

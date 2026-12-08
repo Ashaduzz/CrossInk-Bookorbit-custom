@@ -101,7 +101,8 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFillEverySlotOfTheirLayout) {
     for (const bool badge : {false, true}) {
       for (const bool highlight : {false, true}) {
         const pages::DefaultInputs inputs{stats, badge, highlight};
-        for (const Template origin : {Template::Home, Template::Library, Template::Stats}) {
+        for (const Template origin : {Template::Home, Template::Library, Template::Stats, Template::BookOrbit,
+                                      Template::MyYear, Template::MyBooks}) {
           const pages::Page page = pages::defaultPage(origin, inputs);
           const int slots = pages::slotCount(config, page.layout);
           EXPECT_EQ(widgetCount(page), slots) << "template " << static_cast<int>(origin);
@@ -113,10 +114,13 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFillEverySlotOfTheirLayout) {
 }
 
 TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
+  // Home: the current book with its stats, the other books and the book's series.
   const pages::Page home = pages::defaultPage(Template::Home, {true, false, false});
-  EXPECT_EQ(home.layout, Layout::Home);
+  EXPECT_EQ(home.layout, Layout::NowReading);
   EXPECT_EQ(home.widgets[0], Widget::CurrentBook);
-  EXPECT_EQ(home.widgets[5], Widget::AlsoReading);
+  EXPECT_EQ(home.widgets[1], Widget::BookStats);
+  EXPECT_EQ(home.widgets[2], Widget::AlsoReading);
+  EXPECT_EQ(home.widgets[3], Widget::SeriesProgress);
 
   const pages::Page reading = pages::defaultPage(Template::Home, {false, false, false});
   EXPECT_EQ(reading.layout, Layout::Reading);
@@ -139,23 +143,45 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   EXPECT_EQ(plain.layout, Layout::StatsWide);
   EXPECT_EQ(plain.widgets[5], Widget::Activity);
 
+  // BookOrbit lists the settings' shelves too, the bottom one (Just downloaded) first.
+  const pages::Page bookOrbit = pages::defaultPage(Template::BookOrbit, {});
+  EXPECT_EQ(bookOrbit.layout, Layout::BookOrbit);
+  EXPECT_EQ(bookOrbit.widgets[0], Widget::BookOrbit);
+  EXPECT_EQ(bookOrbit.widgets[1], Widget::UpdateReady);
+  EXPECT_EQ(bookOrbit.widgets[2], Widget::Shelf);
+  EXPECT_EQ(bookOrbit.shelves[2], pages::kDefaultBottomShelf);
+  EXPECT_EQ(bookOrbit.widgets[3], Widget::Shelf);
+  EXPECT_EQ(bookOrbit.shelves[3], pages::kDefaultTopShelf);
+
+  const pages::Page year = pages::defaultPage(Template::MyYear, {true, false, false});
+  EXPECT_EQ(year.layout, Layout::MyYear);
+  EXPECT_EQ(year.widgets[0], Widget::Year);
+
+  // My books: the highlight of the day across the top, or the unread books without one.
+  EXPECT_EQ(pages::defaultPage(Template::MyBooks, {true, false, true}).widgets[0], Widget::Highlight);
+  const pages::Page books = pages::defaultPage(Template::MyBooks, {true, false, false});
+  EXPECT_EQ(books.layout, Layout::MyBooks);
+  EXPECT_EQ(books.widgets[0], Widget::ToReadPile);
+
   const pages::Page empty = pages::defaultPage(Template::Empty, {});
   EXPECT_EQ(empty.layout, Layout::Mosaic);
   EXPECT_EQ(widgetCount(empty), 0);
 }
 
-TEST_F(BookOrbitHomePagesTest, NoFileLeavesTheDefaultThreePages) {
+TEST_F(BookOrbitHomePagesTest, NoFileLeavesTheDefaultFourPages) {
   pages::Config config;
   config.pageCount = 5;
   config.pages[0].flags = pages::PAGE_CUSTOM;
   EXPECT_FALSE(pages::load(config));
-  EXPECT_EQ(config.pageCount, 3);
+  EXPECT_EQ(config.pageCount, 4);
   EXPECT_EQ(config.pages[0].origin, Template::Home);
-  EXPECT_EQ(config.pages[1].origin, Template::Library);
-  EXPECT_EQ(config.pages[2].origin, Template::Stats);
+  EXPECT_EQ(config.pages[1].origin, Template::BookOrbit);
+  EXPECT_EQ(config.pages[2].origin, Template::MyYear);
+  EXPECT_EQ(config.pages[3].origin, Template::MyBooks);
   for (const pages::PageEntry& entry : config.pages) EXPECT_EQ(entry.flags, 0);
-  EXPECT_EQ(pages::shownPage(config, 0, {}).layout, Layout::Home);
-  EXPECT_EQ(pages::shownPage(config, 1, {}).layout, Layout::Library);
+  EXPECT_EQ(pages::shownPage(config, 0, {}).layout, Layout::NowReading);
+  EXPECT_EQ(pages::shownPage(config, 1, {}).layout, Layout::BookOrbit);
+  EXPECT_EQ(pages::shownPage(config, 3, {}).layout, Layout::MyBooks);
 }
 
 TEST_F(BookOrbitHomePagesTest, SavedPagesComeBack) {
@@ -189,10 +215,10 @@ TEST_F(BookOrbitHomePagesTest, SavedPagesComeBack) {
 
   pages::Config loaded;
   ASSERT_TRUE(pages::load(loaded));
-  ASSERT_EQ(loaded.pageCount, 4);
+  ASSERT_EQ(loaded.pageCount, 5);
   EXPECT_EQ(loaded.pages[0].flags, 0);
   EXPECT_EQ(loaded.pages[1].flags, pages::PAGE_CUSTOM);
-  EXPECT_EQ(loaded.pages[1].origin, Template::Library);
+  EXPECT_EQ(loaded.pages[1].origin, Template::BookOrbit);
   const pages::Page shown = pages::shownPage(loaded, 1, {});
   EXPECT_EQ(shown.layout, Layout::Compact);
   EXPECT_EQ(std::memcmp(shown.widgets, library.widgets, sizeof(shown.widgets)), 0);
@@ -208,9 +234,10 @@ TEST_F(BookOrbitHomePagesTest, SavedPagesComeBack) {
   EXPECT_TRUE(pages::layoutInUse(loaded, 2));
   EXPECT_STREQ(loaded.layouts[2].name, "Big and small");
   EXPECT_STREQ(loaded.layouts[0].name, "");
-  // The other pages keep their defaults; Stats moved along to make room.
-  EXPECT_EQ(pages::shownPage(loaded, 0, {}).layout, Layout::Home);
-  EXPECT_EQ(loaded.pages[2].origin, Template::Stats);
+  // The other pages keep their defaults; My books moved along to make room.
+  EXPECT_EQ(pages::shownPage(loaded, 0, {}).layout, Layout::NowReading);
+  EXPECT_EQ(loaded.pages[2].origin, Template::MyYear);
+  EXPECT_EQ(loaded.pages[4].origin, Template::MyBooks);
 }
 
 TEST_F(BookOrbitHomePagesTest, UnknownWidgetsKeepThatPageToItsDefault) {
@@ -230,7 +257,7 @@ TEST_F(BookOrbitHomePagesTest, UnknownWidgetsKeepThatPageToItsDefault) {
   ASSERT_TRUE(pages::load(loaded));
   EXPECT_EQ(loaded.pages[0].flags, pages::PAGE_CUSTOM);
   EXPECT_EQ(loaded.pages[1].flags, 0);
-  EXPECT_EQ(loaded.pages[1].origin, Template::Library);
+  EXPECT_EQ(loaded.pages[1].origin, Template::BookOrbit);
   EXPECT_EQ(loaded.pages[2].flags, pages::PAGE_CUSTOM);
 }
 
@@ -275,7 +302,7 @@ TEST_F(BookOrbitHomePagesTest, ALayoutDrawnWrongIsFreedWithItsPages) {
   ASSERT_TRUE(pages::load(loaded));
   EXPECT_EQ(pages::slotCount(loaded, pages::customLayout(0)), 0);
   EXPECT_EQ(loaded.pages[1].flags, 0);
-  EXPECT_EQ(pages::shownPage(loaded, 1, {}).layout, Layout::Library);
+  EXPECT_EQ(pages::shownPage(loaded, 1, {}).layout, Layout::BookOrbit);
 }
 
 TEST_F(BookOrbitHomePagesTest, UnknownTemplatesBecomeEmptyPages) {
@@ -291,9 +318,10 @@ TEST_F(BookOrbitHomePagesTest, UnknownTemplatesBecomeEmptyPages) {
   pages::Config loaded;
   ASSERT_TRUE(pages::load(loaded));
   EXPECT_EQ(loaded.pages[0].origin, Template::Home);
-  EXPECT_EQ(loaded.pages[1].origin, Template::Library);
+  EXPECT_EQ(loaded.pages[1].origin, Template::BookOrbit);
   EXPECT_EQ(loaded.pages[2].origin, Template::Empty);
   EXPECT_EQ(loaded.pages[3].origin, Template::Empty);
+  EXPECT_EQ(loaded.pages[4].origin, Template::MyBooks);
 }
 
 TEST_F(BookOrbitHomePagesTest, OtherVersionsAndPageCountsAreIgnored) {
@@ -314,7 +342,7 @@ TEST_F(BookOrbitHomePagesTest, OtherVersionsAndPageCountsAreIgnored) {
     bytes[kHeader] = count;
     Storage.put(kPath, bytes);
     EXPECT_FALSE(pages::load(loaded)) << "page count " << static_cast<int>(count);
-    EXPECT_EQ(loaded.pageCount, 3);
+    EXPECT_EQ(loaded.pageCount, 4);
   }
 
   Storage.put(kPath, std::vector<uint8_t>(saved.begin(), saved.begin() + 20));
@@ -325,23 +353,22 @@ TEST_F(BookOrbitHomePagesTest, PagesComeAndGoAfterHome) {
   pages::Config config;
   EXPECT_FALSE(pages::insertPage(config, 0, Template::Empty, "First"));  // Home stays first
   EXPECT_FALSE(pages::insertPage(config, 1, Template::Home, "Second home"));
-  EXPECT_FALSE(pages::insertPage(config, 4, Template::Empty, "Past the end"));
+  EXPECT_FALSE(pages::insertPage(config, 5, Template::Empty, "Past the end"));
   ASSERT_TRUE(pages::insertPage(config, 1, Template::Stats, "Numbers"));
-  ASSERT_TRUE(pages::insertPage(config, 4, Template::Empty, "Last"));
   EXPECT_EQ(config.pageCount, pages::kMaxPages);
   EXPECT_FALSE(pages::insertPage(config, 2, Template::Empty, "Sixth"));
   EXPECT_EQ(config.pages[1].origin, Template::Stats);
   EXPECT_STREQ(config.pages[1].name, "Numbers");
-  EXPECT_EQ(config.pages[2].origin, Template::Library);
-  EXPECT_EQ(config.pages[3].origin, Template::Stats);
-  EXPECT_STREQ(config.pages[4].name, "Last");
+  EXPECT_EQ(config.pages[2].origin, Template::BookOrbit);
+  EXPECT_EQ(config.pages[3].origin, Template::MyYear);
+  EXPECT_EQ(config.pages[4].origin, Template::MyBooks);
 
   EXPECT_FALSE(pages::removePage(config, 0));
   EXPECT_FALSE(pages::removePage(config, pages::kMaxPages));
   ASSERT_TRUE(pages::removePage(config, 2));
   EXPECT_EQ(config.pageCount, 4);
-  EXPECT_EQ(config.pages[2].origin, Template::Stats);
-  EXPECT_STREQ(config.pages[3].name, "Last");
+  EXPECT_EQ(config.pages[2].origin, Template::MyYear);
+  EXPECT_EQ(config.pages[3].origin, Template::MyBooks);
   EXPECT_EQ(config.pages[4].origin, Template::Empty);
   EXPECT_STREQ(config.pages[4].name, "");
 
@@ -354,7 +381,6 @@ TEST_F(BookOrbitHomePagesTest, PagesComeAndGoAfterHome) {
 TEST_F(BookOrbitHomePagesTest, PagesMoveAfterHome) {
   pages::Config config;
   ASSERT_TRUE(pages::insertPage(config, 3, Template::Empty, "Weekend"));
-  ASSERT_TRUE(pages::insertPage(config, 4, Template::Empty, "Notes"));
   const auto order = [&config] {
     std::vector<Template> out;
     for (int i = 0; i < config.pageCount; i++) out.push_back(config.pages[i].origin);
@@ -362,13 +388,13 @@ TEST_F(BookOrbitHomePagesTest, PagesMoveAfterHome) {
   };
   // Right: the pages between shift left by one.
   ASSERT_TRUE(pages::movePage(config, 1, 3));
-  EXPECT_EQ(order(), (std::vector<Template>{Template::Home, Template::Stats, Template::Empty, Template::Library,
-                                            Template::Empty}));
+  EXPECT_EQ(order(), (std::vector<Template>{Template::Home, Template::MyYear, Template::Empty, Template::BookOrbit,
+                                            Template::MyBooks}));
   EXPECT_STREQ(config.pages[2].name, "Weekend");
   // Left, to the first place after Home.
   ASSERT_TRUE(pages::movePage(config, 4, 1));
-  EXPECT_STREQ(config.pages[1].name, "Notes");
-  EXPECT_EQ(config.pages[2].origin, Template::Stats);
+  EXPECT_EQ(config.pages[1].origin, Template::MyBooks);
+  EXPECT_EQ(config.pages[2].origin, Template::MyYear);
   EXPECT_STREQ(config.pages[3].name, "Weekend");
 
   EXPECT_FALSE(pages::movePage(config, 0, 2));  // Home stays first
@@ -378,7 +404,7 @@ TEST_F(BookOrbitHomePagesTest, PagesMoveAfterHome) {
   EXPECT_EQ(config.pageCount, 5);
 }
 
-TEST_F(BookOrbitHomePagesTest, DefaultsAreTheThreePagesWithoutALayout) {
+TEST_F(BookOrbitHomePagesTest, DefaultsAreTheFourPagesWithoutALayout) {
   pages::Config config;
   EXPECT_TRUE(pages::isDefault(config));
   pages::renamePage(config, 2, "Numbers");
@@ -520,7 +546,7 @@ TEST_F(BookOrbitHomePagesTest, TheEditorGoesThroughTheCustomLayoutsInUse) {
   ASSERT_TRUE(pages::placeTile(config.layouts[1], Slot{0, 0, 4, 2}));
   ASSERT_TRUE(pages::placeTile(config.layouts[3], Slot{0, 0, 2, 1}));
   EXPECT_EQ(pages::layoutCount(config), kBuiltIn + 2);
-  EXPECT_EQ(pages::layoutPosition(config, Layout::Compact), kBuiltIn - 1);
+  EXPECT_EQ(pages::layoutPosition(config, Layout::MyBooks), kBuiltIn - 1);
   EXPECT_EQ(pages::layoutPosition(config, pages::customLayout(1)), kBuiltIn);
   EXPECT_EQ(pages::layoutPosition(config, pages::customLayout(3)), kBuiltIn + 1);
   EXPECT_EQ(pages::layoutAtPosition(config, kBuiltIn + 1), pages::customLayout(3));

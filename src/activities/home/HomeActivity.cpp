@@ -801,7 +801,9 @@ static_assert(kPickerCount == static_cast<int>(BookOrbitHomePages::Widget::Count
 
 // What a new page starts from, in the order the list offers them.
 constexpr BookOrbitHomePages::Template kNewPageTemplates[] = {
-    BookOrbitHomePages::Template::Empty, BookOrbitHomePages::Template::Library, BookOrbitHomePages::Template::Stats};
+    BookOrbitHomePages::Template::Empty,   BookOrbitHomePages::Template::BookOrbit,
+    BookOrbitHomePages::Template::MyYear,  BookOrbitHomePages::Template::MyBooks,
+    BookOrbitHomePages::Template::Library, BookOrbitHomePages::Template::Stats};
 constexpr int kNewPageTemplateCount = static_cast<int>(sizeof(kNewPageTemplates) / sizeof(kNewPageTemplates[0]));
 
 // The tile sizes a layout's cell takes, as the widgets draw them.
@@ -1106,9 +1108,7 @@ void HomeActivity::openBookOrbitNewPage() {
   for (const BookOrbitHomePages::Template origin : kNewPageTemplates) {
     if (!bookOrbitUi->templateShown(origin)) continue;
     templates[static_cast<size_t>(count)] = origin;
-    labels[static_cast<size_t>(count++)] = origin == BookOrbitHomePages::Template::Library ? tr(STR_LIBRARY)
-                                           : origin == BookOrbitHomePages::Template::Stats ? tr(STR_HOME_STATS)
-                                                                                           : tr(STR_HOME_EMPTY_PAGE);
+    labels[static_cast<size_t>(count++)] = I18N.get(BookOrbitHomeText::templateName(origin));
   }
   quickActionsPopup.show(tr(STR_HOME_NEW_PAGE), labels.data(), count, 0, [this, templates](const int index) {
     pendingPageTemplate = templates[static_cast<size_t>(index)];

@@ -1,11 +1,12 @@
 # BookOrbit Home
 
 **BookOrbit Home** is the Home screen: pages of tiles, modeled on BookOrbit's
-own dashboard. Out of the box it has three pages: **Home**, **Library** and
-**Statistics**. Every page can be rearranged. You can add pages, draw your own layouts,
+own dashboard. Out of the box it has four pages, each about one thing: **Home** (the
+book you are reading), **BookOrbit**, **My year** and **My books**. Every page can be
+rearranged. You can add pages, draw your own layouts,
 and pick what each tile shows, either on the reader or from the web portal.
 
-![The three default pages on an Xteink X4: Home, Library and Statistics](images/bookorbit-home/overview.png)
+![The four default pages on an Xteink X4 Classic: Home, BookOrbit, My year and My books](images/bookorbit-home/overview.png)
 
 _Screenshots taken in the simulator, with invented books, covers and reading data._
 
@@ -44,31 +45,37 @@ the current book, so a single press resumes reading.
 
 ## The default pages
 
-- **Home** shows:
+- **Home** is about the book you are reading:
   - the current book, with its chapter, progress and time left;
-  - your streak and this week's reading;
-  - your yearly goal;
-  - the BookOrbit tile, which refreshes everything;
-  - the other books you are reading, on this device or another one.
-- **Library** shows:
-  - the catalog's Discover and Recently Added shelves;
-  - links to the catalog, its authors and its series;
-  - what is on the card: how many books, how many came from BookOrbit, and how full the
-    card is.
+  - its Book stats beside the other books you are reading;
+  - its series: where the book stands in it, and the books you have read;
+  - when you will finish it, its dog-ears, and how long you read today.
+- **BookOrbit** is about what the server brings:
+  - when the reader last synced (select it to sync) and the reader's own update;
+  - the Just downloaded shelf (Recently added on the other readers), then Discover. The
+    shelves are the two **BookOrbit Sync > Home** chose, bottom one first;
+  - what Download Missing Books did in its last sleep sync.
 
   A book that is not on the card yet downloads when you select its cover, then Home
   comes back. The page needs a BookOrbit account and appears after the first sync.
-- **Statistics** shows:
+- **My year** is about your reading over the year:
   - a year of reading, one square a day;
-  - when you will finish the current book;
-  - when and on which days you read;
-  - your all-time records;
-  - the next badge and the highlight of the day.
+  - what time of day you read, and your streak;
+  - the books finished this year, and the books you read most;
+  - this month's reading, and on which days of the week you read.
 
   The page is hidden while **Track Reading Stats** is off.
+- **My books** is about the books on the card:
+  - the highlight of the day, in a big box (the books never opened, without an account);
+  - a book picked for you, and the words you looked up;
+  - how many books are on the card and how full it is, with your ratings under it;
+  - the books gathering dust.
 
 Without reading statistics, Home shows the current book, the BookOrbit tile, the other
 books you are reading and what is on the card instead.
+
+The **Library** and **Statistics** pages of the first releases are still there: add
+them with **Add a page**.
 
 ## Customizing on the reader
 
@@ -82,7 +89,7 @@ there are left out. For example, Home cannot be renamed, moved or deleted.
 
 1. Choose **Customize > Edit this page**. The page stays in view, with a frame around
    each slot. The layout's name and number show at the top.
-2. **Left** and **Right** go through the layouts: the eleven built-in ones, then yours.
+2. **Left** and **Right** go through the layouts: the fifteen built-in ones, then yours.
    On touch devices, tap the arrows at the bottom.
 3. **Up** and **Down** select a slot. **Confirm** (or a tap) opens the widget list. Pick a
    widget, or **Empty** to leave the slot blank.
@@ -111,15 +118,15 @@ syncs straight away.
 ### Adding, renaming, moving and deleting pages
 
 - **Add a page** puts a new page after the one on screen, up to five pages in all. It
-  can start empty (it then opens in the editor), or like the original Library or
-  Statistics page. The keyboard names it first; **Back** on the keyboard adds nothing.
+  can start empty (it then opens in the editor), or like one of the default pages
+  (BookOrbit, My year, My books) or the Library or Statistics page of the first releases. The keyboard names it first; **Back** on the keyboard adds nothing.
 - **Rename this page** opens the keyboard on the page's name. Clear the name to go back
   to the default one, which follows the reader's language.
 - **Move this page left** / **Move this page right** put the page before or after the
   next page you can see. Customize then opens again on the same choice, so pressing
   **Confirm** again moves the page one more step. Home always stays first.
 - **Delete this page** removes the page once you confirm (Cancel is selected first). A
-  deleted Library or Statistics page can come back with **Add a page**.
+  deleted BookOrbit, My year or My books page can come back with **Add a page**.
 
 Two pages cannot have the same name, whatever the case of the letters. A name another
 page already has gets a number: a second "Library" becomes "Library 2". An unnamed empty
@@ -143,7 +150,7 @@ which starts from the layout of the page on screen.
 
 A tile can start on any column it fits from, so a row can hold a 1×1, a 2×1 and another
 1×1. Cells can stay empty, and a layout holds up to 16 tiles. Your layouts come after the
-eleven built-in ones in **Edit this page**. If you change a layout that pages use, those
+fifteen built-in ones in **Edit this page**. If you change a layout that pages use, those
 pages lose the widgets of the slots it no longer has.
 
 Selecting one of your layouts in **Layouts** offers:
@@ -156,7 +163,7 @@ Selecting one of your layouts in **Layouts** offers:
 
 ### Restoring the default pages
 
-**Customize > Restore the default pages** brings back Home, Library and Statistics as
+**Customize > Restore the default pages** brings back Home, BookOrbit, My year and My books as
 they first were, and deletes your layouts. It asks first, with Cancel selected, and only
 shows once something has changed.
 
@@ -195,7 +202,7 @@ preview drawn by the reader itself.
 Nothing changes on the reader until you press **Save**, which writes every page and layout
 at once. Home shows them the next time it opens.
 
-**Restore defaults**, next to Save, puts the editor back to the default three pages
+**Restore defaults**, next to Save, puts the editor back to the default four pages
 without your layouts. Save to keep that.
 
 A name another page or layout already has turns its field red, and the message says
@@ -204,10 +211,12 @@ draws the page, so you can try names out.
 
 ## Layouts
 
-Eleven layouts come with the theme. The first three are those of the default pages.
-**Statistics, wide** is the Statistics layout without the badge slot.
+Fifteen layouts come with the theme. The first eleven are below: the first three are
+those of the first releases' pages, and **Statistics, wide** is the Statistics layout
+without the badge slot. The last four, **Now reading**, **BookOrbit**, **My year** and
+**My books**, are those of the default pages, as the picture at the top shows them.
 
-![The eleven built-in layouts: Home, Library, Statistics, Reading, Statistics wide, Mosaic, Dashboard, Magazine, Columns, Bands and Compact](images/bookorbit-home/layouts.png)
+![The first eleven built-in layouts: Home, Library, Statistics, Reading, Statistics wide, Mosaic, Dashboard, Magazine, Columns, Bands and Compact](images/bookorbit-home/layouts.png)
 
 ## Widgets
 
@@ -316,9 +325,10 @@ Deleting that file has the same effect as **Restore the default pages**. See
 
 ## Troubleshooting
 
-- **The Library page is missing.** It needs a BookOrbit account and a first sync: select
-  the BookOrbit tile on Home.
-- **The Statistics page is missing.** Turn on **Track Reading Stats**.
+- **The BookOrbit or Library page is missing.** It needs a BookOrbit account and a first
+  sync: put the reader to sleep with **Sync on Sleep** on, or select a BookOrbit tile on
+  another page.
+- **The My year or Statistics page is missing.** Turn on **Track Reading Stats**.
 - **A shelf shows no covers.** The shelf has not been fetched yet. Select the BookOrbit
   tile, or wait for the next Sync on Sleep.
 - **A collection or SmartScope is not in the list.** Use **Refresh lists**, at the end of

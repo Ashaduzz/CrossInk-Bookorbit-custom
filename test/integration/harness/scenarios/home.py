@@ -47,6 +47,13 @@ HOME_LAYOUT_MOSAIC = 5
 HOME_FIRST_CUSTOM_LAYOUT = 0x80
 HOME_WIDGET = {"current_book": 1, "also_reading": 2, "streak": 3, "week": 4, "goal": 5, "year": 7, "shelf": 14,
                "bookorbit": 19}
+# The default pages: Home, BookOrbit, My year and My books (BookOrbitHomePages::Template).
+HOME_DEFAULT_TEMPLATES = [0, 4, 5, 6]
+HOME_BUILT_IN_LAYOUTS = 15
+# The Home page the firmware showed before its four themed pages: the BookOrbit tile is its
+# second stop without books, where HOME_TILE_SYNC selects it.
+CLASSIC_HOME = (HOME_LAYOUT_HOME, [HOME_WIDGET[name] for name in
+                                   ("current_book", "streak", "week", "goal", "bookorbit", "also_reading")])
 # A Shelf slot past the six: the Library page's top and bottom shelves, from bookorbit.json.
 HOME_DEFAULT_TOP_SHELF = HOME_PAGE_SHELVES
 HOME_DEFAULT_BOTTOM_SHELF = HOME_PAGE_SHELVES + 1
@@ -116,8 +123,10 @@ def read_home_custom_layout_names(fs: SimFs) -> list[str]:
 
 
 def write_home_pages(fs: SimFs, pages: dict[int, tuple[int, list[int | tuple[int, int]]]]) -> None:
-    """Saves the default three pages, those given by index customised. A slot is a widget,
-    or a (widget, shelf) pair for a Shelf."""
+    """Saves Home, Library and Stats, the pages the firmware first had, those given by index
+    customised. Home not given is CLASSIC_HOME, the BookOrbit tile HOME_TILE_SYNC selects. A
+    slot is a widget, or a (widget, shelf) pair for a Shelf."""
+    pages = {0: CLASSIC_HOME, **pages}
     payload = bytes([3])
     templates = [HOME_TEMPLATE["home"], HOME_TEMPLATE["library"], HOME_TEMPLATE["stats"]]
     for index in range(HOME_MAX_PAGES):
@@ -130,6 +139,12 @@ def write_home_pages(fs: SimFs, pages: dict[int, tuple[int, list[int | tuple[int
     payload += bytes(HOME_PAGE_SHELVES * HOME_SHELF_SOURCE.size + HOME_CUSTOM_LAYOUTS * HOME_LAYOUT_RECORD)
     header = struct.pack("<IHH", HOME_PAGES_MAGIC, HOME_PAGES_VERSION, len(payload))
     (fs.crosspoint / "bookorbit_home_pages.bin").write_bytes(header + payload)
+
+
+def write_classic_pages(fs: SimFs) -> None:
+    """CLASSIC_HOME, then the Library and Stats pages: the BookOrbit tile HOME_TILE_SYNC
+    selects, and the Library page on its right."""
+    write_home_pages(fs, {})
 
 
 def write_home_page_list(fs: SimFs, pages: list[tuple[str, str]],
@@ -197,6 +212,7 @@ def scenario_home_theme_refresh() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings()
         assert home_snapshot_header(fs) is None
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
         covers = fs.crosspoint / "bookorbit_home"
@@ -225,10 +241,11 @@ TO_CUSTOMIZE = ["3000:BACK:120", "4000:UP:120", "4600:UP:120", "6000:CONFIRM:120
 
 def scenario_home_customize_page() -> None:
     """Menu > Customize > Edit this page: the next layout and another widget in the second
-    slot, saved by Back; then Reset this page brings today's Home back."""
+    slot, saved by Back; then Reset this page brings the default Home back."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         edit = [*TO_CUSTOMIZE, "7600:CONFIRM:120",  # Edit this page
                 "9600:RIGHT:120",  # Home's layout, then Library's
                 "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets, Streak chosen
@@ -268,6 +285,7 @@ def scenario_home_pages_and_layouts() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_home_page_list(fs, [("home", ""), ("library", ""), ("stats", "")])
         # Add a page > Empty page; the keyboard's OK (Up, then Left from the first key)
         # keeps "Page 2"; the editor opens on it: the current book in its first slot.
         add = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", ("CONFIRM", 400),
@@ -298,11 +316,11 @@ def scenario_home_pages_and_layouts() -> None:
         assert layouts[0][:2] == [(0, 0, 1, 1), (2, 0, 2, 2)], layouts[0]
         assert not any(layouts[1:]), layouts
 
-        # Edit this page: six layouts on from the mosaic, Custom 1 follows Compact. Then
+        # Edit this page: ten layouts on from the mosaic, Custom 1 follows My books. Then
         # deleting Custom 1 (Layouts, the seventh choice of the page's Customize; Delete
         # this layout comes after Edit its tiles and Rename this layout) is refused.
         apply = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("CONFIRM", 600),
-                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
+                      ("RIGHT", 1000), *["RIGHT"] * 9, ("BACK", 600),
                       ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                       "CONFIRM",
                       ("CONFIRM", 400), ("DOWN", 400), "DOWN", "CONFIRM", ("CONFIRM", 400))
@@ -330,7 +348,7 @@ def scenario_home_pages_and_layouts() -> None:
 def scenario_home_move_rename_restore() -> None:
     """Customize moves the page on screen past the next one and opens again on the move,
     so Confirm moves it on; renames a layout, numbering a name another layout has; and
-    restores the default three pages, once confirmed, without the layouts."""
+    restores the default four pages, once confirmed, without the layouts."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
@@ -365,7 +383,7 @@ def scenario_home_move_rename_restore() -> None:
         assert "Restoring the default Home pages" in output, "the default pages were not restored"
         entries = read_home_page_entries(fs)
         assert [(e["template"], e["flags"], e["name"]) for e in entries] == \
-            [(HOME_TEMPLATE[t], 0, "") for t in ("home", "library", "stats")], entries
+            [(t, 0, "") for t in HOME_DEFAULT_TEMPLATES], entries
         assert not any(read_home_custom_layouts(fs)), read_home_custom_layouts(fs)
 
 
@@ -395,8 +413,8 @@ def scenario_home_portal_pages() -> None:
             with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
                 offered = json.load(response)
             assert offered["preview"], offered
-            assert [p["template"] for p in offered["pages"]] == [0, 1, 2], offered["pages"]
-            assert len(offered["builtIn"]) == 11 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
+            assert [p["template"] for p in offered["pages"]] == HOME_DEFAULT_TEMPLATES, offered["pages"]
+            assert len(offered["builtIn"]) == HOME_BUILT_IN_LAYOUTS and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
             assert HOME_WIDGET["shelf"] not in [w["id"] for w in offered["widgets"]], offered["widgets"]
             assert not offered["refresh"], "a hotspot offers to refresh the lists"
             status, _, reason = post_home_pages(url, {}, "/api/home-pages/refresh-lists")
@@ -481,6 +499,7 @@ def scenario_home_download_returns_home() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
 
@@ -509,6 +528,7 @@ def scenario_home_also_reading_link() -> None:
     reading_total = sim_device(manifest).catalog_page(size=1, format="epub", readStatus="reading")["total"]
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
         assert home_snapshot_continue_total(fs) == reading_total, \
@@ -547,6 +567,7 @@ def scenario_home_shelf_sources() -> None:
         # Each shelf is "kind:id:name"; only a collection or SmartScope has an id and name.
         fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['collection']}:{collection['id']}:{collection['name']}",
                             homeShelfBottom=f"{HOME_SHELF_KIND['want_to_read']}::")
+        write_classic_pages(fs)
 
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         top, bottom = home_snapshot_shelves(fs)
@@ -609,6 +630,7 @@ def scenario_home_year_opens_matching_stats() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         header = home_snapshot_header(fs)
         assert header is not None, "the tile wrote no Home snapshot"

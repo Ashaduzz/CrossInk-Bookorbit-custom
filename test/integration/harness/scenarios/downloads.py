@@ -17,7 +17,7 @@ from server import (FRESH_BOOK, admin_book, delayed, load_seed, request_json, se
 from sim import HOME_TILE_SYNC, LIBRARY, SimFs, needs, run_simulator, sd_card, sleep_sync
 
 from .catalog import TO_ALL_BOOKS
-from .home import home_snapshot_shelves
+from .home import home_snapshot_shelves, write_classic_pages
 from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
 
 # The profiles built with CROSSINK_APP_BACKGROUND_DOWNLOADS and CROSSINK_APP_NEW_BOOKS_SHELF
@@ -105,9 +105,11 @@ def scenario_sleep_sync_downloads_missing_books() -> None:
         # undated books.
         assert read_new_books(fs)[:3] == wanted, f"the Just downloaded list: {read_new_books(fs)}"
         assert read_new_books(fs)[3:] == old_list, f"the older list's books: {read_new_books(fs)}"
+        # The default BookOrbit page's Just downloaded shelf.
         shelves = home_snapshot_shelves(fs)
-        assert shelves[1]["kind"] == SHELF_NEW_ON_READER, f"the bottom shelf is not Just downloaded: {shelves}"
-        assert shelves[1]["ids"] == wanted, f"Just downloaded shows {shelves[1]['ids']}"
+        just_downloaded = [shelf for shelf in shelves if shelf["kind"] == SHELF_NEW_ON_READER]
+        assert just_downloaded, f"no shelf is Just downloaded: {shelves}"
+        assert just_downloaded[0]["ids"] == wanted, f"Just downloaded shows {just_downloaded[0]['ids']}"
 
         # Deleted from the card: it stays deleted.
         fs.path(index[wanted[0]]).unlink()
@@ -188,6 +190,7 @@ def scenario_home_shelf_background_download() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         shelves = home_snapshot_shelves(fs)
         first = shelves[0]["ids"][0]

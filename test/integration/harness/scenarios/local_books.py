@@ -12,6 +12,8 @@ from server import load_seed, sim_device
 from sim import (HOME_TILE_SYNC, LIBRARY, TO_ALL_BOOKS, SimFs, file_transfer_portal,
                  portal_request, run_simulator, sd_card, sleep_sync)
 
+from .home import write_classic_pages
+
 
 def seed_nested_books(fs: SimFs, count: int) -> list[tuple[int, str, int]]:
     """Copies `count` library EPUBs into series folders under the download folder, where
@@ -177,6 +179,7 @@ def scenario_home_refresh_device_scan() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings()
         copies = [fs.place(LIBRARY / book["file"], f"/Inbox/{name}") for name in ("copied.epub", "copied (1).epub")]
+        write_classic_pages(fs)
 
         output = run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=25)
         assert "Device scan: asked=2 matched=2 moved=1 duplicates=1 remembered=0" in output, \

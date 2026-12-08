@@ -41,10 +41,12 @@ const char* shelfTitle(const BookOrbitHomeShelfSource& source);
 
 // What the Customize screens call a built-in layout and a widget.
 StrId layoutName(BookOrbitHomePages::Layout layout);
+// A page's name until it is named; Empty is "Empty page", which its page never shows.
+StrId templateName(BookOrbitHomePages::Template origin);
 StrId widgetName(BookOrbitHomePages::Widget widget);
 
-// A page's name as its title shows it: Home's, its own, or its template's (Library,
-// Statistics, or "Page" and its number).
+// A page's name as its title shows it: Home's, its own, or its template's (BookOrbit,
+// My year, My books, Library, Statistics, or "Page" and its number).
 void formatPageName(const BookOrbitHomePages::Config& config, int page, char* out, size_t outSize);
 // A layout's name: a built-in one's, or a custom one's own or "Custom" and its number.
 void formatLayoutName(const BookOrbitHomePages::Config& config, BookOrbitHomePages::Layout layout, char* out,

@@ -37,12 +37,32 @@ void RatingsSummaryWidget::draw(const BookOrbitHomePageContext& context, const B
   const Size size = at.size();
   if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_stars_24, average, nullptr, rated);
 
-  tiles.drawTileHeader(tile, tr(STR_HOME_RATINGS_SUMMARY), &icon_home_stars_24);
   if (ratings.rated == 0) {
+    tiles.drawTileHeader(tile, tr(STR_HOME_RATINGS_SUMMARY), &icon_home_stars_24);
     return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_NO_RATINGS), tile.width - 2 * kPad);
   }
-  char averageLabel[32];
-  snprintf(averageLabel, sizeof(averageLabel), tr(STR_HOME_AVERAGE_FORMAT), average);
+  // The average takes the icon's place at the header's right, and the title the room left.
+  // A narrow tile tries a shorter title, then the bare number: "Ratings  4.3 average".
+  char fullAverage[32];
+  snprintf(fullAverage, sizeof(fullAverage), tr(STR_HOME_AVERAGE_FORMAT), average);
+  const char* const titles[] = {tr(STR_HOME_RATINGS_SUMMARY), tr(STR_HOME_RATINGS)};
+  const char* const averages[] = {fullAverage, average};
+  const char* title = titles[1];
+  const char* averageLabel = averages[1];
+  for (int i = 0; i < 4; i++) {
+    const char* tryTitle = titles[i / 2];
+    const char* tryAverage = averages[i % 2];
+    const int width = context.renderer.getTextWidth(UI_10_FONT_ID, tryTitle, EpdFontFamily::BOLD) +
+                      context.renderer.getTextWidth(UI_10_FONT_ID, tryAverage, EpdFontFamily::BOLD) + 3 * kPad;
+    if (width <= tile.width) {
+      title = tryTitle;
+      averageLabel = tryAverage;
+      break;
+    }
+  }
+  const int averageWidth = context.renderer.getTextWidth(UI_10_FONT_ID, averageLabel, EpdFontFamily::BOLD);
+  tiles.drawTileFrame(tile);
+  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 7, title, tile.width - 3 * kPad - averageWidth, true);
   tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 7, averageLabel, true);
 
   // One bar a star, 1 to 5.

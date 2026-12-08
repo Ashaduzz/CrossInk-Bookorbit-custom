@@ -86,6 +86,10 @@ enum class Layout : uint8_t {
   Columns = 8,
   Bands = 9,
   Compact = 10,
+  NowReading = 11,  // the default pages since the four themed ones
+  BookOrbit = 12,
+  MyYear = 13,
+  MyBooks = 14,
   Count
 };
 constexpr uint8_t kFirstCustomLayout = 0x80;
@@ -95,8 +99,18 @@ Layout customLayout(int index);
 int customLayoutIndex(Layout layout);
 
 // What a page started as: its default screen, and what Reset brings back. Home is the
-// first page's, and only its. Saved by number: append only.
-enum class Template : uint8_t { Home = 0, Library = 1, Stats = 2, Empty = 3, Count };
+// first page's, and only its. Saved by number: append only. The default pages are Home,
+// BookOrbit, My year and My books; Library and Stats stay offered for a new page.
+enum class Template : uint8_t {
+  Home = 0,
+  Library = 1,
+  Stats = 2,
+  Empty = 3,
+  BookOrbit = 4,
+  MyYear = 5,
+  MyBooks = 6,
+  Count
+};
 
 // A rectangle of cells inside the grid, starting on any column it fits from.
 struct Slot {
@@ -134,22 +148,23 @@ struct PageEntry {
   Page page;                  // what the page shows once PAGE_CUSTOM
 };
 
-// About 1 KB. Starts as the default three pages, as clear() leaves it.
+// About 1 KB. Starts as the default four pages, as clear() leaves it.
 struct Config {
   Config() {
     pages[0].origin = Template::Home;
-    pages[1].origin = Template::Library;
-    pages[2].origin = Template::Stats;
+    pages[1].origin = Template::BookOrbit;
+    pages[2].origin = Template::MyYear;
+    pages[3].origin = Template::MyBooks;
   }
 
-  uint8_t pageCount = 3;
+  uint8_t pageCount = 4;
   PageEntry pages[kMaxPages];
   // The customised pages' shelves. An entry no saved Shelf slot names is free.
   BookOrbitHomeShelfSource shelves[kMaxShelves] = {};
   CustomLayout layouts[kMaxCustomLayouts] = {};
 };
 
-// Back to the default three pages, no layout drawn.
+// Back to the default four pages, no layout drawn.
 void clear(Config& config);
 
 // A layout's slots, in reading order. None for an unknown layout or a free custom one.
@@ -200,14 +215,14 @@ bool removePage(Config& config, int page);
 // Takes the page out and puts it back at that index, the pages between shifting by one.
 // Home stays first.
 bool movePage(Config& config, int from, int to);
-// The default three pages, none renamed or customised, and no layout drawn.
+// The default four pages, none renamed or customised, and no layout drawn.
 bool isDefault(const Config& config);
 
 // Whether two names read the same: ASCII letters match whatever their case.
 bool sameName(const char* a, const char* b);
 
 // Reads the saved pages. False without a file or with an unreadable one, which leaves
-// the default three pages.
+// the default four pages.
 bool load(Config& out);
 bool save(const Config& config);
 

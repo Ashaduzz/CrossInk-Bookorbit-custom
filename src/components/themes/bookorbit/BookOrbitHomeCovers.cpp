@@ -48,9 +48,12 @@ void forSync(const GfxRenderer& renderer, const bool trackedStats, BookOrbitHome
   inputs.stats = trackedStats;
   const BookOrbitHomeLayout::Grid grid = BookOrbitHomeLayout::grid(renderer);
   for (int page = 0; page < config->pageCount; page++) {
-    // A Library page shows once there is a snapshot, which the sync writes; a Stats page
-    // needs tracked reading (BookOrbitHomeUi::pageShown()).
-    if (config->pages[page].origin == BookOrbitHomePages::Template::Stats && !trackedStats) continue;
+    // A Library or BookOrbit page shows once there is a snapshot, which the sync writes; a
+    // Stats or My year page needs tracked reading (BookOrbitHomeUi::pageShown()).
+    const BookOrbitHomePages::Template origin = config->pages[page].origin;
+    const bool statsPage =
+        origin == BookOrbitHomePages::Template::Stats || origin == BookOrbitHomePages::Template::MyYear;
+    if (statsPage && !trackedStats) continue;
     addPage(grid, *config, BookOrbitHomePages::shownPage(*config, page, inputs), out);
   }
 }
