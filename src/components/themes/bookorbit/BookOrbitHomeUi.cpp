@@ -187,15 +187,18 @@ bool BookOrbitHomeUi::pageShown(const int page) const {
   return page >= 0 && page < config.pageCount && templateShown(config.pages[page].origin);
 }
 
-// A Library page needs a snapshot and a Stats page tracked reading, whatever they show.
-// Home and the pages started empty always show.
+// A Library or BookOrbit page needs a snapshot and a Stats or My year page tracked
+// reading, whatever they show. Home, My books and the pages started empty always show.
 bool BookOrbitHomeUi::templateShown(const BookOrbitHomePages::Template origin) const {
   switch (origin) {
     case BookOrbitHomePages::Template::Library:
+    case BookOrbitHomePages::Template::BookOrbit:
       return model.snapshot != nullptr;
     case BookOrbitHomePages::Template::Stats:
+    case BookOrbitHomePages::Template::MyYear:
       return model.showStats;
     case BookOrbitHomePages::Template::Home:
+    case BookOrbitHomePages::Template::MyBooks:
     case BookOrbitHomePages::Template::Empty:
     case BookOrbitHomePages::Template::Count:
       break;
@@ -309,10 +312,8 @@ void BookOrbitHomeUi::pageName(const int page, char* out, const size_t size) con
 }
 
 void BookOrbitHomeUi::newPageName(const BookOrbitHomePages::Template origin, char* out, const size_t size) const {
-  if (origin == BookOrbitHomePages::Template::Library) {
-    snprintf(out, size, "%s", tr(STR_LIBRARY));
-  } else if (origin == BookOrbitHomePages::Template::Stats) {
-    snprintf(out, size, "%s", tr(STR_HOME_STATS));
+  if (origin != BookOrbitHomePages::Template::Empty && origin < BookOrbitHomePages::Template::Count) {
+    snprintf(out, size, "%s", I18N.get(BookOrbitHomeText::templateName(origin)));
   } else {
     snprintf(out, size, tr(STR_HOME_PAGE_NUMBER_FORMAT), pageOnScreen() + 2);
   }

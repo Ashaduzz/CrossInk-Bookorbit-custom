@@ -17,7 +17,7 @@ from server import (FRESH_BOOK, admin_book, delayed, load_seed, request_json, se
 from sim import HOME_TILE_SYNC, LIBRARY, SimFs, needs, run_simulator, sd_card, sleep_sync
 
 from .catalog import TO_ALL_BOOKS
-from .home import home_snapshot_shelves
+from .home import home_snapshot_shelves, write_classic_pages
 from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
 
 # The profiles built with CROSSINK_APP_BACKGROUND_DOWNLOADS and CROSSINK_APP_NEW_BOOKS_SHELF
@@ -188,6 +188,7 @@ def scenario_home_shelf_background_download() -> None:
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
+        write_classic_pages(fs)
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         shelves = home_snapshot_shelves(fs)
         first = shelves[0]["ids"][0]

@@ -122,7 +122,7 @@ class BookOrbitHomeUi final {
   // Moves the page on screen that way; its number then, or -1.
   int movePageOnScreen(int delta);
   bool pagesAreDefault() const { return BookOrbitHomePages::isDefault(config); }
-  // The default three pages again, every layout drawn deleted.
+  // The default four pages again, every layout drawn deleted.
   void restoreDefaults();
   // The page's name, its own or its template's, as its title shows it after Home's.
   void pageName(int page, char* out, size_t size) const;

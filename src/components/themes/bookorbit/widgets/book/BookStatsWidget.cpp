@@ -56,7 +56,8 @@ void BookStatsWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   if (model.data.currentBookProgress >= 0.0f) {
     snprintf(progress, 16, "%d%%", static_cast<int>(model.data.currentBookProgress + 0.5f));
   }
-  snprintf(figures.add(tr(STR_HOME_FINISHED)), 16, "%s", stats->isCompleted ? tr(STR_HOME_YES) : "-");
+  // Lower case like the other labels: "Finished" is the Yearly goal tile's title.
+  snprintf(figures.add(tr(STR_HOME_BOOKS_FINISHED)), 16, "%s", stats->isCompleted ? tr(STR_HOME_YES) : "-");
   drawFigures(context, at, figures);
 }
 

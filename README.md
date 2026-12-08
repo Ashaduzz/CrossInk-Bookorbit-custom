@@ -40,13 +40,16 @@ BookOrbit exposes a KOReader-compatible sync API, so this fork talks to it the s
 
 ## BookOrbit Home
 
-![The BookOrbit Home theme's three pages on an Xteink X4: Home with the current book, streak, week, yearly goal and other books being read; Library with the catalog's Discover and Recently Added shelves and what is on the card; Statistics with a year of reading, a finish date, reading moments, totals and a highlight of the day](docs/images/bookorbit-home/overview.png)
+![The BookOrbit Home theme's four default pages on an Xteink X4 Classic: Home with the current book, its stats, the other books being read and its series; BookOrbit with the sync and update tiles, the Just downloaded and Discover shelves and the downloads; My year with a year of reading, reading moments, the streak, the books finished and read most, this month and the days read; My books with the highlight of the day, a pick, the words looked up, the card, the ratings and the books gathering dust](docs/images/bookorbit-home/overview.png)
 
-Home is three pages of tiles modeled on BookOrbit's own dashboard:
+Home is four pages of tiles modeled on BookOrbit's own dashboard, each about one thing:
 
-- **Home** — the current book with its chapter, progress and time left (Confirm resumes it), your streak, this week's reading, your yearly goal, the BookOrbit tile that refreshes everything, and the other books you are reading, on this device or another one.
-- **Library** — the catalog's Discover and Recently Added shelves, links to the catalog, its authors and its series, and what is on the card: how many books, how many came from BookOrbit, and how full the card is. A book that is not on the card yet downloads from its cover, and Home comes back once it is done.
-- **Statistics** — a year of reading, one square a day, when you will finish the current book, the times and days you read, your all-time totals, the next badge and a highlight of the day.
+- **Home** — the book you are reading, with its chapter, progress and time left (Confirm resumes it), its Book stats beside the other books you are reading, its series, when you will finish it, its dog-ears and today's reading.
+- **BookOrbit** — what the server brings: the sync tile, the reader's update, the Just downloaded and Discover shelves (a book not on the card yet downloads from its cover, and Home comes back once it is done), and what Download Missing Books did.
+- **My year** — a year of reading, one square a day, the times of day and days of the week you read, your streak, the books finished this year, the books read most and this month's reading.
+- **My books** — the highlight of the day in a big box, a book picked for you, the words you looked up, what is on the card, your ratings and the books gathering dust.
+
+The Library and Statistics pages of the first releases are still offered by **Add a page**.
 
 Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account it runs on your own numbers.
 
@@ -56,7 +59,7 @@ Left and Right turn pages, Up and Down move between tiles; on touch devices, swi
 
 **Menu → Customize** changes the page on screen:
 
-- **Edit this page** — pick one of eleven layouts, or one of your own, and the widget of each slot. All forty-two widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
+- **Edit this page** — pick one of fifteen layouts, or one of your own, and the widget of each slot. All forty-two widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
 - **Shelves** — a shelf lists Discover, Recently added, Want to Read, or one of your collections or SmartScopes.
 - **Pages** — add, name, move and delete pages, up to five.
 - **Layouts** — draw up to five of your own, tile by tile on the 4 × 6 grid.

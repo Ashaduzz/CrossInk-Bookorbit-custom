@@ -159,3 +159,7 @@ STR_SLEEP_TIME_READ_FORMAT  # Dashboard sleep screen book rows: reading time
 STR_HOME_BOOK_OF_FORMAT  # Series progress widget: the book being read
 STR_HOME_READING_NOW  # Series progress widget: the book being read
 STR_HOME_LAST_IN_SERIES  # Next in series widget: nothing after it
+STR_HOME_LAYOUT_NOW_READING  # Home: the default Home page's built-in layout
+STR_HOME_MY_YEAR  # Home: default page and layout name
+STR_HOME_MY_BOOKS  # Home: default page and layout name
+STR_HOME_RATINGS  # Home: Ratings summary title in a narrow tile

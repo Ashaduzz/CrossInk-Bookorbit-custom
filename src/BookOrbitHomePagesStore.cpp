@@ -121,6 +121,35 @@ constexpr Slot kSlots[] = {
     {2, 4, 1, 1},
     {3, 4, 1, 1},
     {0, 5, 4, 1},
+    // NowReading: the book, its stats beside the other books, its series and its days
+    {0, 0, 4, 2},
+    {0, 2, 2, 2},
+    {2, 2, 2, 2},
+    {0, 4, 2, 2},
+    {2, 4, 1, 1},
+    {3, 4, 1, 1},
+    {2, 5, 2, 1},
+    // BookOrbit: the sync and the update, two shelves, the downloads
+    {0, 0, 2, 1},
+    {2, 0, 2, 1},
+    {0, 1, 4, 2},
+    {0, 3, 4, 2},
+    {0, 5, 4, 1},
+    // MyYear
+    {0, 0, 4, 2},
+    {0, 2, 2, 1},
+    {2, 2, 2, 1},
+    {0, 3, 2, 2},
+    {2, 3, 2, 2},
+    {0, 5, 2, 1},
+    {2, 5, 2, 1},
+    // MyBooks
+    {0, 0, 4, 2},
+    {0, 2, 2, 2},
+    {2, 2, 2, 2},
+    {0, 4, 2, 1},
+    {2, 4, 2, 2},
+    {0, 5, 2, 1},
 };
 
 struct LayoutSlots {
@@ -128,7 +157,8 @@ struct LayoutSlots {
   uint8_t count;
 };
 constexpr LayoutSlots kLayouts[] = {
-    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14},
+    {0, 6},  {6, 6},  {12, 7},  {19, 4}, {23, 6}, {29, 6}, {35, 8},  {43, 11},
+    {54, 7}, {61, 6}, {67, 14}, {81, 7}, {88, 5}, {93, 7}, {100, 6},
 };
 static_assert(sizeof(kLayouts) / sizeof(kLayouts[0]) == static_cast<size_t>(Layout::Count), "a row per layout");
 static_assert(kLayouts[static_cast<size_t>(Layout::Count) - 1].first +
@@ -305,8 +335,8 @@ void dropUnknown(Config& config) {
 // In place: GCC's ESP32 toolchains fail to compile the assignment of a Config{}
 // temporary, which would also take 1 KB of stack.
 void clear(Config& config) {
-  config.pageCount = 3;
-  constexpr Template kDefaults[kMaxPages] = {Template::Home, Template::Library, Template::Stats, Template::Empty,
+  config.pageCount = 4;
+  constexpr Template kDefaults[kMaxPages] = {Template::Home, Template::BookOrbit, Template::MyYear, Template::MyBooks,
                                              Template::Empty};
   for (int i = 0; i < kMaxPages; i++) resetEntry(config.pages[i], kDefaults[i]);
   std::fill(std::begin(config.shelves), std::end(config.shelves), BookOrbitHomeShelfSource{});
@@ -414,9 +444,29 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
   using W = Widget;
   switch (origin) {
     case Template::Home:
-      if (inputs.stats)
-        return makePage(Layout::Home, {W::CurrentBook, W::Streak, W::Week, W::Goal, W::BookOrbit, W::AlsoReading});
+      // The current book and its stats, the other books, its series and today's reading.
+      if (inputs.stats) {
+        return makePage(Layout::NowReading, {W::CurrentBook, W::BookStats, W::AlsoReading, W::SeriesProgress,
+                                             W::Forecast, W::DogEars, W::Today});
+      }
       return makePage(Layout::Reading, {W::CurrentBook, W::BookOrbit, W::AlsoReading, W::Card});
+    case Template::BookOrbit: {
+      // Shown with a snapshot only: what the server brought, and the reader's own update.
+      Page bookOrbit = makePage(Layout::BookOrbit, {W::BookOrbit, W::UpdateReady, W::Shelf, W::Shelf, W::Downloads});
+      bookOrbit.shelves[2] = kDefaultBottomShelf;  // Just downloaded (Recently added off the X4 Classic)
+      bookOrbit.shelves[3] = kDefaultTopShelf;     // Discover
+      return bookOrbit;
+    }
+    case Template::MyYear:
+      // Shown with tracked reading only.
+      return makePage(Layout::MyYear,
+                      {W::Year, W::TimeOfDay, W::Streak, W::FinishedThisYear, W::MostRead, W::ThisMonth, W::Weekdays});
+    case Template::MyBooks: {
+      // The server's highlight of the day, or the unread books without one.
+      const W top = inputs.highlight ? W::Highlight : W::ToReadPile;
+      return makePage(Layout::MyBooks,
+                      {top, W::PickForMe, W::WordsLookedUp, W::Card, W::GatheringDust, W::RatingsSummary});
+    }
     case Template::Library: {
       Page library = makePage(Layout::Library, {W::Shelf, W::Shelf, W::Catalog, W::Authors, W::Series, W::Card});
       library.shelves[0] = kDefaultTopShelf;
@@ -475,7 +525,7 @@ bool movePage(Config& config, const int from, const int to) {
 }
 
 bool isDefault(const Config& config) {
-  constexpr Template kDefaults[] = {Template::Home, Template::Library, Template::Stats};
+  constexpr Template kDefaults[] = {Template::Home, Template::BookOrbit, Template::MyYear, Template::MyBooks};
   if (static_cast<size_t>(config.pageCount) != std::size(kDefaults)) return false;
   for (int i = 0; i < config.pageCount; i++) {
     const PageEntry& entry = config.pages[i];

@@ -358,8 +358,9 @@ TO_CATALOG = ["5000:BACK", "6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
 # The catalog's root -> All Books, its second row. Its first page looks its books up in the
 # download index.
 TO_ALL_BOOKS = TO_CATALOG + ["11000:DOWN", "13450:CONFIRM"]
-# The BookOrbit Home's tile, the page's second stop without books: Confirm syncs the Home,
-# over two restarts, so such a run can only end on its timeout.
+# The BookOrbit Home's tile, the second stop without books of the Home page the firmware
+# had before its four themed pages (scenarios.home.write_classic_pages): Confirm syncs the
+# Home, over two restarts, so such a run can only end on its timeout.
 HOME_TILE_SYNC = "3000:DOWN:120;4500:CONFIRM:120"
 
 

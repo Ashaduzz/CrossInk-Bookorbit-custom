@@ -33,8 +33,12 @@ namespace {
 namespace Pages = BookOrbitHomePages;
 using Pages::Widget;
 
-constexpr Pages::Template kTemplates[] = {Pages::Template::Home, Pages::Template::Library, Pages::Template::Stats,
-                                          Pages::Template::Empty};
+// In Template order: the page's "template" numbers its entries of "templates" and "defaults".
+constexpr Pages::Template kTemplates[] = {Pages::Template::Home,   Pages::Template::Library,   Pages::Template::Stats,
+                                          Pages::Template::Empty,  Pages::Template::BookOrbit, Pages::Template::MyYear,
+                                          Pages::Template::MyBooks};
+static_assert(sizeof(kTemplates) / sizeof(kTemplates[0]) == static_cast<size_t>(Pages::Template::Count),
+              "every template, in order");
 bool savedFromPortal = false;
 
 void appendNumber(WebJsonWriter& json, const unsigned value) { json.appendUnsigned(value); }
@@ -210,8 +214,8 @@ const char* readPages(JsonVariantConst root, Pages::Config& config, const bool n
     entry.origin = static_cast<Pages::Template>(origin);
     Pages::renamePage(config, index, pageJson["name"] | "");
     if (!(pageJson["custom"] | false)) {
-      // The template's screen: a Library page lists the settings' two shelves.
-      if (entry.origin == Pages::Template::Library &&
+      // The template's screen: a Library or BookOrbit page lists the settings' two shelves.
+      if ((entry.origin == Pages::Template::Library || entry.origin == Pages::Template::BookOrbit) &&
           (!shelves.count(BookOrbitHomeCovers::shelfSource(config, Pages::kDefaultTopShelf)) ||
            !shelves.count(BookOrbitHomeCovers::shelfSource(config, Pages::kDefaultBottomShelf)))) {
         return "At most six different shelves";
@@ -416,7 +420,9 @@ void sendPages(WebServer& server, const bool canPreview, const bool canRefresh) 
        I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::SMART_SCOPE))});
   json.append(",");
   appendOptions(json);
-  appendStrings(json, "templates", {tr(STR_HOME), tr(STR_LIBRARY), tr(STR_HOME_STATS), tr(STR_HOME_EMPTY_PAGE)});
+  appendStrings(json, "templates",
+                {tr(STR_HOME), tr(STR_LIBRARY), tr(STR_HOME_STATS), tr(STR_HOME_EMPTY_PAGE), tr(STR_BOOKORBIT),
+                 tr(STR_HOME_MY_YEAR), tr(STR_HOME_MY_BOOKS)});
   json.append(",\"pageFormat\":");
   json.appendJsonString(tr(STR_HOME_PAGE_NUMBER_FORMAT));
   json.append(",\"customFormat\":");

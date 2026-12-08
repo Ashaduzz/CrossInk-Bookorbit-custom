@@ -155,11 +155,13 @@ function keepNameApart(index) {
 // goes: the device then numbers the name another page has.
 const keepNamesApart = () => pages.forEach((_, index) => index > 0 && keepNameApart(index));
 
-// The device's default three pages, without a layout of the user's own.
-const defaultPages = () => [0, 1, 2].map(template =>
+// The device's default four pages (Home, BookOrbit, My year, My books), without a layout
+// of the user's own.
+const DEFAULT_TEMPLATES = [0, 4, 5, 6];
+const defaultPages = () => DEFAULT_TEMPLATES.map(template =>
   Object.assign({ template, custom: false, name: '' }, fromDefault(template)));
-const isDefault = () => pages.length === 3 && layouts.every(layout => !layout.tiles.length) &&
-  pages.every((page, index) => page.template === index && !page.custom && !page.name);
+const isDefault = () => pages.length === DEFAULT_TEMPLATES.length && layouts.every(layout => !layout.tiles.length) &&
+  pages.every((page, index) => page.template === DEFAULT_TEMPLATES[index] && !page.custom && !page.name);
 
 async function restoreDefaults() {
   if (!await showWebConfirm('Replace every page and layout with the default pages? ' +
@@ -182,7 +184,7 @@ function renderTabs() {
     }, pageName(page, index)))));
   if (pages.length < data.limits.pages) {
     const template = el('select', { 'aria-label': 'New page' },
-      [3, 1, 2].map(t => el('option', { value: t }, data.templates[t])));
+      [3, 4, 5, 6, 1, 2].map(t => el('option', { value: t }, data.templates[t])));
     const name = el('input', { type: 'text', maxlength: data.limits.name, placeholder: 'Name' });
     row.append(el('span', { class: 'hp-inline hp-end' }, template, name, el('button', {
       class: 'btn-small btn-add',
