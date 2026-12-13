@@ -86,6 +86,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - The **Next in series** and **Series progress** Home widgets now know the whole series from BookOrbit, not just the books on the card. Each sleep sync saves the series you are reading, so reading the second book of a trilogy with only that book on the card shows "Book 2 of 3" (2/3 in the small size) and names the third book. Selecting a book that is not on the card downloads it and opens it. Without BookOrbit, they count the card's books as before.
 - **Next in series** showed the current book's number under the next book's title (Farseer #2 under the third book). It now shows the next book's number, says "Last in the series" when nothing follows, and opens the next book straight from BookOrbit instead of the catalog's list of every series.
 - **Series progress** now keeps the book you are reading in sight when the series has more books than the tile has rows, no longer cuts "1 of 6 read" short, and counts a book as read as soon as you finish it instead of the next day.
+- Pronunciations in dictionary definitions now show their symbols (ˈ, æ, ə, ʃ and the rest) when the Dictionary Font is a `.ttf` font that has them. Before, the reader swapped them for plain letters (/ˈlæntən/ became /lænten/) unless the font was a `.cpfont`. **My Words** now also shows a saved definition, and its full lookup, in the Dictionary Font, and the **Words looked up** Home widget leaves the pronunciation out of its preview, as the Home font has no such symbols.
 
 ### Removed
 

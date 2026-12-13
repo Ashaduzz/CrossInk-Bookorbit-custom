@@ -221,7 +221,7 @@ and size defaults. When the reader uses an SD-card font, you can choose a differ
 
 The dictionary font is used while a definition is open. Closing it returns to your reading font. If a book's selected dictionary font is missing, the definition temporarily uses the global dictionary font. If that is also unavailable, it falls back to the reader font. The per-book selection is kept so it resumes automatically if you reinstall the family.
 
-Built-in fonts can show some pronunciation symbols only approximately. If you see a filled diamond, choose an SD-card font that includes that character.
+Built-in fonts can show some pronunciation symbols only approximately. If you see a filled diamond, choose an SD-card font that includes that character. A plain `.ttf` font in `/fonts/<Family>/` works as well as a `.cpfont`: every symbol the font has is drawn as it is. My Words shows saved definitions in the same Dictionary Font when it is a `.ttf` font; the Words looked up Home widget leaves pronunciations out of its preview.
 
 You can download CrossInk's SD card catalog of fonts with pronunciation symbols included from [Inky](https://inky.crossink.dev/#downloads).
 

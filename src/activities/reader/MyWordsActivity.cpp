@@ -8,9 +8,11 @@
 #include <cstdio>
 #include <cstring>
 
+#include "CrossPointSettings.h"
 #include "DictionaryDefinitionActivity.h"
 #include "MappedInputManager.h"
 #include "Memory.h"
+#include "SdCardFontSystem.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/HeaderDate.h"
 #include "components/TouchHeaderBackButton.h"
@@ -36,6 +38,8 @@ void MyWordsActivity::onEnter() {
   visibleRows = 1;
   uiReady = false;
   showingDefinition = false;
+  definitionFontId = 0;
+  definitionFontTried = false;
   hasDictionary = Dictionary::exists();
   if (!hasDictionary) {
     // A dictionary copied to the card but not chosen yet: discovery selects the first one,
@@ -63,6 +67,7 @@ void MyWordsActivity::onEnter() {
 
 void MyWordsActivity::onExit() {
   controller.onExit();
+  releaseDefinitionFont();
   entries.reset();
   uiItems.reset();
   definition.reset();
@@ -94,8 +99,32 @@ void MyWordsActivity::openWord(const int index) {
     return;
   }
   LOG_INF("WORDS", "My Words: showing %s", entries[index].word);
+  loadDefinitionFont();
   showingDefinition = true;
   requestUpdate();
+}
+
+void MyWordsActivity::loadDefinitionFont() {
+  if (definitionFontTried) return;
+  definitionFontTried = true;
+  if (SETTINGS.dictionarySdFontFamilyName[0] == '\0') return;
+  // Saved definitions keep pronunciation symbols the UI font lacks. A .ttf Dictionary Font
+  // draws any glyph on demand; a .cpfont needs per-page glyph preparation, so it is skipped.
+  RenderLock lock(*this);
+  const DictionaryFontActivation activation = sdFontSystem.activateDictionaryFont(
+      renderer, SETTINGS.dictionarySdFontFamilyName, SETTINGS.dictionaryFontPointSize);
+  if (activation.usingDictionaryFont && !renderer.isSdCardFont(activation.fontId)) {
+    definitionFontId = activation.fontId;
+    LOG_DBG("WORDS", "My Words: definition font %d", definitionFontId);
+    return;
+  }
+  if (activation.usingDictionaryFont) sdFontSystem.restoreReaderFont(renderer);
+}
+
+void MyWordsActivity::releaseDefinitionFont() {
+  if (definitionFontId != 0) sdFontSystem.restoreReaderFont(renderer);
+  definitionFontId = 0;
+  definitionFontTried = false;
 }
 
 void MyWordsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
@@ -164,15 +193,23 @@ void MyWordsActivity::loop() {
     switch (controller.handleInput()) {
       case DictionaryLookupController::LookupEvent::FoundDefinition: {
         // No book: nothing goes to a book's Lookup History or back into My Words.
-        auto full = makeUniqueNoThrow<DictionaryDefinitionActivity>(renderer, mappedInput, controller.getFoundWord(),
-                                                                    controller.getFoundLocation(), true);
+        auto full = makeUniqueNoThrow<DictionaryDefinitionActivity>(
+            renderer, mappedInput, controller.getFoundWord(), controller.getFoundLocation(), true, "", false, "",
+            LookupHistory::Status::NotFound, nullptr, nullptr, SETTINGS.dictionarySdFontFamilyName,
+            SETTINGS.dictionaryFontPointSize);
         if (!full) {
           LOG_ERR("WORDS", "OOM allocating DictionaryDefinitionActivity (%u bytes)",
                   static_cast<unsigned>(sizeof(DictionaryDefinitionActivity)));
           requestUpdate();
           break;
         }
-        startActivityForResult(std::move(full), [this](const ActivityResult&) { requestUpdate(); });
+        // The full lookup restores the reader font when it closes, which can unload ours.
+        definitionFontId = 0;
+        definitionFontTried = false;
+        startActivityForResult(std::move(full), [this](const ActivityResult&) {
+          if (showingDefinition) loadDefinitionFont();
+          requestUpdate();
+        });
         break;
       }
       case DictionaryLookupController::LookupEvent::NotFoundDismissedBack:
@@ -316,14 +353,15 @@ void MyWordsActivity::renderDefinition() {
 
   // The saved start of the definition, a paragraph a line break, cut with an ellipsis at the
   // bottom. The text is at most kDefinitionSize bytes, so it fits about a screen.
-  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int fontId = definitionFontId != 0 ? definitionFontId : UI_12_FONT_ID;
+  const int lineHeight = renderer.getLineHeight(fontId);
   char* paragraph = definition.get();
   while (paragraph && *paragraph != '\0' && y + lineHeight <= bottom) {
     char* end = strchr(paragraph, '\n');
     if (end) *end = '\0';
     const int room = std::max(1, (bottom - y) / lineHeight);
-    for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, paragraph, width, room)) {
-      renderer.drawText(UI_12_FONT_ID, left, y, line.c_str());
+    for (const auto& line : renderer.wrappedText(fontId, paragraph, width, room)) {
+      renderer.drawText(fontId, left, y, line.c_str());
       y += lineHeight;
     }
     if (end) *end = '\n';

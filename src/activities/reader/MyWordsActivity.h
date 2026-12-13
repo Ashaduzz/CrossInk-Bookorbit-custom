@@ -36,6 +36,8 @@ class MyWordsActivity final : public Activity {
   void loopList();
   void loopDefinition();
   void renderDefinition();
+  void loadDefinitionFont();
+  void releaseDefinitionFont();
 
   // About 31 KB for the 300 words, on the heap for as long as the screen is open: the list
   // rows point into it. Fallible, so a tight heap shows an empty list instead of aborting.
@@ -46,6 +48,9 @@ class MyWordsActivity final : public Activity {
   // The definition being shown; empty while the list is.
   std::unique_ptr<char[]> definition;
   bool showingDefinition = false;
+  // The Dictionary Font, when it is a .ttf face that draws on demand; 0 uses the UI font.
+  int definitionFontId = 0;
+  bool definitionFontTried = false;
   bool hasDictionary = false;
 
   const std::string noBookCachePath;  // the controller keeps a reference: no per-book dictionary

@@ -465,6 +465,12 @@ bool DictionaryDefinitionActivity::shouldApproximateDefinitionCodepoint(const ui
   // characters before the active .cpfont gets a chance to draw them.
   if (renderer.isSdCardFont(fontId)) return false;
 
+  // A plain .ttf Dictionary Font is not registered as an SD font, but it can still
+  // carry the symbol. Ask the loaded face before falling back to ASCII lookalikes.
+  const auto& fonts = renderer.getFontMap();
+  const auto font = fonts.find(fontId);
+  if (font != fonts.end() && font->second.hasCodepoint(cp)) return false;
+
   return !builtinDefinitionFontSupportsCandidate(cp);
 }
 

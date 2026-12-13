@@ -270,6 +270,27 @@ void BookOrbitHomeModel::loadDevice() {
 #endif
 }
 
+namespace {
+// Drops pronunciations ("/ˈlæntən/" or "[ˈlæntən]") from the tile's preview, in place: the
+// UI font has no pronunciation symbols, and My Words shows them with the Dictionary Font.
+void dropPronunciations(char* text) {
+  char* out = text;
+  for (const char* in = text; *in != '\0';) {
+    const char close = *in == '/' ? '/' : *in == '[' ? ']' : '\0';
+    const char* end = close != '\0' ? strchr(in + 1, close) : nullptr;
+    const bool symbols =
+        end && std::any_of(in + 1, end, [](const char c) { return (static_cast<unsigned char>(c) & 0x80) != 0; });
+    if (!symbols) {
+      *out++ = *in++;
+      continue;
+    }
+    in = end + 1;
+    while (*in == ' ') in++;  // the space after it; the one before it stays
+  }
+  *out = '\0';
+}
+}  // namespace
+
 void BookOrbitHomeModel::loadSavedWords() {
   savedWords = WordsSummary{};
   // About 1.3 KB while it reads: on the heap, as Home's stack is the main task's.
@@ -289,6 +310,7 @@ void BookOrbitHomeModel::loadSavedWords() {
   auto definition = makeUniqueNoThrow<char[]>(SavedWords::kDefinitionSize);
   if (definition && SavedWords::readDefinition(entries[0], definition.get(), SavedWords::kDefinitionSize)) {
     std::replace(definition.get(), definition.get() + strlen(definition.get()), '\n', ' ');
+    dropPronunciations(definition.get());
     snprintf(savedWords.definition, sizeof(savedWords.definition), "%s", definition.get());
   }
 }
