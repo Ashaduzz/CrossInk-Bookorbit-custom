@@ -15,8 +15,8 @@ import zipfile
 from pathlib import Path
 
 from formats import write_progress_bin
-from server import FRESH_BOOK, admin_book, load_seed, request_json, sim_device
-from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card, sleep_sync
+from server import FRESH_BOOK, admin_book, load_seed, request_json
+from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card
 
 from .downloads import PSRAM_SIM_ENVS, opened_book, series_copy
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
@@ -239,10 +239,11 @@ HOME_SERIES = "Home Saga"
 
 @needs("x4-classic-simulator")
 def scenario_home_series_widgets() -> None:
-    """Next in series and Series progress count the whole series as BookOrbit lists it, not
-    just the card's books: with only the second of three books on the card and the first read
-    on BookOrbit, the sleep sync saves the series, Home reads "book 2 of 3, 1 read" with the
-    third book next, and Confirm on Next in series downloads that book and opens it."""
+    """Next in series and Series progress find the series in the card's own books, never in
+    BookOrbit's list of it: with books 1 and 2 on the card (book 1's series written in lower
+    case) and book 2 open, Home reads "book 2 of 2" from the card alone. The third book is only
+    on BookOrbit, so Confirm on Next in series finds it there by the series' number, downloads
+    it and opens it."""
     manifest, books = load_seed()
     first, second, third = (books[FRESH_BOOK[name]] for name in
                             ("home_series_first", "home_series_second", "home_series_third"))
@@ -256,25 +257,27 @@ def scenario_home_series_widgets() -> None:
     for book_id, number in zip(ids, ("1", "2", "3")):
         request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
                      {"seriesName": HOME_SERIES, "seriesIndex": number}, ok=(200,))
-    sim_device(manifest).set_read_status(ids[0], "read")
 
     with sd_card(manifest, download_folder="/Downloads") as fs:
-        fs.enable_sync_on_sleep()
-        fs.update_settings(releaseNotesSeen=1, recapAfterDays=0)
+        fs.update_settings(releaseNotesSeen=1, recapAfterDays=0, shortPwrBtn=SHORT_PWRBTN_LIBRARY,
+                           librarySortMethod=LIBRARY_SORT_TITLE)
+        series_copy(fs, first, "/books/one.epub", "1", series=HOME_SERIES.lower())
         two = series_copy(fs, second, "/books/two.epub", "2", series=HOME_SERIES)
         write_progress_bin(fs.progress_file(two), 1, 0, 10)
         fs.write_recent_books([two])
-        fs.set_open_book(two)
-        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, [NEW_WIDGETS["next_in_series"], NEW_WIDGETS["series_progress"]])})
-
-        output = sleep_sync(fs)
-        assert f"Home series: '{HOME_SERIES}' 3 books, 1 read" in output, \
-            f"the sleep sync did not save the series:\n{output[-3000:]}"
-
         fs.set_open_book("")
+
+        # The Library builds its index the first time it opens.
+        output = run_simulator(fs, "4000:POWER:120;12000:QUIT", choice="none", timeout_s=40)
+        assert (fs.crosspoint / "library.idx").exists(), f"the Library built no index:\n{output[-3000:]}"
+
+        write_home_pages(fs, {0: (HOME_LAYOUT_MOSAIC, [NEW_WIDGETS["next_in_series"], NEW_WIDGETS["series_progress"]])})
         output = run_simulator(fs, "4000:CONFIRM:120;40000:QUIT", choice="none", timeout_s=70)
-        assert f"Home series: '{HOME_SERIES}' 3 books, 1 read, reading #2 (1), next 2" in output, \
-            f"Home did not read the saved series:\n{output[-3000:]}"
+        assert f"series '{HOME_SERIES}' 0 of 2 read, reading book 2" in output, \
+            f"Series progress did not count the card's two books:\n{output[-3000:]}"
+        assert f"Home book series: '{HOME_SERIES}' #2, next on card: none" in output, \
+            f"Next in series did not look on the card:\n{output[-3000:]}"
+        assert "Home series:" not in output, f"Home still read BookOrbit's series list:\n{output[-3000:]}"
         index = {book_id: path for book_id, path, _ in fs.read_download_index()}
         assert ids[2] in index and fs.path(index[ids[2]]).exists(), "Next in series did not download the third book"
         assert opened_book(fs) == index[ids[2]], f"the download did not open: {opened_book(fs)!r}"

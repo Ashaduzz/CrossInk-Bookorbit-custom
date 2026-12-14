@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "BookOrbitDownloadIndex.h"
-#include "BookOrbitHomeSeries.h"
 #include "BookOrbitNewBooks.h"
 #include "BookOrbitStatsQueue.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -46,6 +45,7 @@ constexpr char BOOK_STATE_PREFIX[] = "book_";  // BookContentId::bookStateDirNam
 constexpr size_t QUEUE_BATCH = 32;             // 512 bytes of events at a time
 constexpr char OPTIONS_PATH[] = "/.crosspoint/bookorbit_home_shelves.bin";
 constexpr char OPTIONS_TMP_PATH[] = "/.crosspoint/bookorbit_home_shelves.tmp";
+constexpr char OLD_SERIES_PATH[] = "/.crosspoint/home_series.bin";
 constexpr uint32_t OPTIONS_MAGIC = 0x53424248;  // "HBBS"
 constexpr uint16_t OPTIONS_VERSION = 1;
 struct OptionsHeader {
@@ -444,7 +444,9 @@ bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
 
   fetchMissingCovers(*next, shouldStop, plan);
   evictCovers(*next, plan);
-  if (plan.series && (shouldStop == nullptr || !shouldStop())) BookOrbitHomeSeries::refresh();
+  // Earlier builds saved BookOrbit's list of the series being read here; the series tiles now
+  // read the card's books only.
+  if (Storage.exists(OLD_SERIES_PATH)) Storage.remove(OLD_SERIES_PATH);
   return true;
 }
 

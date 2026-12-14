@@ -66,12 +66,8 @@ class BookOrbitHomeUi final {
   const Stop* stopAt(const int index) const { return stops.stopAt(index); }
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(const int arg) const { return model.catalogBook(arg); }
-  // The book after the current one in its series, on the card or from BookOrbit.
-  BookOrbitHomeModel::SeriesNext seriesNext() const { return model.seriesNext(); }
-  // The book of BookOrbit's series list behind an OpenSeriesBook stop; null when none.
-  const BookOrbitHomeSeries::Book* seriesBook(const int arg) const {
-    return model.series.valid && arg >= 0 && arg < model.series.count ? &model.series.books[arg] : nullptr;
-  }
+  // The next book of the current one's series on the card; empty when there is none.
+  const std::string& nextInSeriesPath() const { return model.book.nextPath; }
   // The current book's series and number, for the catalog to find what comes after it.
   const std::string& currentSeries() const { return model.book.series; }
   const std::string& currentSeriesIndex() const { return model.book.seriesIndex; }

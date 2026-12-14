@@ -10,7 +10,6 @@
 #include "BookOrbitHomeCardBooks.h"
 #include "BookOrbitHomeLayout.h"
 #include "BookOrbitHomeReadingData.h"
-#include "BookOrbitHomeSeries.h"
 #include "BookOrbitHomeStore.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -86,24 +85,8 @@ class BookOrbitHomeModel {
   // unread.
   void loadCardBooks() { cardBooks.load(today.date, hasToday); }
 
-  // BookOrbit's list of the series being read (BookOrbitHomeSeries), for the series tiles:
-  // load() leaves it unread, and series.valid stays false without a saved list.
-  void loadSeries() { series.load(); }
-
   // The server book behind an OpenCatalogBook stop.
   const BookOrbitHomeBook* catalogBook(int arg) const;
-
-  // The book after the current one in its series (loadCurrentBook(true)): from BookOrbit's
-  // list when it holds the current book's series, else from the card.
-  struct SeriesNext {
-    bool listed = false;                  // from BookOrbit's list
-    bool last = false;                    // BookOrbit lists nothing after the current book
-    const std::string* title = nullptr;   // null when no next book is known
-    const std::string* number = nullptr;  // its number in the series; may be empty
-    const std::string* path = nullptr;    // its copy on the card; null when not there
-    int64_t bookId = 0;                   // BookOrbit's id, to download it; 0 unknown
-  };
-  SeriesNext seriesNext() const;
   // Where the snapshot keeps the shelf listing that source; -1 before a sync fetched it.
   int shelfIndex(const BookOrbitHomeShelfSource& source) const;
 
@@ -207,7 +190,6 @@ class BookOrbitHomeModel {
   bool autoDownload = false;  // Download Missing Books is on
   BookOrbitAutoDownload::LastPass downloads;
   BookOrbitHomeCardBooks cardBooks;
-  BookOrbitHomeSeries series;
 
  private:
   void computeRows();
