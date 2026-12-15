@@ -7,6 +7,7 @@
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
 #include <LibrarySeries.h>
+#include <LibraryText.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <ZipFile.h>
@@ -25,7 +26,7 @@ using State = BookOrbitHomeCardBooks::State;
 
 constexpr char kCacheDir[] = "/.crosspoint";
 constexpr char kSavedPath[] = "/.crosspoint/home_card_books.bin";
-constexpr char kMagic[4] = {'H', 'C', 'B', '2'};
+constexpr char kMagic[4] = {'H', 'C', 'B', '3'};
 constexpr char kEpubPrefix[] = "epub_";
 constexpr size_t kMaxTitle = 96;
 constexpr size_t kMaxSaved = 4096;
@@ -233,6 +234,7 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
       r.text(series);
       seriesTotal = r.value<uint16_t>();
       seriesRead = r.value<uint16_t>();
+      seriesFirst = r.value<uint16_t>();
       seriesCount = std::min<uint8_t>(r.value<uint8_t>(), kSeries);
       for (int i = 0; i < seriesCount; i++) r.book(seriesBooks[i]);
       if (r.ok) return;
@@ -269,6 +271,10 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
   library::ClixRecord record{};
   std::string path;
   std::string bookSeries;
+  // Series names match as the Library's series order and the end-of-book screen match them:
+  // regardless of case and accents.
+  const std::string foldedSeries = library::fold(series);
+  std::string foldedBookSeries;
   for (uint16_t row = 0; row < index.bookCount(); row++) {
     const uint16_t ordinal = index.ordinalForRow(library::SortOrder::RecentDesc, row);
     if (ordinal == kNone || !index.readRecord(ordinal, record)) continue;
@@ -310,10 +316,13 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
       }
     }
 
-    if (!series.empty() && index.readSeries(record, bookSeries) && bookSeries == series) {
-      uint32_t position = UINT32_MAX;
-      index.readSeriesPosition(record, position);
-      hits.push_back({position, ordinal, state});
+    if (!series.empty() && index.readSeries(record, bookSeries) && !bookSeries.empty()) {
+      library::foldInto(bookSeries, foldedBookSeries);
+      if (foldedBookSeries == foldedSeries) {
+        uint32_t position = UINT32_MAX;
+        index.readSeriesPosition(record, position);
+        hits.push_back({position, ordinal, state});
+      }
     }
   }
 
@@ -343,6 +352,7 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
   const size_t first = hits.size() <= static_cast<size_t>(kSeries)
                            ? 0
                            : std::min(currentAt > 2 ? currentAt - 2 : 0, hits.size() - kSeries);
+  seriesFirst = static_cast<uint16_t>(first);
   for (size_t i = first; i < hits.size() && seriesCount < kSeries; i++) {
     Book& book = seriesBooks[seriesCount];
     if (!fill(hits[i].ordinal, book)) continue;
@@ -350,9 +360,10 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
     book.current = book.path == reading.path;
     seriesCount++;
   }
-  LOG_INF("HOME", "Card books: %u unopened, %u gathering dust, series '%s' %u of %u read (%lu ms)",
+  LOG_INF("HOME", "Card books: %u unopened, %u gathering dust, series '%s' %u of %u read, reading book %d (%lu ms)",
           static_cast<unsigned>(unstarted), static_cast<unsigned>(dusty), series.c_str(),
-          static_cast<unsigned>(seriesRead), static_cast<unsigned>(seriesTotal), millis() - startMs);
+          static_cast<unsigned>(seriesRead), static_cast<unsigned>(seriesTotal),
+          current != hits.end() ? static_cast<int>(currentAt) + 1 : 0, millis() - startMs);
 
   Writer w;
   writeKey(w, key);
@@ -367,6 +378,7 @@ void BookOrbitHomeCardBooks::load(const ReadingStatsDate& today, const bool hasT
   w.text(series);
   w.value(seriesTotal);
   w.value(seriesRead);
+  w.value(seriesFirst);
   w.value(seriesCount);
   for (int i = 0; i < seriesCount; i++) w.book(seriesBooks[i]);
   FsFile file;

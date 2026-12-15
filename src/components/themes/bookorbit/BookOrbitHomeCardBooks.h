@@ -45,6 +45,7 @@ struct BookOrbitHomeCardBooks {
   std::string series;  // empty: none of the recent books is in a series the index knows
   uint16_t seriesTotal = 0;
   uint16_t seriesRead = 0;
+  uint16_t seriesFirst = 0;  // seriesBooks[0]'s place among the series' books on the card, from 0
   uint8_t seriesCount = 0;
   Book seriesBooks[kSeries];
 
