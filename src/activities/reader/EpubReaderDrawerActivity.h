@@ -77,6 +77,8 @@ class EpubReaderDrawerActivity final : public Activity {
     sleepAtChapterEndChanged = changed;
     readingFeaturesContext = context;
   }
+  // This fork's Search Book: Next/Previous Match show while the last search has matches.
+  void setSearchMatchesAvailable(const bool available) { searchMatchesAvailable = available; }
 #if CROSSINK_SCALABLE_FONTS
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
@@ -161,6 +163,7 @@ class EpubReaderDrawerActivity final : public Activity {
   uint8_t sleepAtChapterEndChapters = 0;
   SleepAtChapterEndChanged sleepAtChapterEndChanged = nullptr;
   void* readingFeaturesContext = nullptr;
+  bool searchMatchesAvailable = false;
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily = 0;
   PublisherBodyFontProbe publisherBodyFontProbe = nullptr;

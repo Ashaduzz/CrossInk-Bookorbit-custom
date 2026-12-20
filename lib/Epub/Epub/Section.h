@@ -173,6 +173,8 @@ class Section {
   // True if this spine's unzipped HTML is already cached, so a build won't pay the (multi-second on a
   // giant spine) zip inflation. Lets the reader skip the indexing popup on a fast reopen/rebuild.
   bool hasHtmlCache() const;
+  // Where a build keeps spine's unzipped XHTML (exists only once complete). Search Book reads it.
+  static std::string htmlCachePath(const Epub& epub, int spineIndex);
 
   // Look up the page number for an anchor id from the section cache file.
   bool openAnchorMap(FsFile& f, uint16_t& count) const;

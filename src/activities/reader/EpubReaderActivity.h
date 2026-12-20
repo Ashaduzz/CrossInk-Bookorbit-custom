@@ -22,6 +22,7 @@
 #include "BookLoadingFeedback.h"
 #include "BookPageEstimate.h"
 #include "BookReadingStats.h"
+#include "BookSearchActivity.h"
 #include "BookmarkStore.h"
 #include "DailyReadingStats.h"
 #include "DeferredGrayscale.h"
@@ -324,6 +325,13 @@ class EpubReaderActivity final : public Activity {
   bool pendingReferenceUnitsAreCharacters = false;
   std::optional<uint16_t> pendingResolvedReferencePage;
   uint16_t pendingParagraphIndex = UINT16_MAX;
+  // This fork's Search Book: the last search (kept while the book is open), a match's
+  // visible-text offset waiting for its chapter to load, and the page that shows a match
+  // (boxed there).
+  std::unique_ptr<BookSearchState> bookSearch;
+  uint32_t pendingSearchOffset = UINT32_MAX;
+  int searchBoxSpine = -1;
+  int searchBoxPage = -1;
   ReaderDrawerState touchReaderDrawerState{};
 #if CROSSINK_APP_CAP_TOUCH
   std::unique_ptr<TouchReaderPreviewModel> touchReaderPreviewModel;
@@ -474,6 +482,11 @@ class EpubReaderActivity final : public Activity {
   void jumpToBookmarkPlace(uint16_t spineIndex, float progress, uint16_t paragraphIndex);
   // Next / Previous Dog-Ear in the reader menu: the nearest bookmarked page that way.
   void goToAdjacentDogEar(bool forward);
+  // Search Book: the list, and Next / Previous Match from the reader menu.
+  void openBookSearch(bool returnToReaderMenu);
+  void jumpToSearchMatch(uint16_t index);
+  void goToAdjacentSearchMatch(bool forward);
+  void drawSearchMatchBoxes(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void refreshChapterGroupEstimate(uint16_t viewportWidth, uint16_t viewportHeight);
   bool resolveChapterGroupPageProgress(int& currentPage, int& pageCount, float& chapterProgress,
                                        bool& pageCountEstimated) const;

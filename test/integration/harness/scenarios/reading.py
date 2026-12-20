@@ -22,9 +22,9 @@ DAY_S = 24 * 60 * 60
 READING_BOOK = FRESH_BOOK["reading"]
 RUN_TIMEOUT_S = 40
 # Rows above Sleep at Chapter End on the More tab, for a book with no dictionary: Select
-# Chapter, Go to %, Auto Page Turn. The X4 Classic's menus move between rows with the side
-# buttons, Left and Right, and between tabs with Up and Down.
-SLEEP_ROW = 3
+# Chapter, Go to %, Auto Page Turn, Search Book. The X4 Classic's menus move between rows
+# with the side buttons, Left and Right, and between tabs with Up and Down.
+SLEEP_ROW = 4
 
 
 def reader_run(fs: SimFs, script: str, timeout_s: int = RUN_TIMEOUT_S) -> str:
@@ -177,6 +177,43 @@ def scenario_sleep_at_chapter_end() -> None:
         progress = read_progress_bin(fs.progress_file(sim_path))
         assert progress and progress["spine"] == 2 and progress["page"] == 0, \
             f"the new chapter's first page was not saved: {progress}"
+
+
+# Search Book's row on the More tab, under Select Chapter, Go to % and Auto Page Turn.
+SEARCH_ROW = 3
+# In the test book's body text, "baseline" is in its first chapter and its third, once each.
+SEARCH_QUERY = "Baseline"
+
+
+def scenario_book_search_jump_and_previous_match() -> None:
+    """Search Book in the reader menu finds a word in two chapters; choosing the second
+    match opens its chapter on the page that holds it, and Previous Match then goes back
+    to the first one."""
+    manifest, library = load_seed()
+    book = library[FRESH_BOOK["book_search"]]
+    with sd_card(manifest) as fs:
+        fs.update_settings(recapAfterDays=0)
+        sim_path = open_asleep(fs, book, 1, 0)
+        script = ";".join([
+            "8000:CONFIRM",                               # the reader menu, on its More tab
+            *presses(9000, "RIGHT", SEARCH_ROW + 1),      # the first press only focuses the list
+            "11000:CONFIRM",                              # Search Book: the query, then the list
+            "13000:RIGHT",                                # from the first match to the second
+            "14000:CONFIRM",                              # open it
+            "17000:CONFIRM",                              # the reader menu again
+            *presses(18000, "RIGHT", SEARCH_ROW + 3),     # focus again, down to Previous Match
+            "20500:CONFIRM",
+            "23500:POWER:120",                            # sleep saves the reading position
+            "27000:QUIT",
+        ])
+        output = run_simulator(fs, script, choice="none", timeout_s=RUN_TIMEOUT_S, wake_into_reader=True,
+                               extra_env={"CROSSINK_SIM_BOOK_SEARCH_QUERY": SEARCH_QUERY})
+        assert f"'{SEARCH_QUERY}': 2 matches" in output, f"the search did not find both:\n{output[-3000:]}"
+        assert "Search match 2 of 2: spine=2" in output, f"the second match did not open:\n{output[-3000:]}"
+        assert "Resolved search offset" in output, f"the match's page was not resolved:\n{output[-3000:]}"
+        assert "Search match 1 of 2: spine=0" in output, f"Previous Match did not go back:\n{output[-3000:]}"
+        progress = read_progress_bin(fs.progress_file(sim_path))
+        assert progress and progress["spine"] == 0, f"the reader did not end on the first match: {progress}"
 
 
 DASHBOARD_SLEEP = 11  # CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP

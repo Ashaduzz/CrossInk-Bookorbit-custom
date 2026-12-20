@@ -217,6 +217,25 @@ Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
 
+## Search Book
+
+To find a word or phrase in an EPUB, open the Reader Menu's **More** tab and select
+**Search Book** (below Auto Page Turn), then type it on the keyboard. The reader goes through every chapter
+(Back stops it and keeps what it found so far) and lists the matches with the text around
+each and its chapter, up to 100; a longer phrase narrows a long list. Pick a match and the
+book opens on its page with the words boxed.
+
+- Upper and lower case do not matter, and curly and straight quotes and apostrophes count
+  as the same.
+- Spaces and hyphens are ignored, so a word split over two lines is still found.
+- Accents still count: "cafe" does not find "café".
+
+While the search has matches, **Next Match** and **Previous Match** appear under Search
+Book and step through them in order, and Search Book reopens the same list on the match you
+were last at, with **New Search** at the top. The search is forgotten when you close the
+book. The first search in a book reads every chapter from the EPUB; chapters you have
+already opened are read from the reader's cache, which is quicker.
+
 ## Guide Dots
 
 Guide Dots adds small dots between words. The idea comes from speed-reading guidance where focusing on the space between words can help peripheral vision pick up more of the surrounding text.

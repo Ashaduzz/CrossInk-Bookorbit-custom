@@ -58,6 +58,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DictionaryWordSelectActivity.h"
+#include "Epub/search/BookTextSearch.h"
 #include "EpubGrayscale.h"
 #include "EpubReaderBookmarkListActivity.h"
 #include "EpubReaderChapterSelectionActivity.h"
@@ -1069,6 +1070,85 @@ bool findClippingPageNear(Section& section, const std::string& clippingText, con
     }
   }
   return false;
+}
+
+// This fork's Search Book: every match of the folded query on a laid-out page, as page-word
+// ranges. The page side is folded exactly as BookTextSearch folds the chapter's XHTML.
+struct SearchWordRange {
+  uint16_t startWord = 0;
+  uint16_t endWord = 0;
+};
+constexpr uint8_t SEARCH_MAX_PAGE_MATCHES = 8;
+
+template <typename Callback>
+void forEachFoldedPageByte(const Page& page, Callback&& callback) {
+  forEachVisiblePageWord(
+      page, [&](const uint16_t wordIndex, const PageTextLine&, const TextBlock& block, const size_t i) {
+        const char* word = block.wordText(static_cast<uint16_t>(i));
+        const auto* cursor = reinterpret_cast<const unsigned char*>(word + (hasEmSpacePrefix(word) ? 3 : 0));
+        while (*cursor != '\0') {
+          char folded[4];
+          const size_t bytes = booksearch::foldCodepoint(utf8NextCodepoint(&cursor), folded);
+          for (size_t b = 0; b < bytes; ++b) callback(folded[b], wordIndex);
+        }
+        return true;
+      });
+}
+
+uint8_t findSearchMatchesOnPage(const Page& page, const char* needle, const size_t needleLen, SearchWordRange* out,
+                                const uint8_t maxMatches) {
+  if (needleLen == 0) return 0;
+  size_t bytes = 0;
+  forEachFoldedPageByte(page, [&](char, uint16_t) { ++bytes; });
+  if (bytes < needleLen) return 0;
+  // One page of text (~1-2 KB) and a word index per byte, freed before this returns.
+  // Fallible: without them the page simply shows no box.
+  const auto haystack = makeUniqueNoThrow<char[]>(bytes);
+  const auto wordOfByte = makeUniqueNoThrow<uint16_t[]>(bytes);
+  if (!haystack || !wordOfByte) {
+    LOG_DBG("SRCH", "Skipping page match: %u bytes, maxAlloc=%u", static_cast<unsigned>(bytes),
+            static_cast<unsigned>(ESP.getMaxAllocHeap()));
+    return 0;
+  }
+  size_t filled = 0;
+  forEachFoldedPageByte(page, [&](const char byte, const uint16_t wordIndex) {
+    if (filled >= bytes) return;
+    haystack[filled] = byte;
+    wordOfByte[filled] = wordIndex;
+    ++filled;
+  });
+  const std::string_view text(haystack.get(), filled);
+  const std::string_view query(needle, needleLen);
+  uint8_t count = 0;
+  for (size_t at = text.find(query); at != std::string_view::npos && count < maxMatches;
+       at = text.find(query, at + needleLen)) {
+    out[count++] = {wordOfByte[at], wordOfByte[at + needleLen - 1]};
+  }
+  return count;
+}
+
+// The page that shows a match: the page holding its visible-text offset, or the nearest page
+// around it that holds the query (the chapter parser can count hidden text differently).
+uint16_t resolveSearchJumpPage(Section& section, const uint32_t visibleOffset, const char* needle,
+                               const size_t needleLen) {
+  if (section.pageCount == 0) return 0;
+  const int pageCount = section.pageCount;
+  const int center =
+      clampSectionPage(section.getPageForVisibleTextOffset(visibleOffset).value_or(0), section.pageCount);
+  constexpr int SEARCH_RADIUS = 8;
+  for (int distance = 0; distance <= SEARCH_RADIUS; ++distance) {
+    for (const int direction : {1, -1}) {
+      if (distance == 0 && direction == -1) continue;
+      const int candidate = center + direction * distance;
+      if (candidate < 0 || candidate >= pageCount) continue;
+      const auto page = section.loadPage(candidate);
+      SearchWordRange range;
+      if (page && findSearchMatchesOnPage(*page, needle, needleLen, &range, 1) > 0) {
+        return static_cast<uint16_t>(candidate);
+      }
+    }
+  }
+  return static_cast<uint16_t>(center);
 }
 
 uint16_t resolveClippingJumpPage(Section& section, const Clipping& clipping, const std::string& clippingText,
@@ -3114,6 +3194,7 @@ void EpubReaderActivity::openReaderMenu() {
     RenderLock lock(*this);
     menuActivity->setReadingFeatures(peekPin.valid, isOnPeekPage(), peekingDepth() > 0, sleepAtChapterEndChapters,
                                      setSleepAtChapterEndForReader, this);
+    menuActivity->setSearchMatchesAvailable(bookSearch && bookSearch->count > 0);
   }
 #if CROSSINK_SCALABLE_FONTS
   menuActivity->setPublisherBodyFontProbe(
@@ -5327,6 +5408,13 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     case EpubReaderMenuAction::NEXT_DOG_EAR:
     case EpubReaderMenuAction::PREVIOUS_DOG_EAR:
       goToAdjacentDogEar(action == EpubReaderMenuAction::NEXT_DOG_EAR);
+      break;
+    case EpubReaderMenuAction::SEARCH_BOOK:
+      openBookSearch(returnToReaderMenu);
+      break;
+    case EpubReaderMenuAction::NEXT_SEARCH_MATCH:
+    case EpubReaderMenuAction::PREVIOUS_SEARCH_MATCH:
+      goToAdjacentSearchMatch(action == EpubReaderMenuAction::NEXT_SEARCH_MATCH);
       break;
     case EpubReaderMenuAction::BOOKMARK_TOGGLE: {
       const int bookmarkPageCount = section ? section->estimatedTotalPages() : 0;
@@ -7815,7 +7903,14 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         newPage = section->pageCount - 1;
       }
       section->currentPage = newPage;
-      if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
+      if (pendingSearchOffset != UINT32_MAX && bookSearch) {
+        section->currentPage =
+            resolveSearchJumpPage(*section, pendingSearchOffset, bookSearch->needle, bookSearch->needleLen);
+        searchBoxSpine = currentSpineIndex;
+        searchBoxPage = section->currentPage;
+        LOG_DBG("ERS", "Resolved search offset %lu to page %d", static_cast<unsigned long>(pendingSearchOffset),
+                section->currentPage);
+      } else if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
         const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
         const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
         std::string clippingText;
@@ -7831,6 +7926,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
       }
       pendingClippingIndex = UINT16_MAX;
       pendingParagraphIndex = UINT16_MAX;
+      pendingSearchOffset = UINT32_MAX;
       pendingPercentJump = false;
       pendingReferenceUnitOffset.reset();
       pendingReferenceUnitCount = 0;
@@ -8938,6 +9034,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
 
   const auto finalizeBufferComposition = [&]() {
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
+    drawSearchMatchBoxes(*page, fontId, orientedMarginTop, orientedMarginLeft);
     drawPublisherPageMarkers(renderer, *page, orientedMarginTop, contentBottom, foregroundBlack);
 #if CROSSINK_APP_CAP_TOUCH
     if (activeFootnotePreview) {
@@ -9021,6 +9118,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (useReadyFrame) {
     std::memcpy(renderer.getFrameBuffer(), readyPageFrame.get(), renderer.getBufferSize());
     drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
+    drawSearchMatchBoxes(*page, fontId, orientedMarginTop, orientedMarginLeft);
   } else {
     composePageBuffer();
   }
@@ -9490,6 +9588,148 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
     }
     return true;
   });
+}
+
+void EpubReaderActivity::drawSearchMatchBoxes(const Page& page, const int fontId, const int orientedMarginTop,
+                                              const int orientedMarginLeft) const {
+  if (!bookSearch || bookSearch->needleLen == 0 || !section || activeFootnotePreview ||
+      searchBoxSpine != currentSpineIndex || searchBoxPage != section->currentPage ||
+      renderer.getRenderMode() != GfxRenderer::BW) {
+    return;
+  }
+  std::array<SearchWordRange, SEARCH_MAX_PAGE_MATCHES> ranges;
+  const uint8_t count =
+      findSearchMatchesOnPage(page, bookSearch->needle, bookSearch->needleLen, ranges.data(), ranges.size());
+  if (count == 0) return;
+
+  // One box per run of matched words on a line, a little wider than the words.
+  const bool ink = !ReaderUtils::readerDarkModeEnabled();
+  constexpr int PAD = 3;
+  constexpr int LINE = 2;
+  const TextBlock* runBlock = nullptr;
+  int runLeft = 0, runRight = 0, runY = 0, runHeight = 0;
+  const auto flush = [&]() {
+    if (!runBlock) return;
+    renderer.drawRect(runLeft - PAD, runY, runRight - runLeft + 2 * PAD, runHeight, LINE, ink);
+    runBlock = nullptr;
+  };
+  forEachVisiblePageWord(page, [&](const uint16_t pageWordIndex, const PageTextLine& line, const TextBlock& block,
+                                   const size_t i) {
+    bool marked = false;
+    for (uint8_t r = 0; r < count && !marked; ++r) {
+      marked = pageWordIndex >= ranges[r].startWord && pageWordIndex <= ranges[r].endWord;
+    }
+    if (!marked || i >= block.wordCount()) {
+      flush();
+      return true;
+    }
+    const auto wordIndex = static_cast<uint16_t>(i);
+    const char* wordText = block.visibleWordText(wordIndex);
+    const int lineFontId = block.wordFontId(renderer, fontId, wordIndex);
+    const auto textStyle = static_cast<EpdFontFamily::Style>(block.wordStyle(wordIndex) & ~EpdFontFamily::UNDERLINE);
+    const int skipX = hasEmSpacePrefix(wordText) ? renderer.getTextAdvanceX(lineFontId, "\xe2\x80\x83", textStyle) : 0;
+    const PageWordGeometry geometry = pageWordGeometry(renderer, fontId, line, block, wordIndex);
+    const int left = orientedMarginLeft + line.xPos + geometry.xOffset + skipX;
+    const int right = left + std::max(0, geometry.width - skipX);
+    const auto band = ClippingHighlightGeometry::lineBand(
+        orientedMarginTop + line.yPos - block.getBlockStyle().ruledTextOffset,
+        SETTINGS.ruledLines && line.lineHeight ? line.lineHeight : block.maxLineHeight(renderer, fontId),
+        line.lineHeight, SETTINGS.lineHeightPercent);
+    if (runBlock == &block && runY == band.y) {
+      runRight = std::max(runRight, right);
+      return true;
+    }
+    flush();
+    runBlock = &block;
+    runLeft = left;
+    runRight = right;
+    runY = band.y;
+    runHeight = band.height;
+    return true;
+  });
+  flush();
+}
+
+void EpubReaderActivity::openBookSearch(const bool returnToReaderMenu) {
+  if (!epub) return;
+  if (!bookSearch) {
+    bookSearch = makeUniqueNoThrow<BookSearchState>();
+    if (!bookSearch) {
+      LOG_ERR("ERS", "OOM: search state");
+      requestUpdate();
+      return;
+    }
+  }
+  {
+    RenderLock lock(*this);
+    // X4/SdFat can refuse another open while a building section keeps its file.
+    if (section && section->isBuilding()) section->releaseBuildFile();
+  }
+  auto search = makeUniqueNoThrow<BookSearchActivity>(renderer, mappedInput, epub, *bookSearch);
+  if (!search) {
+    LOG_ERR("ERS", "OOM: search activity (%u bytes)", static_cast<unsigned>(sizeof(BookSearchActivity)));
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("book_search");
+  startActivityForResult(std::move(search), [this, returnToReaderMenu](const ActivityResult& result) {
+    const auto* chosen = std::get_if<SearchMatchResult>(&result.data);
+    if (!result.isCancelled && chosen) {
+      RenderLock lock(*this);
+      jumpToSearchMatch(chosen->index);
+      armReadingPaceWarmup("search_jump");
+      pauseReadingPaceTimer("search_jump");
+    } else {
+      resumeReadingPaceTimer("book_search_cancel");
+      if (returnToReaderMenu) {
+        openReaderMenu();
+        return;
+      }
+    }
+    requestUpdate();
+  });
+}
+
+void EpubReaderActivity::jumpToSearchMatch(const uint16_t index) {
+  if (!bookSearch || !bookSearch->matches || index >= bookSearch->count) return;
+  const booksearch::Match& match = bookSearch->matches[index];
+  bookSearch->current = static_cast<int16_t>(index);
+  LOG_INF("ERS", "Search match %u of %u: spine=%u offset=%lu", static_cast<unsigned>(index + 1),
+          static_cast<unsigned>(bookSearch->count), static_cast<unsigned>(match.spineIndex),
+          static_cast<unsigned long>(match.visibleOffset));
+  // Load the chapter whole (a percent jump forces a full build) and let the render resolve
+  // the offset to its page, as a bookmark in another chapter does.
+  clearFootnotePreviewState();
+  currentSpineIndex = match.spineIndex;
+  pendingSpineProgress = 0.0f;
+  pendingParagraphIndex = UINT16_MAX;
+  pendingSearchOffset = match.visibleOffset;
+  pendingPercentJump = true;
+  searchBoxSpine = -1;
+  searchBoxPage = -1;
+  section.reset();
+}
+
+void EpubReaderActivity::goToAdjacentSearchMatch(const bool forward) {
+  bool moved = false;
+  {
+    RenderLock lock(*this);
+    if (bookSearch && bookSearch->count > 0) {
+      const int next = bookSearch->current + (forward ? 1 : -1);
+      if (next >= 0 && next < bookSearch->count) {
+        jumpToSearchMatch(static_cast<uint16_t>(next));
+        moved = true;
+      }
+    }
+  }
+  if (moved) {
+    armReadingPaceWarmup("search_jump");
+    pauseReadingPaceTimer("search_jump");
+  } else {
+    LOG_INF("ERS", "Search match %s: none that way", forward ? "next" : "previous");
+    showReaderNotice(StrId::STR_NO_MORE_SEARCH_MATCHES);
+  }
+  requestUpdate();
 }
 
 void EpubReaderActivity::renderDogEar() const {

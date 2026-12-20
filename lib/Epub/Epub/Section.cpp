@@ -1156,11 +1156,11 @@ bool Section::buildSomeMore(const int maxPages) {
   }
 }
 
-bool Section::hasHtmlCache() const {
-  const std::string htmlPath =
-      chapterDirectory(*epub, "/content", spineIndex) + "/" + std::to_string(spineIndex) + ".html";
-  return Storage.exists(htmlPath.c_str());
+std::string Section::htmlCachePath(const Epub& epub, const int spineIndex) {
+  return chapterDirectory(epub, "/content", spineIndex) + "/" + std::to_string(spineIndex) + ".html";
 }
+
+bool Section::hasHtmlCache() const { return Storage.exists(htmlCachePath(*epub, spineIndex).c_str()); }
 
 std::optional<uint16_t> Section::findAnchorDuringBuild(const std::string& anchor) const {
   if (!build_ || !build_->parser) return std::nullopt;
