@@ -18,6 +18,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
+#include "activities/network/WifiPhoneSetupActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -365,7 +366,7 @@ void WifiSelectionActivity::showWifiScanFailure() {
   networkStatuses.clear();
   networks.clear();
   realNetworkCount = 0;
-  appendHiddenNetworkEntry();
+  appendSyntheticEntries();
   autoConnecting = false;
   manualNetworkListRequested = false;
   releaseWifiForNetworkList();
@@ -467,7 +468,7 @@ void WifiSelectionActivity::processWifiScanResults() {
   });
 
   realNetworkCount = networks.size();
-  appendHiddenNetworkEntry();
+  appendSyntheticEntries();
 
   WiFi.scanDelete();
   LOG_INF("WIFI", "WiFi scan usable networks=%zu hidden=%d duplicates=%d", realNetworkCount, hiddenNetworks,
@@ -485,7 +486,16 @@ void WifiSelectionActivity::processWifiScanResults() {
   requestUpdate();
 }
 
-void WifiSelectionActivity::appendHiddenNetworkEntry() {
+void WifiSelectionActivity::appendSyntheticEntries() {
+  // Synthetic list entry that sends the network name and password from a phone
+  // instead of the on-screen keyboard (WifiPhoneSetupActivity).
+  WifiNetworkInfo phoneSetup;
+  phoneSetup.rssi = 0;
+  phoneSetup.isEncrypted = true;
+  phoneSetup.hasSavedPassword = false;
+  phoneSetup.isPhoneSetupPlaceholder = true;
+  networks.push_back(std::move(phoneSetup));
+
   // Synthetic list entry that lets the user type an SSID that is not broadcast.
   // ESP32 can join hidden APs as long as the SSID is supplied to WiFi.begin().
   WifiNetworkInfo placeholder;
@@ -509,7 +519,7 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   // pointers remain valid until the next cache invalidation.
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
-    if (!network.isHiddenPlaceholder) {
+    if (!network.isHiddenPlaceholder && !network.isPhoneSetupPlaceholder) {
       networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
                            getSignalStrengthIndicator(network.rssi);
     }
@@ -518,7 +528,9 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
     fui::ListItem item;
-    item.label = network.isHiddenPlaceholder ? tr(STR_ADD_HIDDEN_NETWORK) : network.ssid.c_str();
+    item.label = network.isHiddenPlaceholder       ? tr(STR_ADD_HIDDEN_NETWORK)
+                 : network.isPhoneSetupPlaceholder ? tr(STR_WIFI_FROM_PHONE)
+                                                   : network.ssid.c_str();
     if (!networkStatuses[i].empty()) item.value = networkStatuses[i].c_str();
     item.actionValue = static_cast<int16_t>(i);
     networkRowItems.push_back(item);
@@ -535,6 +547,10 @@ void WifiSelectionActivity::selectNetwork(const int index) {
   // Synthetic "Add hidden network..." entry: prompt the user to type the SSID first
   if (network.isHiddenPlaceholder) {
     promptHiddenSsid();
+    return;
+  }
+  if (network.isPhoneSetupPlaceholder) {
+    startPhoneSetup();
     return;
   }
 
@@ -580,6 +596,33 @@ void WifiSelectionActivity::promptPasswordEntry() {
                              enteredPassword = std::get<KeyboardResult>(result.data).text;
                              // state will be updated in next loop iteration
                            }
+                         });
+}
+
+void WifiSelectionActivity::startPhoneSetup() {
+  autoConnecting = false;
+  usedSavedPassword = false;
+  enteredPassword.clear();
+  // Suppress rendering during the activity transition (see render()).
+  state = WifiSelectionState::PHONE_SETUP;
+  startActivityForResult(std::make_unique<WifiPhoneSetupActivity>(renderer, mappedInput),
+                         [this](const ActivityResult& result) {
+                           if (result.isCancelled) {
+                             // The setup screen took the radio down; the list is still valid.
+                             state = WifiSelectionState::NETWORK_LIST;
+                             requestUpdate();
+                             return;
+                           }
+                           // Joined and saved already: finish the way a saved network does
+                           // (clock sync, last network joined, then done) from the next loop().
+                           const auto& wifi = std::get<WifiResult>(result.data);
+                           selectedSSID = wifi.ssid;
+                           connectedIP = wifi.ip;
+                           selectedRequiresPassword = true;
+                           usedSavedPassword = true;
+                           connectionStartTime = millis();
+                           state = WifiSelectionState::CONNECTING;
+                           requestUpdate();
                          });
 }
 
@@ -1260,7 +1303,8 @@ std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi
 void WifiSelectionActivity::render(RenderLock&&) {
   // Don't render if we're in a keyboard-entry state - we're just transitioning
   // from the keyboard subactivity back to the main activity
-  if (state == WifiSelectionState::PASSWORD_ENTRY || state == WifiSelectionState::HIDDEN_SSID_ENTRY) {
+  if (state == WifiSelectionState::PASSWORD_ENTRY || state == WifiSelectionState::HIDDEN_SSID_ENTRY ||
+      state == WifiSelectionState::PHONE_SETUP) {
     return;
   }
   // No "connecting" page while a saved network joins on its own: the screen before this
@@ -1321,6 +1365,7 @@ void WifiSelectionActivity::render(RenderLock&&) {
       renderForgetPrompt(&screen, &metrics);
       break;
     case WifiSelectionState::PASSWORD_ENTRY:
+    case WifiSelectionState::PHONE_SETUP:
       break;  // Handled by early return above
   }
 

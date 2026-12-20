@@ -17,7 +17,9 @@ enum class NetworkMode {
   SYNC_BOOKS,
   SYNC_READING_STATS,
   SYNC_CLIPPINGS,
-  OPDS_BROWSER
+  OPDS_BROWSER,
+  // Appended: File Transfer's network-boot payload carries these numbers across a restart.
+  PHONE_WIFI_SETUP
 };
 
 /**

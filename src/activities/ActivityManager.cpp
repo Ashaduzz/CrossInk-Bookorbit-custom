@@ -1060,6 +1060,10 @@ void ActivityManager::goToHotspotFileTransfer(const std::string& returnBookPath)
   restartToFileTransfer(NetworkMode::CREATE_HOTSPOT, returnBookPath);
 }
 
+void ActivityManager::goToPhoneWifiSetupFileTransfer(const std::string& returnBookPath) {
+  restartToFileTransfer(NetworkMode::PHONE_WIFI_SETUP, returnBookPath);
+}
+
 void ActivityManager::goToUsbDrive() {
 #if CROSSINK_APP_CAP_USB_DRIVE
   auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput);
@@ -1075,7 +1079,8 @@ void ActivityManager::goToUsbDrive() {
 
 bool ActivityManager::resumeFileTransferFromNetworkBoot(const uint32_t payload) {
   const uint32_t rawMode = payload & FILE_TRANSFER_MODE_MASK;
-  if (rawMode > static_cast<uint32_t>(NetworkMode::CREATE_HOTSPOT)) {
+  if (rawMode > static_cast<uint32_t>(NetworkMode::CREATE_HOTSPOT) &&
+      rawMode != static_cast<uint32_t>(NetworkMode::PHONE_WIFI_SETUP)) {
     LOG_ERR("ACT", "Invalid file transfer network boot mode: %lu", static_cast<unsigned long>(rawMode));
     return false;
   }

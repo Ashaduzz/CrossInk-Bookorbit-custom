@@ -42,6 +42,8 @@ constexpr MenuEntry MENU_ENTRIES[] = {
      MenuSection::None},
     {NetworkMode::CREATE_HOTSPOT, StrId::STR_CREATE_HOTSPOT, StrId::STR_HOTSPOT_DESC, UIIcon::Hotspot,
      MenuSection::None},
+    {NetworkMode::PHONE_WIFI_SETUP, StrId::STR_WIFI_FROM_PHONE, StrId::STR_WIFI_FROM_PHONE_DESC, UIIcon::Wifi,
+     MenuSection::None},
 #if CROSSINK_APP_CAP_USB_DRIVE
     {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE, StrId::STR_USB_DRIVE_DESC, UIIcon::Transfer, MenuSection::None},
 #endif

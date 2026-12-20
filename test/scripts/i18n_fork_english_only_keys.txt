@@ -162,3 +162,14 @@ STR_HOME_LAYOUT_NOW_READING  # Home: the default Home page's built-in layout
 STR_HOME_MY_YEAR  # Home: default page and layout name
 STR_HOME_MY_BOOKS  # Home: default page and layout name
 STR_HOME_RATINGS  # Home: Ratings summary title in a narrow tile
+STR_WIFI_FROM_PHONE  # Set Up Wi-Fi from Phone: Wi-Fi list row, File Transfer row and screen title
+STR_WIFI_FROM_PHONE_DESC  # Set Up Wi-Fi from Phone: File Transfer row description
+STR_WIFI_FROM_PHONE_SCAN  # Set Up Wi-Fi from Phone: step 1 above the hotspot QR code
+STR_WIFI_FROM_PHONE_PAGE  # Set Up Wi-Fi from Phone: step 2
+STR_WIFI_FROM_PHONE_TIP  # Set Up Wi-Fi from Phone: tip under the steps
+STR_WIFI_FROM_PHONE_OPEN_FORMAT  # Set Up Wi-Fi from Phone: address when no page opens
+STR_WIFI_FROM_PHONE_WAITING  # Set Up Wi-Fi from Phone: status before the phone sends a network
+STR_WIFI_FROM_PHONE_JOINING_FORMAT  # Set Up Wi-Fi from Phone: status while joining
+STR_WIFI_FROM_PHONE_NOT_FOUND_FORMAT  # Set Up Wi-Fi from Phone: status when the network is not found
+STR_WIFI_FROM_PHONE_REFUSED_FORMAT  # Set Up Wi-Fi from Phone: status when the join fails
+STR_WIFI_FROM_PHONE_JOINED_FORMAT  # Set Up Wi-Fi from Phone: status once joined
