@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wi-Fi for Little Library</title>
+  <!-- Served only by the reader's Set Up Wi-Fi from Phone hotspot
+       (WifiPhoneSetupActivity), on its own: no shared stylesheet, logo or nav. -->
+  <style>
+    :root { --fg: #1f2933; --bg: #f3f4f6; --card: #fff; --muted: #6b7280; --line: #e6e8ec;
+            --accent: #5a8c73; --bad: #b91c1c; --good: #15803d; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #e4e7eb; --bg: #16181d; --card: #1f232a; --muted: #9ca3af; --line: #2f343d;
+              --accent: #7fb196; --bad: #f87171; --good: #4ade80; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+           color: var(--fg); background: var(--bg); }
+    main { max-width: 480px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 16px; margin: 0 0 8px; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+    .net { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px;
+           padding: 8px 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 10px;
+           background: var(--card); color: var(--fg); font: inherit; text-align: left; }
+    .net[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+    .net span:last-child { color: var(--muted); font-size: 14px; white-space: nowrap; margin-left: 8px; }
+    label { display: block; font-weight: 600; margin: 12px 0 4px; }
+    input[type=text], input[type=password] { width: 100%; min-height: 48px; padding: 8px 12px; font: inherit;
+           color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+    .check { display: flex; gap: 8px; align-items: center; font-weight: 400; margin-top: 8px; }
+    button.main, button.alt { width: 100%; min-height: 48px; margin-top: 16px; font: inherit; font-weight: 600;
+           border-radius: 10px; border: 0; }
+    button.main { background: var(--accent); color: #fff; }
+    button.alt { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+    button:disabled { opacity: .6; }
+    #msg { min-height: 24px; margin-top: 12px; font-weight: 600; }
+    #msg.bad { color: var(--bad); }
+    #msg.good { color: var(--good); }
+    ol { margin: 8px 0 0; padding-left: 20px; }
+    summary { font-weight: 600; min-height: 32px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Wi-Fi for your reader</h1>
+  <p class="muted">Pick your Wi-Fi and type or paste its password. The reader joins it and remembers it.</p>
+
+  <div class="card" id="pick">
+    <h2>Networks the reader can see</h2>
+    <div id="list"><p class="muted">Loading…</p></div>
+  </div>
+
+  <form class="card" id="form" autocomplete="off">
+    <label for="ssid">Network name</label>
+    <input type="text" id="ssid" name="ssid" maxlength="32" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+    <label for="pw">Password</label>
+    <input type="password" id="pw" name="password" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" />
+    <label class="check"><input type="checkbox" id="show" /> Show password</label>
+    <button type="button" class="alt" id="qrbtn" hidden>Use a Wi-Fi QR picture</button>
+    <input type="file" id="qrfile" accept="image/*" hidden />
+    <button type="submit" class="main" id="go">Connect the reader</button>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <div class="card">
+    <h2>Use a password saved on your phone</h2>
+    <details>
+      <summary>iPhone</summary>
+      <ol>
+        <li>Open Settings &gt; Wi-Fi and tap Edit.</li>
+        <li>Tap &#9432; next to your network, then tap Password and Copy.</li>
+        <li>Come back here and paste it into Password.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Android</summary>
+      <ol>
+        <li>Open Settings &gt; Wi-Fi, tap your network (or Saved networks), then Share.</li>
+        <li>Take a screenshot of the QR code it shows.</li>
+        <li>Come back here, tap <b>Use a Wi-Fi QR picture</b> and pick the screenshot.</li>
+      </ol>
+      <p class="muted" id="qrhint" hidden>This page can't read QR pictures here. Open <b id="hostlink"></b> in Chrome and try again, or type the password shown under the QR code.</p>
+    </details>
+  </div>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), ssid = $('ssid'), pw = $('pw'), msg = $('msg'), go = $('go');
+  var polling = null, lostSince = 0;
+
+  function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
+  function bars(r) { return r >= -55 ? '▮▮▮▮' : r >= -65 ? '▮▮▮▯' : r >= -75 ? '▮▮▯▯' : '▮▯▯▯'; }
+
+  function choose(btn, name) {
+    var all = document.querySelectorAll('.net');
+    for (var i = 0; i < all.length; i++) all[i].setAttribute('aria-pressed', all[i] === btn ? 'true' : 'false');
+    ssid.value = name;
+    pw.focus();
+  }
+
+  fetch('/networks').then(function (r) { return r.json(); }).then(function (nets) {
+    var list = $('list');
+    list.textContent = '';
+    if (!nets.length) {
+      list.innerHTML = '<p class="muted">The reader found no networks. Type the name below.</p>';
+      return;
+    }
+    nets.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'net';
+      b.setAttribute('aria-pressed', 'false');
+      var name = document.createElement('span');
+      name.textContent = n.s;
+      var info = document.createElement('span');
+      info.textContent = (n.o ? 'open ' : '') + bars(n.r);
+      b.appendChild(name);
+      b.appendChild(info);
+      b.onclick = function () { choose(b, n.s); };
+      list.appendChild(b);
+    });
+  }).catch(function () { $('list').innerHTML = '<p class="muted">Couldn\'t load the list. Type the name below.</p>'; });
+
+  $('show').onchange = function () { pw.type = this.checked ? 'text' : 'password'; };
+
+  // Wi-Fi QR codes hold "WIFI:T:WPA;S:name;P:password;;" with \ escaping ; , : " and \.
+  function parseWifiQr(text) {
+    if (!/^WIFI:/i.test(text)) return null;
+    var out = {}, key = '', val = '', inKey = true;
+    for (var i = 5; i < text.length; i++) {
+      var c = text[i];
+      if (c === '\\' && i + 1 < text.length) { (inKey ? (key += text[++i]) : (val += text[++i])); continue; }
+      if (inKey && c === ':') { inKey = false; continue; }
+      if (c === ';') { if (key) out[key.toUpperCase()] = val; key = ''; val = ''; inKey = true; continue; }
+      if (inKey) key += c; else val += c;
+    }
+    return out.S ? out : null;
+  }
+
+  if ('BarcodeDetector' in window) {
+    $('qrbtn').hidden = false;
+    $('qrbtn').onclick = function () { $('qrfile').click(); };
+    $('qrfile').onchange = function () {
+      var file = this.files && this.files[0];
+      if (!file) return;
+      say('Reading the picture…');
+      createImageBitmap(file).then(function (img) {
+        return new BarcodeDetector({ formats: ['qr_code'] }).detect(img);
+      }).then(function (codes) {
+        var wifi = null;
+        for (var i = 0; i < codes.length && !wifi; i++) wifi = parseWifiQr(codes[i].rawValue);
+        if (!wifi) { say('No Wi-Fi QR code found in that picture.', 'bad'); return; }
+        ssid.value = wifi.S;
+        pw.value = wifi.P || '';
+        say('Filled in from the picture. Tap Connect the reader.');
+      }).catch(function () { say('Couldn\'t read that picture.', 'bad'); });
+      this.value = '';
+    };
+  } else {
+    $('hostlink').textContent = 'http://' + location.host + '/';
+    $('qrhint').hidden = false;
+  }
+
+  function poll() {
+    fetch('/status', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (st) {
+      lostSince = 0;
+      if (st.s === 'trying') return;
+      clearInterval(polling);
+      polling = null;
+      go.disabled = false;
+      if (st.s === 'ok') {
+        say('Connected! The reader joined ' + st.n + ' and saved it. You can close this page.', 'good');
+        go.disabled = true;
+      } else if (st.why === 'notfound') {
+        say('The reader can\'t find ' + st.n + '. Check the name, or move closer.', 'bad');
+      } else {
+        say('The reader couldn\'t join ' + st.n + '. Check the password and try again.', 'bad');
+      }
+    }).catch(function () {
+      // The hotspot can switch channel to match the network being joined; the phone
+      // may drop off it for a moment.
+      if (!lostSince) lostSince = Date.now();
+      if (Date.now() - lostSince > 8000) say('Lost touch with the reader. Check its screen to see if it joined.');
+    });
+  }
+
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    var name = ssid.value, pass = pw.value;
+    if (!name) { say('Type or pick a network name.', 'bad'); ssid.focus(); return; }
+    if (pass.length && pass.length < 8) { say('Wi-Fi passwords have at least 8 characters.', 'bad'); pw.focus(); return; }
+    go.disabled = true;
+    say('The reader is joining ' + name + '…');
+    var body = new URLSearchParams();
+    body.set('ssid', name);
+    body.set('password', pass);
+    fetch('/join', { method: 'POST', body: body }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t); });
+      lostSince = 0;
+      if (!polling) polling = setInterval(poll, 1000);
+    }).catch(function (err) {
+      go.disabled = false;
+      say(err && err.message ? err.message : 'Couldn\'t reach the reader.', 'bad');
+    });
+  };
+})();
+</script>
+</body>
+</html>

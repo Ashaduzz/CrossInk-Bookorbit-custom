@@ -20,7 +20,7 @@ nearby CrossInk readers, without an account.
 
 The default is CrossPoint Sync (`https://sync.crosspointreader.com`). You can
 change **Sync Server URL** to use another server. For setup choices, see the
-[User Guide](./user-guide.md#367-sync-server-quick-setup).
+[User Guide](./user-guide.md#368-sync-server-quick-setup).
 
 Progress can sync with a KOReader-compatible server. Reading stats and clippings
 need CrossPoint Sync support. If the settings show **Requires CrossPoint Sync**,

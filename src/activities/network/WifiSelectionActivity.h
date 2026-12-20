@@ -23,8 +23,9 @@ struct WifiNetworkInfo {
   std::string ssid;
   int32_t rssi;
   bool isEncrypted;
-  bool hasSavedPassword;             // Whether we have saved credentials for this network
-  bool isHiddenPlaceholder = false;  // Synthetic "Add hidden network..." list entry
+  bool hasSavedPassword;                 // Whether we have saved credentials for this network
+  bool isHiddenPlaceholder = false;      // Synthetic "Add hidden network..." list entry
+  bool isPhoneSetupPlaceholder = false;  // Synthetic "Set Up Wi-Fi from Phone" list entry
 };
 
 // WiFi selection states
@@ -34,6 +35,7 @@ enum class WifiSelectionState {
   NETWORK_LIST,       // Displaying available networks
   HIDDEN_SSID_ENTRY,  // Entering SSID for a hidden network
   PASSWORD_ENTRY,     // Entering password for selected network
+  PHONE_SETUP,        // Set Up Wi-Fi from Phone is running
   CONNECTING,         // Attempting to connect
   CONNECTED,          // Successfully connected
   SAVE_PROMPT,        // Asking user if they want to save the password
@@ -149,10 +151,11 @@ class WifiSelectionActivity final : public Activity {
   void releaseWifiForNetworkList();
   void showWifiScanFailure();
   void processWifiScanResults();
-  void appendHiddenNetworkEntry();
+  void appendSyntheticEntries();
   void selectNetwork(int index);
   void promptHiddenSsid();
   void promptPasswordEntry();
+  void startPhoneSetup();
   void attemptConnection();
   void checkConnectionStatus();
   bool tryAutoConnectCredential(const WifiCredential& cred);
