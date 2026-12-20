@@ -17,6 +17,7 @@
 #include "NetworkModeSelectionActivity.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "WifiPhoneSetupActivity.h"
 #include "WifiSelectionActivity.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/CalibreConnectActivity.h"
@@ -174,6 +175,8 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
     modeName = "Sync Reading Stats";
   } else if (mode == NetworkMode::SYNC_CLIPPINGS) {
     modeName = "Sync Clippings";
+  } else if (mode == NetworkMode::PHONE_WIFI_SETUP) {
+    modeName = "Set Up Wi-Fi from Phone";
   }
   LOG_DBG("WEBACT", "Network mode selected: %s", modeName);
 
@@ -237,6 +240,9 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
       case NetworkMode::CREATE_HOTSPOT:
         activityManager.goToHotspotFileTransfer(returnBookPath);
         break;
+      case NetworkMode::PHONE_WIFI_SETUP:
+        activityManager.goToPhoneWifiSetupFileTransfer(returnBookPath);
+        break;
       case NetworkMode::USB_DRIVE:
         activityManager.goToUsbDrive();
         break;
@@ -281,7 +287,19 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
     return;
   }
 
-  if (mode == NetworkMode::JOIN_NETWORK) {
+  if (mode == NetworkMode::PHONE_WIFI_SETUP) {
+    // The phone sends the network; once the reader joins it, File Transfer runs on it.
+    state = WebServerActivityState::WIFI_SELECTION;
+    startActivityForResult(std::make_unique<WifiPhoneSetupActivity>(renderer, mappedInput),
+                           [this](const ActivityResult& result) {
+                             if (!result.isCancelled) {
+                               const auto& wifi = std::get<WifiResult>(result.data);
+                               connectedIP = wifi.ip;
+                               connectedSSID = wifi.ssid;
+                             }
+                             onWifiSelectionComplete(!result.isCancelled);
+                           });
+  } else if (mode == NetworkMode::JOIN_NETWORK) {
     // STA mode - launch WiFi selection
     WiFi.mode(WIFI_STA);
 

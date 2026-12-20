@@ -157,6 +157,17 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
     orig, comp = emit_gzip(os.path.join(OUT, f"{ident}.generated.h"), ident, html)
     print(f"{ident:18} {orig:>7}B -> {comp:>6}B gz")
 
+# Standalone pages: whole documents served outside the portal, with no shared chrome
+# (web/standalone/<slug>.html -> <Ident>.generated.h).
+STANDALONE = {
+    # The phone page of Set Up Wi-Fi from Phone, served by the reader's setup hotspot.
+    "wifi-setup": "WifiSetupPageHtml",
+}
+for slug, ident in STANDALONE.items():
+    html = minify_html(read(WEB, "standalone", f"{slug}.html"))
+    orig, comp = emit_gzip(os.path.join(OUT, f"{ident}.generated.h"), ident, html)
+    print(f"{ident:18} {orig:>7}B -> {comp:>6}B gz")
+
 # Shared CSS (served once at /style.css).
 orig, comp = emit_gzip(os.path.join(OUT, "StyleCss.generated.h"), "StyleCss", minify_css(style_css))
 print(f"{'StyleCss':18} {orig:>7}B -> {comp:>6}B gz")

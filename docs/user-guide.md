@@ -28,7 +28,8 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
       - [3.6.4 System](#364-system)
       - [3.6.5 OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries)
       - [3.6.6 Web Settings (Wi-Fi + OPDS)](#366-web-settings-wi-fi--opds)
-      - [3.6.7 Sync Server Quick Setup](#367-sync-server-quick-setup)
+      - [3.6.7 Set Up Wi-Fi from Phone](#367-set-up-wi-fi-from-phone)
+      - [3.6.8 Sync Server Quick Setup](#368-sync-server-quick-setup)
         - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)](#option-a-crosspoint-sync-server-synccrosspointreadercom-default)
         - [Option B: Existing KOReader Account](#option-b-existing-koreader-account)
         - [Option C: Your Own Sync Server](#option-c-your-own-sync-server)
@@ -173,6 +174,10 @@ battery, so File Transfer offers **Create Hotspot** and the nearby and USB
 options. With it off, choose **Join a Network**, **Calibre Wireless**, or
 **Create Hotspot** to start the web server for the selected mode. **OPDS
 Browser** appears once an OPDS server is saved in Settings > System > OPDS Servers.
+
+**Set Up Wi-Fi from Phone** joins a new network with your phone instead of the
+on-screen keyboard (see [Set Up Wi-Fi from Phone](#367-set-up-wi-fi-from-phone)),
+then starts the web server on it.
 
 See the [File Transfer guide](./webserver.md) for connection and upload details.
 
@@ -440,7 +445,38 @@ Behavior notes:
 - Leaving Password blank while editing keeps the existing saved password unchanged.
 - The web UI can save hidden-network names, but connecting to hidden networks still depends on the device-side Wi-Fi connection flow.
 
-#### 3.6.7 Sync Server Quick Setup
+#### 3.6.7 Set Up Wi-Fi from Phone
+
+Join a network without typing its password on the reader. The row sits at the
+bottom of every Wi-Fi network list (Settings > System > Wi-Fi Networks, and any
+screen that asks you to pick a network) and in File Transfer.
+
+1. Choose **Set Up Wi-Fi from Phone**. The reader looks for networks, then shows a QR code.
+2. Scan the code with your phone's camera and join **CrossPoint-Reader**. The
+   password is under the code if the camera won't scan; it changes every time.
+3. A setup page opens on the phone. If it doesn't, open the address under the code
+   (usually http://192.168.4.1/) in the phone's browser.
+4. Pick your network (or type its name), paste or type the password, and tap
+   **Connect the reader**.
+5. The reader joins, saves the network, and both screens say so. A wrong password
+   or a network out of reach says so too; try again from the phone. **Back** on the
+   reader stops at any time.
+
+Using a password saved on your phone:
+
+- **iPhone:** before scanning, open Settings > Wi-Fi > Edit, tap ⓘ next to the
+  network, tap Password and Copy. Paste it on the setup page.
+- **Android:** open Settings > Wi-Fi, your network (or Saved networks), then
+  Share, and take a screenshot of the QR code. On the setup page tap **Use a Wi-Fi
+  QR picture** and pick the screenshot: it fills in the name and password. This
+  needs Chrome's QR reader; if the button is missing in the pop-up page, open the
+  page in Chrome.
+
+While the setup page is open, the reader's hotspot moves to the channel of the
+network it joins, so the phone can drop off it for a moment; the reader's own
+screen always shows the result.
+
+#### 3.6.8 Sync Server Quick Setup
 
 CrossInk can sync your reading progress between devices using a sync server. It also works with KOReader apps and devices that use the same server and account.
 
