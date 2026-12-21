@@ -21,7 +21,7 @@ device model. CrossInk's own web installer and update feeds only carry upstream 
 which have no BookOrbit support. Once this fork is installed,
 `Settings > System > Check for Updates` follows this repository's releases, so later
 versions arrive over the air. Every merge to `main` publishes one numbered build
-(`v2.0.0+bookorbit.1.build.N`, X4 Classic only), and the reader installs a release only
+(`v2.0.0+bookorbit.2.build.N`, X4 Classic only), and the reader installs a release only
 when its build number is higher than its own. A `.bin` built by hand counts as build 0,
 so the first published build replaces it. A reader running another repository's
 firmware never sees these releases: install the first one with SD Card Firmware Update

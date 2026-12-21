@@ -11,7 +11,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 
 ### Added
 
-- Every change merged into this repository now publishes a numbered X4 Classic build, `v2.0.0+bookorbit.1.build.N`. Settings > System > Check for Updates installs it over the air, and only offers a build whose number is higher than the installed one. The first rebuilt firmware has to be installed by SD Card Firmware Update, because the reader's old firmware looks for updates in a repository that no longer exists.
+- Every change merged into this repository now publishes a numbered X4 Classic build, `v2.0.0+bookorbit.2.build.N` (`v2.0.0+bookorbit.1.build.N` before the upstream sync to bookorbit.2). Settings > System > Check for Updates installs it over the air, and only offers a build whose number is higher than the installed one. The first rebuilt firmware has to be installed by SD Card Firmware Update, because the reader's old firmware looks for updates in a repository that no longer exists.
 - **Wi-Fi at Home** (Settings > System, on by default). On Home, the Library, Browse Files, File Transfer and Settings, the reader joins your saved Wi-Fi in the background, with no connecting screen, and a Wi-Fi icon appears next to the battery. While it shows, the web page, the Calibre plugin and WebDAV answer at http://library.local/ and at the reader's address, and catalog downloads and other Wi-Fi features start straight away. Wi-Fi turns off when you open a book, when the reader sleeps, and after 10 minutes without a button press; any press brings it back. A file still uploading keeps the reader awake. If no network answers, it tries again after 30 seconds, then less and less often.
 
 - **Sync on open.** With Wi-Fi at Home connected, opening a book first pulls its BookOrbit position and opens there when that save is the newer one.
@@ -89,17 +89,6 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - **Next in series** showed the current book's number under the next book's title (Farseer #2 under the third book). It now shows the next book's own number.
 - **Series progress** now keeps the book you are reading in sight when the series has more books than the tile has rows, no longer cuts "1 of 6 read" short, and counts a book as read as soon as you finish it instead of the next day.
 - Pronunciations in dictionary definitions now show their symbols (ˈ, æ, ə, ʃ and the rest) when the Dictionary Font is a `.ttf` font that has them. Before, the reader swapped them for plain letters (/ˈlæntən/ became /lænten/) unless the font was a `.cpfont`. **My Words** now also shows a saved definition, and its full lookup, in the Dictionary Font, and the **Words looked up** Home widget leaves the pronunciation out of its preview, as the Home font has no such symbols.
-
-### Removed
-
-- Every Home theme except **BookOrbit Home**: Classic, Minimal, Dashboard, Lyra, Lyra Extended, Lyra Carousel, RoundedRaff and Cover Grid are gone, and so is the **UI Theme** setting in Settings > Display (with **Swap Library/File Browser**, which only those themes used). The reader always opens on BookOrbit Home; a setting saved for another theme moves to it on its own. The **Dashboard**, **Minimal** and **Minimal Stats** sleep screens stay.
-- The Include Release Candidates setting. This repository publishes no release candidates.
-- **Join a Network** and **Calibre Wireless** in File Transfer while Wi-Fi at Home is on: the web page and the Calibre plugin already work in the background.
-- The Sync Server rows (Sync Books, Reading Stats, Clippings) in File Transfer. A KOReader account saved before v2 used to bring them back.
-- The BookOrbit catalog's root now lists only **Continue Reading, All Books, Series, Authors and Want to Read**, in that order. On device, In progress, Search, Recently added, Libraries, Collections and SmartScopes are gone from it, and opening the catalog no longer counts the books on the card first. Search from the BookOrbit Home, and the Home shelves for collections and SmartScopes, stay.
-
-### Fixed
-
 - Rated books now show their stars in the Library. A rating given before the update (on the end-of-book screen) did not know where its book sits on the card, so the Library could not place it. Opening the Library now finds those books among your recently opened ones (any others at the next sleep sync), remembers where they are, and shows their stars from then on. The Library's cover view (Recently Opened as a grid) also shows a rated book's stars on a small white tag at the foot of its cover.
 - Books copied to the card by hand, such as fresh BookOrbit downloads put back after deleting everything, are recognised again by the sleep sync and the Home tile's card scan. They used to show as deleted and not downloaded: a book at a path the reader had seen before, with a new size, was never checked again. Every sleep sync now rebuilds the Library index and checks every book the download list does not already hold at its current size.
 - A damaged recent-books, Wi-Fi or reader state file on the SD card no longer crashes the reader or leaves it restarting at boot. Saved text that is too long or cut short is now rejected, and the reader carries on without that file.
@@ -111,6 +100,15 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 - Custom SD fonts whose files carry wrong style information now get the right regular, bold and italic faces: the file name decides when it says which style it is (from CrossInk `fe3f579d`). The font list is rebuilt once after the update.
 - The settings list no longer takes twice the memory it needs: Recap After Time Away and Performance Mode were missing from its size, so it grew to double when built.
 - Syncing from the reader menu while the chapter is still being laid out, or while later chapters are being prepared, now closes those half-written files first, so the restart that follows cannot leave a damaged chapter cache.
+- The README and the guides now match the reader as it is: Restore the default pages brings back the four default pages (not three), the web page's Home Screen tab is reached at http://library.local/ while the Wi-Fi icon shows (not through File Transfer's Join a Network, which Wi-Fi at Home hides), the Reader Features guide describes the four default Home pages and all fifteen layouts, bookmarks are called dog-ears there too, the update tags are named `v2.0.0+bookorbit.2.build.N`, and the README notes that only X4 Classic builds are published.
+
+### Removed
+
+- Every Home theme except **BookOrbit Home**: Classic, Minimal, Dashboard, Lyra, Lyra Extended, Lyra Carousel, RoundedRaff and Cover Grid are gone, and so is the **UI Theme** setting in Settings > Display (with **Swap Library/File Browser**, which only those themes used). The reader always opens on BookOrbit Home; a setting saved for another theme moves to it on its own. The **Dashboard**, **Minimal** and **Minimal Stats** sleep screens stay.
+- The Include Release Candidates setting. This repository publishes no release candidates.
+- **Join a Network** and **Calibre Wireless** in File Transfer while Wi-Fi at Home is on: the web page and the Calibre plugin already work in the background.
+- The Sync Server rows (Sync Books, Reading Stats, Clippings) in File Transfer. A KOReader account saved before v2 used to bring them back.
+- The BookOrbit catalog's root now lists only **Continue Reading, All Books, Series, Authors and Want to Read**, in that order. On device, In progress, Search, Recently added, Libraries, Collections and SmartScopes are gone from it, and opening the catalog no longer counts the books on the card first. Search from the BookOrbit Home, and the Home shelves for collections and SmartScopes, stay.
 
 ## [v2.0.0+bookorbit.1] - 2026-11-26
 
