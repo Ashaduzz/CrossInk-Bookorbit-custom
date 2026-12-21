@@ -23,6 +23,7 @@
 #include "util/QrUtils.h"
 
 #ifndef SIMULATOR
+#include <esp_idf_version.h>
 #include <esp_random.h>
 #else
 #include <random>
@@ -179,6 +180,21 @@ bool WifiPhoneSetupActivity::startHotspot() {
   delay(100);
   const IPAddress ip = WiFi.softAPIP();
   snprintf(hotspotIp, sizeof(hotspotIp), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+#ifndef SIMULATOR
+  // A phone only runs its "does this network need a sign-in?" check, which opens the
+  // setup page by itself, when it can look names up. Name the reader as the DNS server
+  // in the DHCP answer, where the DNS server below answers every name with the reader.
+  if (!WiFi.softAPConfig(ip, ip, IPAddress(255, 255, 255, 0), IPAddress(static_cast<uint32_t>(0)), ip)) {
+    LOG_ERR("WPHONE", "Could not offer the reader as DNS server; the page may not open by itself");
+  }
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 4, 2)
+  // Newer phones (Android 11+, iOS 14+) also read the sign-in page's address straight
+  // from the DHCP answer (RFC 8910, option 114) and fetch it as JSON (RFC 8908; see "/").
+  if (!WiFi.AP.enableDhcpCaptivePortal()) {
+    LOG_ERR("WPHONE", "Could not announce the setup page over DHCP");
+  }
+#endif
+#endif
 
   // Every name the phone looks up answers with the reader, so the phone's "sign in to
   // this network" check lands on the setup page and opens it by itself.
@@ -191,6 +207,8 @@ bool WifiPhoneSetupActivity::startHotspot() {
   }
   dns->setErrorReplyCode(DNSReplyCode::NoError);
   dns->start(DNS_PORT, "*", ip);
+  static const char* collectedHeaders[] = {"Accept"};
+  server->collectHeaders(collectedHeaders, 1);
   registerRoutes();
   server->begin();
   LOG_INF("WPHONE", "Setup hotspot up at %s (free=%u maxAlloc=%u)", hotspotIp, ESP.getFreeHeap(),
@@ -212,6 +230,14 @@ void WifiPhoneSetupActivity::stopHotspot() {
 void WifiPhoneSetupActivity::registerRoutes() {
   server->on("/", HTTP_GET, [this] {
     server->sendHeader("Cache-Control", "no-store");
+    // The DHCP-announced address is fetched as the RFC 8908 captive portal API: say this
+    // network is captive and where its sign-in page is, so the phone opens it.
+    if (server->header("Accept").indexOf("application/captive+json") >= 0) {
+      char json[96];
+      snprintf(json, sizeof(json), "{\"captive\":true,\"user-portal-url\":\"http://%s/\"}", hotspotIp);
+      server->send(200, "application/captive+json", json);
+      return;
+    }
     server->sendHeader("Content-Encoding", "gzip");
     server->send_P(200, "text/html", WifiSetupPageHtml, WifiSetupPageHtmlCompressedSize);
   });
