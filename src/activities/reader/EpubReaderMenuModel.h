@@ -42,6 +42,10 @@ enum class EpubReaderMenuAction : uint8_t {
   // This fork's dog-ears: jump to the next or previous bookmarked page.
   NEXT_DOG_EAR,
   PREVIOUS_DOG_EAR,
+  // This fork's Search Book: find a word or phrase, then step through the matches.
+  SEARCH_BOOK,
+  NEXT_SEARCH_MATCH,
+  PREVIOUS_SEARCH_MATCH,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -172,6 +176,10 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   // This fork's dog-ears (Location), beside the bookmarks list.
   NextDogEar,
   PreviousDogEar,
+  // This fork's Search Book (More); the match rows show while a search has matches.
+  SearchBook,
+  NextSearchMatch,
+  PreviousSearchMatch,
 };
 
 struct ReaderDrawerAvailability {
@@ -193,6 +201,8 @@ struct ReaderDrawerAvailability {
   bool peekPage = false;
   bool hasPeekPage = false;
   bool sleepAtChapterEnd = false;
+  bool bookSearch = false;
+  bool hasSearchMatches = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -243,6 +253,14 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   more.add(ReaderDrawerCatalogItem::GoToPercent);
   if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);
   more.add(ReaderDrawerCatalogItem::AutoPageTurn);
+  // After the rows the touch drawer's own tests tap by position.
+  if (available.bookSearch) {
+    more.add(ReaderDrawerCatalogItem::SearchBook);
+    if (available.hasSearchMatches) {
+      more.add(ReaderDrawerCatalogItem::NextSearchMatch);
+      more.add(ReaderDrawerCatalogItem::PreviousSearchMatch);
+    }
+  }
   if (available.sleepAtChapterEnd) more.add(ReaderDrawerCatalogItem::SleepAtChapterEnd);
   if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)
     more.add(ReaderDrawerCatalogItem::ReadingStats);

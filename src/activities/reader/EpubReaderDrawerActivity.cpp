@@ -520,10 +520,10 @@ void EpubReaderDrawerActivity::onEnter() {
 #else
   constexpr bool hasKOReaderSync = false;
 #endif
-  const ReaderDrawerCatalog catalog =
-      makeReaderDrawerCatalog({hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset,
-                               stablePageCount > 0, !mappedInput.hasTouchHardware(), globalStatsEnabled,
-                               bookStatsEnabled, hasKOReaderSync, true, true, peekPagePinned, true});
+  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
+      {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
+       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasKOReaderSync, true, true,
+       peekPagePinned, true, true, searchMatchesAvailable});
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -1943,6 +1943,15 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::PreviousDogEar:
       closeAndReturn(false, EpubReaderMenuAction::PREVIOUS_DOG_EAR);
       return;
+    case RowId::SearchBook:
+      closeAndReturn(false, EpubReaderMenuAction::SEARCH_BOOK, !mappedInput.hasTouchHardware());
+      return;
+    case RowId::NextSearchMatch:
+      closeAndReturn(false, EpubReaderMenuAction::NEXT_SEARCH_MATCH);
+      return;
+    case RowId::PreviousSearchMatch:
+      closeAndReturn(false, EpubReaderMenuAction::PREVIOUS_SEARCH_MATCH);
+      return;
     case RowId::SleepAtChapterEnd:
       sleepAtChapterEndChapters = static_cast<uint8_t>((sleepAtChapterEndChapters + 1) % 4);
       if (sleepAtChapterEndChanged) sleepAtChapterEndChanged(readingFeaturesContext, sleepAtChapterEndChapters);
@@ -3282,6 +3291,12 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_NEXT_DOG_EAR);
     case RowId::PreviousDogEar:
       return tr(STR_PREVIOUS_DOG_EAR);
+    case RowId::SearchBook:
+      return tr(STR_SEARCH_BOOK);
+    case RowId::NextSearchMatch:
+      return tr(STR_NEXT_SEARCH_MATCH);
+    case RowId::PreviousSearchMatch:
+      return tr(STR_PREVIOUS_SEARCH_MATCH);
     case RowId::Screenshot:
       return tr(STR_SCREENSHOT_BUTTON);
     case RowId::DisplayQr:
@@ -3524,6 +3539,8 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::PeekPageGo:
     case RowId::NextDogEar:
     case RowId::PreviousDogEar:
+    case RowId::NextSearchMatch:
+    case RowId::PreviousSearchMatch:
     case RowId::Screenshot:
     case RowId::DisplayQr:
     case RowId::Lookup:

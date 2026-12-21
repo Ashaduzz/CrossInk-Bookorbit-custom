@@ -162,6 +162,16 @@ STR_HOME_LAYOUT_NOW_READING  # Home: the default Home page's built-in layout
 STR_HOME_MY_YEAR  # Home: default page and layout name
 STR_HOME_MY_BOOKS  # Home: default page and layout name
 STR_HOME_RATINGS  # Home: Ratings summary title in a narrow tile
+STR_SEARCH_BOOK  # reader menu More tab: find a word or phrase in the book
+STR_NEXT_SEARCH_MATCH  # reader menu More tab: jump to the next search match
+STR_PREVIOUS_SEARCH_MATCH  # reader menu More tab: jump to the previous search match
+STR_NEW_SEARCH  # Search Book results: first row, type another search
+STR_SEARCHING_CHAPTER_FORMAT  # Search Book: progress while reading the chapters
+STR_SEARCH_MATCHES_FORMAT  # Search Book results header: match count
+STR_SEARCH_ONE_MATCH  # Search Book results header: a single match
+STR_SEARCH_FIRST_MATCHES_FORMAT  # Search Book results header: the list stopped at its limit
+STR_SEARCH_NO_MATCHES  # Search Book results header: nothing found
+STR_NO_MORE_SEARCH_MATCHES  # reader notice: Next/Previous Match at the list's end
 STR_WIFI_FROM_PHONE  # Set Up Wi-Fi from Phone: Wi-Fi list row, File Transfer row and screen title
 STR_WIFI_FROM_PHONE_DESC  # Set Up Wi-Fi from Phone: File Transfer row description
 STR_WIFI_FROM_PHONE_SCAN  # Set Up Wi-Fi from Phone: step 1 above the hotspot QR code
