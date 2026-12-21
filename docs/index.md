@@ -3,11 +3,14 @@ title: Home
 nav_order: 1
 ---
 
-# CrossInk
+# Little Library
 
-Welcome to CrossInk, a personal fork of CrossPoint Reader.
+The guides for Little Library, a personal build of
+[CrossInk-Bookorbit](https://github.com/agosez/CrossInk-Bookorbit) for the Xteink X4 Classic.
+CrossInk-Bookorbit builds on [CrossInk](https://github.com/uxjulia/CrossInk), a fork of
+CrossPoint Reader.
 
-[View on GitHub](https://github.com/uxjulia/CrossInk)
+[View on GitHub](https://github.com/Ashaduzz/CrossInk-Bookorbit-custom)
 
 ## User Docs
 

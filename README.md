@@ -10,20 +10,22 @@ Little Library is a personal build of [CrossInk-Bookorbit](https://github.com/ag
 
 **Dashboard sleep screen** (Settings → Display → Sleep Screen → Dashboard): asleep inside a book it shows the last lines of the page you were on under the chapter name; asleep outside a book it lists your three latest books in rows, with their covers, chapters, time read and progress.
 
+**Dictionary and My Words**: put a StarDict dictionary in a `dictionaries` folder on the SD card and **Look Up Word** appears in the reader menu. Every word it finds is saved with the start of its definition, and **My Words** (from the **Words looked up** Home widget) lists them all, newest first, readable even without the dictionary on the card. See the [Dictionary guide](docs/dictionary.md#my-words).
+
 **Device PIN, Search and Battery Use**: an optional 4-digit PIN on every wake (Settings → System → Device → Device PIN; delete `.crosspoint/device_pin.bin` from a computer if you forget it), a Search button on the BookOrbit Home that searches the whole Library by title, author or series, and a Battery Use page showing the drain asleep, awake and per sleep sync.
 
-> **This is a personal fork of [CrossInk](https://github.com/uxjulia/CrossInk)** that adds [BookOrbit](https://github.com/bookorbit/bookorbit) integration — two-way sync of reading progress, highlights and bookmarks, and a catalog browser for downloading books straight from your own server — plus a working clock on hardware that has no clock chip.
+> **This is a personal fork of [CrossInk](https://github.com/uxjulia/CrossInk)** that adds [BookOrbit](https://github.com/bookorbit/bookorbit) integration — two-way sync of reading progress, highlights and dog-ears (BookOrbit's bookmarks), and a catalog browser for downloading books straight from your own server — plus a working clock on hardware that has no clock chip.
 
 Everything else — fonts, themes, reader features, reading stats, controls, the web server — comes from CrossInk unchanged, with one exception: KOReader Sync is removed to make room (see below). See the [upstream README](https://github.com/uxjulia/CrossInk#readme) for those, and the [docs](./docs/) folder in this repository for the detailed guides.
 
-**Note**: this fork publishes releases for the Xteink X3, X4, X4 Pro and X4 Classic, the Seeed reTerminal Sticky, the BOOX Picco and the EEGO Reader A4.
+**Note**: this repository publishes firmware for the **Xteink X4 Classic only**, one numbered build for every change. The code still builds for the Xteink X3, X4 and X4 Pro, the Seeed reTerminal Sticky, the BOOX Picco and the EEGO Reader A4, and CI checks that it does, but no releases are made for them.
 
 ---
 
 ## What's different in this fork
 
 - **BookOrbit progress sync** — sync your reading position with a self-hosted BookOrbit server.
-- **BookOrbit highlight and bookmark sync** — two-way: what you highlight or bookmark on the device appears in the web reader at its exact place in the text, what you add on the web lands in the book, and deletions propagate both ways.
+- **BookOrbit highlight and dog-ear sync** — two-way: what you highlight or dog-ear on the device appears in the web reader at its exact place in the text, what you add on the web lands in the book, and deletions propagate both ways.
 - **BookOrbit Home** — the only Home theme (the other Home themes and the UI Theme setting are removed): Home as pages of tiles modeled on BookOrbit's dashboard: the current book, streak, week and yearly goal, the catalog's shelves with their covers, and a year of reading. Every page can be rearranged, on the device or from the web portal, with forty-two widgets and layouts of your own. Opening it never waits on the network: a sync keeps it up to date, and without an account it runs on your own numbers.
 - **BookOrbit catalog browser** — browse your server's library on the device and download EPUBs over WiFi: Continue Reading, All Books, Series, Authors and Want to Read.
 - **Reading statistics pushed to BookOrbit** — your reading time, streaks and pace on the server's dashboard, fed by the pages you turn on the device.
@@ -31,7 +33,8 @@ Everything else — fonts, themes, reader features, reading stats, controls, the
 - **Instant Wake** — for an hour after it goes to sleep (Settings → System → Device → Instant Wake: Off, or 15 to 180 minutes), the reader waits in light sleep and a Power press wakes it in about a second; after that the sleep finishes as before, sync and all.
 - **Update popup** — every sleep sync checks quietly for a newer build of this firmware, and Home offers it once in a small popup: Download installs it, Later waits for the next one.
 - **Rate this book** — the end-of-book screen and the Library's book menu rate a book from half a star to five stars, in half steps; the rating goes to BookOrbit with the next sleep sync, a book already rated there shows its stars, and the lists show every book's five stars, filled to its rating.
-- **Dog-ears** — a bookmarked page shows a folded corner, holding Confirm folds or unfolds it, and the reader menu jumps to the next or previous dog-ear.
+- **Dog-ears** — this firmware's name for bookmarks, everywhere on the reader: a dog-eared page shows a folded corner, holding Confirm folds or unfolds it, and the reader menu jumps to the next or previous dog-ear.
+- **My Words** — every word looked up in the dictionary is kept with the start of its definition, its book and the date; the Words looked up Home widget opens the full list.
 - **Search Book** — find a word or phrase anywhere in the EPUB you are reading, from the reader menu: a list of matches with the text around each, the page opens with the words boxed, and Next / Previous Match step through them.
 - **A working clock on the X4** — the status-bar clock, which upstream can only show on hardware that has a clock chip, plus an opt-in mode that keeps the time running through sleep.
 - **KOReader Sync is removed** — CrossInk v2.0.0 renamed it Sync Server and added reading-stats and clippings sync to it; its screens, settings, shortcut and sync actions (Sync Book, Sync Folder, Sync Books) are gone. The X3/X4 firmware gets a 6.5 MB partition, and this fork's BookOrbit layer plus CrossInk's own growth stopped fitting in it; dropping the second sync provider is what buys the room. Credentials already saved on the SD card are left alone: an account set up before the removal keeps the sync actions, but cannot be changed on the device.
@@ -66,11 +69,11 @@ Left and Right turn pages, Up and Down move between tiles; on touch devices, swi
 - **Shelves** — a shelf lists Discover, Recently added, Want to Read, or one of your collections or SmartScopes.
 - **Pages** — add, name, move and delete pages, up to five.
 - **Layouts** — draw up to five of your own, tile by tile on the 4 × 6 grid.
-- **Restore the default pages** — brings the original three back.
+- **Restore the default pages** — brings back the four default pages: Home, BookOrbit, My year and My books.
 
 ![The web portal's Home Screen tab: page tabs, the layouts drawn to choose from, a list per slot, and the reader's own preview of the page](docs/images/bookorbit-home/portal.png)
 
-The web portal's **Home Screen** tab (**File Transfer** → **Join a Network**) does the same from a computer or phone. The reader draws a preview of the page, with its own data, as you go.
+The web portal's **Home Screen** tab (http://library.local/ whenever the Wi-Fi icon shows next to the battery) does the same from a computer or phone. The reader draws a preview of the page, with its own data, as you go.
 
 The [BookOrbit Home guide](docs/bookorbit-home.md) walks through every step, the layouts and the widgets.
 
@@ -152,17 +155,17 @@ With **Wi-Fi at Home** connected, opening a book first asks BookOrbit for its po
 
 Each sync keeps Wi-Fi on for a few seconds, and longer when no saved network answers, so the option is off by default.
 
-## Syncing highlights and bookmarks
+## Syncing highlights and dog-ears
 
-Every BookOrbit sync of a book also exchanges its highlights and bookmarks with the
-server, in both directions:
+Every BookOrbit sync of a book also exchanges its highlights and dog-ears (which
+BookOrbit calls bookmarks) with the server, in both directions:
 
 - **Highlights** made on the device appear in BookOrbit's web reader at their exact
   position in the text, with the book's exact wording; highlights created in the web
   reader come down and are drawn in the book. Deleting one on either side removes it
   from the other at the next sync.
-- **Bookmarks** work the same way: a page bookmarked on the device shows up in the web
-  reader, and a bookmark placed on the web lands in the book — on the right page when
+- **Dog-ears** work the same way: a page dog-eared on the device shows up in the web
+  reader as a bookmark, and a bookmark placed on the web lands in the book as a dog-ear — on the right page when
   the device has already read that chapter, at the chapter start otherwise, refined the
   first time you jump to it.
 
@@ -176,7 +179,7 @@ Details worth knowing:
 - Highlights travel 8 per request — this hardware bounds what fits beside an open TLS
   connection — and a sync sends as many requests as the backlog needs, both ways: one
   sync sends every new highlight and brings down every one added on the web.
-- Highlights and bookmarks made before this feature existed gain their sync identity
+- Highlights and dog-ears made before this feature existed gain their sync identity
   progressively as you read, one chapter per visit, and start syncing from there.
 - A highlight's stored text is capped at 4 KB; an extremely long web highlight is drawn
   up to where that cap cuts its text.
@@ -185,7 +188,7 @@ Details worth knowing:
 - BookOrbit 3.5.0 tracks highlights per book file rather than per device, so after the
   server is upgraded, the first sync of each book receives back every highlight it
   already had. They are recognized and nothing is duplicated.
-- With BookOrbit 3.5.0 or later, a book that lost all its highlights or bookmarks on the
+- With BookOrbit 3.5.0 or later, a book that lost all its highlights or dog-ears on the
   device (a wiped card, say) gets them back from the server at its next sync.
 
 ## Reading statistics
@@ -263,7 +266,7 @@ That is the whole root, in that order. To search your library, use the search bu
 
 In a server book list, **Confirm** downloads the book into the download folder configured in the BookOrbit settings (the SD card root by default). On the X4 Classic the download runs in the background while you keep browsing: the book's row shows its percentage, and up to 8 books can wait their turn. Leaving the catalog or opening a book before they finish shows **Finishing downloads** until they do, and **Back** there cancels them. On the X3 and X4 the download has a screen of its own, and **Back** cancels it. A download that gets interrupted resumes automatically on retry. Books already present on the device are marked with a dot at the end of the line, so you can tell at a glance what is worth downloading.
 
-The file is named by **your server's KOReader file naming template** — BookOrbit's _Settings → Koreader → File Naming_, the same template its own KOReader plugin follows — so a book can land inside a series folder, for instance. BookOrbit resolves the template and tells the device where the file belongs; a per-device override set on the server is honoured too, and any folder it asks for is created under your download folder. If your account has no template, BookOrbit's default applies, which files books under `Series/` and `Standalone/`. Books downloaded before this behaviur existed are left where they are.
+The file is named by **your server's KOReader file naming template** — BookOrbit's _Settings → Koreader → File Naming_, the same template its own KOReader plugin follows — so a book can land inside a series folder, for instance. BookOrbit resolves the template and tells the device where the file belongs; a per-device override set on the server is honoured too, and any folder it asks for is created under your download folder. If your account has no template, BookOrbit's default applies, which files books under `Series/` and `Standalone/`. Books downloaded before this behaviour existed are left where they are.
 
 A book that reached the card some other way, sent by another app or copied over USB, has no dot even when it sits exactly where the template files it: only a book's details say where that is. Confirm finds it there, and when the file has the size of your library's, opens it instead of downloading it again (on the X4 Classic, marks it with its dot) and marks it from then on.
 
@@ -347,6 +350,7 @@ See [Getting Started](./docs/development/getting-started.md) for prerequisites a
 ## Documentation
 
 - [User Guide](./docs/user-guide.md) and [Reader Features](./docs/reader-features.md)
+- [Dictionary](./docs/dictionary.md) — looking up words, saved definitions and My Words
 - [BookOrbit Home](./docs/bookorbit-home.md) — the Home screen's pages, layouts and widgets, on the device and from the web portal
 - [Controls](./docs/controls.md) — full button action list
 - [Installation](./docs/installation.md)
