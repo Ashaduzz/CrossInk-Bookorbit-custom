@@ -73,9 +73,9 @@ def saved_ssids(fs: SimFs) -> list[str]:
 
 
 def scenario_phone_wifi_setup_joins_and_saves() -> None:
-    """The phone page and the network list load, a phone's sign-in check is sent to the page,
-    a short password is refused, and a good one joins, saves the network as the last one
-    joined, and hands File Transfer the connection."""
+    """The phone page and the network list load, a phone's sign-in check is sent to the page
+    and its captive portal API names the page, a short password is refused, and a good one
+    joins, saves the network as the last one joined, and hands File Transfer the connection."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs, file_transfer_portal(
             fs, mode=PHONE_WIFI_SETUP_MODE, extra_env={"CROSSPOINT_SIM_WIFI_NETWORKS": NETWORKS}) as url:
@@ -90,6 +90,12 @@ def scenario_phone_wifi_setup_joins_and_saves() -> None:
         # Apple's sign-in check: anything but its "Success" page opens the setup page.
         code, location = redirect_of(url + "/hotspot-detect.html", "captive.apple.com")
         assert code == 302 and location == "http://127.0.0.1/", f"the sign-in check was not redirected: {code} {location}"
+
+        # Newer phones fetch the DHCP-announced address as the RFC 8908 captive portal API.
+        code, body = portal_request("GET", url + "/", headers={"Accept": "application/captive+json"})
+        api = json.loads(body)
+        assert code == 200 and api == {"captive": True, "user-portal-url": "http://127.0.0.1/"}, \
+            f"captive portal API: {code} {body}"
 
         code, body = post_join(url, "Cottage", "short")
         assert code == 400, f"a 5-character password was accepted: {code} {body}"

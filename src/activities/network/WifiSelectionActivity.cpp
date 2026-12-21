@@ -425,7 +425,7 @@ void WifiSelectionActivity::processWifiScanResults() {
   networkRowItems.clear();
   networkStatuses.clear();
   networks.clear();
-  networks.reserve(scanResult);
+  networks.reserve(scanResult + 2);  // + the phone setup and hidden network rows
   int hiddenNetworks = 0;
   int duplicateNetworks = 0;
 
@@ -487,14 +487,15 @@ void WifiSelectionActivity::processWifiScanResults() {
 }
 
 void WifiSelectionActivity::appendSyntheticEntries() {
-  // Synthetic list entry that sends the network name and password from a phone
-  // instead of the on-screen keyboard (WifiPhoneSetupActivity).
+  // Synthetic first row that sends the network name and password from a phone
+  // instead of the on-screen keyboard (WifiPhoneSetupActivity). First, so the list
+  // opens with it selected and no scrolling past the networks reaches it.
   WifiNetworkInfo phoneSetup;
   phoneSetup.rssi = 0;
   phoneSetup.isEncrypted = true;
   phoneSetup.hasSavedPassword = false;
   phoneSetup.isPhoneSetupPlaceholder = true;
-  networks.push_back(std::move(phoneSetup));
+  networks.insert(networks.begin(), std::move(phoneSetup));
 
   // Synthetic list entry that lets the user type an SSID that is not broadcast.
   // ESP32 can join hidden APs as long as the SSID is supplied to WiFi.begin().

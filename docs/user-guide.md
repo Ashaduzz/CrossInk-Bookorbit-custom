@@ -447,15 +447,17 @@ Behavior notes:
 
 #### 3.6.7 Set Up Wi-Fi from Phone
 
-Join a network without typing its password on the reader. The row sits at the
-bottom of every Wi-Fi network list (Settings > System > Wi-Fi Networks, and any
-screen that asks you to pick a network) and in File Transfer.
+Join a network without typing its password on the reader. It is the first row
+of every Wi-Fi network list (Settings > System > Wi-Fi Networks, and any screen
+that asks you to pick a network), selected when the list opens, and a row in
+File Transfer.
 
 1. Choose **Set Up Wi-Fi from Phone**. The reader looks for networks, then shows a QR code.
 2. Scan the code with your phone's camera and join **CrossPoint-Reader**. The
    password is under the code if the camera won't scan; it changes every time.
-3. A setup page opens on the phone. If it doesn't, open the address under the code
-   (usually http://192.168.4.1/) in the phone's browser.
+3. The setup page opens on the phone by itself, like hotel Wi-Fi. On Android it can
+   come as a "Sign in to Wi-Fi network" notice: tap it. If nothing shows, open the
+   address under the code (usually http://192.168.4.1/) in the phone's browser.
 4. Pick your network (or type its name), paste or type the password, and tap
    **Connect the reader**.
 5. The reader joins, saves the network, and both screens say so. A wrong password
