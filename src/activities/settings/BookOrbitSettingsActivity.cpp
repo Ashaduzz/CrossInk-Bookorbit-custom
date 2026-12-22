@@ -89,7 +89,7 @@ std::string lastSleepSyncText() {
       outcome = tr(STR_LAST_SLEEP_SYNC_NO_WIFI);
       break;
     case LastSleepSync::Outcome::Failed:
-      outcome = tr(STR_LAST_SLEEP_SYNC_FAILED);
+      outcome = tr(STR_SYNC_FAILED_MSG);
       break;
     case LastSleepSync::Outcome::Interrupted:
       outcome = tr(STR_LAST_SLEEP_SYNC_WOKEN);

@@ -28,7 +28,6 @@ STR_BOOKORBIT_SLEEP_SYNC_REPEAT  # Settings > BookOrbit Sync: hours between slee
 STR_EVERY_HOURS_FORMAT  # Sync While Asleep value
 STR_BOOKORBIT_LAST_SLEEP_SYNC  # Settings > BookOrbit Sync: how the last sleep sync went
 STR_LAST_SLEEP_SYNC_NO_WIFI  # Last Sleep Sync: no saved network answered
-STR_LAST_SLEEP_SYNC_FAILED  # Last Sleep Sync: the server did not take the sync
 STR_LAST_SLEEP_SYNC_WOKEN  # Last Sleep Sync: the device was woken before anything was sent
 STR_HOME_NEW_ON_READER
 STR_BOOKORBIT_FINISHING_DOWNLOADS_FORMAT
