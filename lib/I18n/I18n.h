@@ -29,7 +29,6 @@ class I18n {
   bool isRightToLeft() const { return active_.rtl; }
   const char* getLanguageName(Language lang) const;
   static Language languageFromCode(const char* code);
-  static const char* getCharacterSet(Language lang);
 
   struct Option {
     char code[language_cache::CODE_SIZE] = {};

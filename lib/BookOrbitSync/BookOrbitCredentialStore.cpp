@@ -174,14 +174,6 @@ bool BookOrbitCredentialStore::hasCredentials() const {
   return !username.empty() && !password.empty() && !serverUrl.empty();
 }
 
-void BookOrbitCredentialStore::clearCredentials() {
-  ensureLoaded();
-  username.clear();
-  password.clear();
-  saveToFile();
-  LOG_DBG("BOS", "Cleared BookOrbit credentials");
-}
-
 void BookOrbitCredentialStore::setServerUrl(const std::string& url) {
   ensureLoaded();
   serverUrl = url;

@@ -870,18 +870,6 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
   return readerSettings;
 }
 
-inline std::vector<SettingInfo> buildBookReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
-  auto settings = buildReaderSettingsParentList(allSettings);
-  settings.erase(std::remove_if(settings.begin(), settings.end(),
-                                [](const SettingInfo& setting) {
-                                  // Global only: the recap is about the reader, not one book's layout.
-                                  return setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
-                                         setting.nameId == StrId::STR_RECAP_AFTER_TIME_AWAY;
-                                }),
-                 settings.end());
-  return settings;
-}
-
 inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   settings.reserve(16);

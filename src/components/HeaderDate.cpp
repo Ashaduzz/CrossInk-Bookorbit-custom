@@ -14,7 +14,6 @@
 
 namespace {
 constexpr int kHeaderDateRightInset = 12;
-constexpr int kHeaderDateBottomGap = 10;
 
 char dateSeparatorChar() {
   switch (SETTINGS.dateSeparator) {
@@ -77,22 +76,6 @@ int headerDateReservedWidth(const GfxRenderer& renderer) {
   if (!formatHeaderDateImpl(dateBuf, sizeof(dateBuf))) return 0;
 
   return renderer.getTextWidth(UI_10_FONT_ID, dateBuf) + kHeaderDateRightInset;
-}
-
-int headerDateLineBottomY(const GfxRenderer&, const ThemeMetrics& metrics, const int headerHeight) {
-  const int effectiveHeaderHeight = headerHeight >= 0 ? headerHeight : metrics.headerHeight;
-  return metrics.topPadding + effectiveHeaderHeight - kHeaderDateBottomGap;
-}
-
-void drawHeaderDate(const GfxRenderer& renderer, const int pageWidth, const ThemeMetrics& metrics,
-                    const int headerHeight) {
-  drawHeaderDateAtLineBottom(renderer, pageWidth, headerDateLineBottomY(renderer, metrics, headerHeight));
-}
-
-void drawHeaderDateAtLineBottom(const GfxRenderer& renderer, const int pageWidth, const int lineBottomY) {
-  constexpr int dateFontId = UI_10_FONT_ID;
-  drawHeaderDateAtBaseline(renderer, pageWidth,
-                           lineBottomY - renderer.getLineHeight(dateFontId) + renderer.getFontAscenderSize(dateFontId));
 }
 
 void drawHeaderDateAtBaseline(const GfxRenderer& renderer, const int pageWidth, const int baselineY) {

@@ -288,15 +288,6 @@ bool readingStatsDateTimeFromUtc(const time_t utc, ReadingStatsDateTime& outDate
   return outDateTime.isValid();
 }
 
-uint16_t readingSpanDaysInclusive(const ReadingStatsDate& start, const ReadingStatsDate& end) {
-  if (!start.isValid() || !end.isValid() || compareReadingStatsDate(end, start) < 0) {
-    return 0;
-  }
-  const uint32_t startDay = readingStatsDayIndex(start);
-  const uint32_t endDay = readingStatsDayIndex(end);
-  return static_cast<uint16_t>(endDay - startDay + 1u);
-}
-
 uint16_t readingSpanDaysElapsed(const ReadingStatsDate& start, const ReadingStatsDate& end) {
   if (!start.isValid() || !end.isValid() || compareReadingStatsDate(end, start) < 0) {
     return 0;

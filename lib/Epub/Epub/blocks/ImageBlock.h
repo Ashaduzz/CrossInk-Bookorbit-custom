@@ -12,7 +12,6 @@ class ImageBlock final : public Block {
   ImageBlock(std::string imagePath, std::string sourcePath, int16_t width, int16_t height);
   ~ImageBlock() override = default;
 
-  const std::string& getImagePath() const { return imagePath; }
   int16_t getWidth() const { return width; }
   int16_t getHeight() const { return height; }
 

@@ -33,7 +33,6 @@ class ReleaseNotesActivity final : public Activity {
   bool simulatorUpdateOffered() const { return updateOffered; }
   int simulatorPageCount() const { return static_cast<int>(pageStarts.size()); }
   void simulatorSetPage(int value) { page = value; }
-  void simulatorConfirm() { onPrimaryAction(); }
   int simulatorPage() const { return page; }
   int simulatorLayoutWidth() const { return layoutWidth; }
   int simulatorLayoutHeight() const { return layoutHeight; }

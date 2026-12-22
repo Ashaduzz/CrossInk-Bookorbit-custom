@@ -275,31 +275,6 @@ bool SdCardFontManager::loadFamilyFile(const char* path, const char* familyName,
   return true;
 }
 
-int SdCardFontManager::loadFamilyExtraSize(const SdCardFontFamilyInfo& family, GfxRenderer& renderer,
-                                           uint8_t pointSize) {
-#if CROSSINK_SCALABLE_FONTS
-  if (family.isScalable()) return registerScalableSize(renderer, pointSize);
-#endif
-  const SdCardFontFileInfo* file = family.findFile(pointSize);
-  if (!file) return 0;  // family has no .cpfont at this exact size
-
-  // Reuse an already-loaded font of the same size (e.g. when a reader size
-  // happens to match a UI size) instead of double-loading the file.
-  for (const auto& lf : loaded_) {
-    if (lf.size == pointSize) return lf.fontId;
-  }
-
-  return loadFile(*file, family.name.c_str(), renderer);
-}
-
-int SdCardFontManager::loadFamilyExtraFile(const char* path, const char* familyName, uint8_t pointSize,
-                                           GfxRenderer& renderer) {
-  for (const auto& lf : loaded_) {
-    if (lf.size == pointSize) return lf.fontId;
-  }
-  return loadFilePath(path, familyName, pointSize, renderer);
-}
-
 void SdCardFontManager::unloadAll(GfxRenderer& renderer) {
   renderer.clearSdCardFonts();
   for (auto& lf : loaded_) {

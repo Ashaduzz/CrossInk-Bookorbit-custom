@@ -50,7 +50,6 @@ bool getCurrentLocalReadingStatsDateTime(ReadingStatsDateTime& outDateTime);
 bool getCurrentLocalReadingStatsDateTimeAnyClock(ReadingStatsDateTime& outDateTime);
 // A UTC time in the local time zone of the setting the function above applies.
 bool readingStatsDateTimeFromUtc(time_t utc, ReadingStatsDateTime& outDateTime);
-uint16_t readingSpanDaysInclusive(const ReadingStatsDate& start, const ReadingStatsDate& end);
 uint16_t readingSpanDaysElapsed(const ReadingStatsDate& start, const ReadingStatsDate& end);
 void formatReadingStatsShortDate(const ReadingStatsDate& date, char* buf, size_t len);
 void formatReadingStatsMonthToken(const ReadingStatsDate& date, char* buf, size_t len);

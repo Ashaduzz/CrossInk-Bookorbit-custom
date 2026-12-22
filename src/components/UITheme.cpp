@@ -56,15 +56,6 @@ int drawCenteredTextLines(const GfxRenderer& renderer, const Rect screen, const 
   return lineHeight * static_cast<int>(lines.size()) + lineSpacing * (static_cast<int>(lines.size()) - 1);
 }
 
-std::string addBmpSuffix(const std::string& path, const char* suffix) {
-  const size_t extPos = path.rfind(".bmp");
-  if (extPos == std::string::npos) {
-    return path + suffix;
-  }
-  std::string suffixedPath = path;
-  suffixedPath.insert(extPos, suffix);
-  return suffixedPath;
-}
 }  // namespace
 
 UITheme UITheme::instance;
@@ -105,20 +96,6 @@ const ThemeMetrics& UITheme::getMetrics() const {
 #else
   return metricVariants[size];
 #endif
-}
-
-int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
-                                     bool hasSubtitle, int extraReservedHeight) {
-  const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = getInstance().getScreenSafeArea(renderer, hasButtonHints, false);
-  int contentTop = std::max(safe.y, static_cast<int>(metrics.topPadding));
-  if (hasHeader) {
-    const auto header = getHeaderRect(renderer, metrics.headerHeight, safe);
-    contentTop = header.y + header.height + metrics.verticalSpacing;
-  }
-  if (hasTabBar) contentTop += metrics.tabBarHeight;
-  const int availableHeight = std::max(0, safe.y + safe.height - contentTop - extraReservedHeight);
-  return UITheme::getInstance().getTheme().getListPageItems(availableHeight, hasSubtitle);
 }
 
 // Screen area excluding the button hints

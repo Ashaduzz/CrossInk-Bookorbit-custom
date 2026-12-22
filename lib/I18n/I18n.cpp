@@ -155,10 +155,6 @@ Language I18n::languageFromCode(const char* code) {
       if (std::strcmp(code, LANGUAGE_CODES[i]) == 0) return static_cast<Language>(i);
   return Language::EN;
 }
-const char* I18n::getCharacterSet(Language language) {
-  const auto index = static_cast<uint8_t>(language);
-  return CHARACTER_SETS[index < getLanguageCount() ? index : 0];
-}
 
 static_assert(sizeof(I18n::Catalog) < 3072);
 void I18n::Catalog::reset() {

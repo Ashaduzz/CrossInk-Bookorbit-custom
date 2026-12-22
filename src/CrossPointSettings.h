@@ -769,8 +769,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   ~CrossPointSettings() = default;
 
   static constexpr uint16_t POWER_BUTTON_LONG_PRESS_MS = 400;
-  static constexpr uint16_t POWER_BUTTON_WAKE_SHORT_MS = 10;
-  static constexpr uint16_t POWER_BUTTON_WAKE_LONG_MS = POWER_BUTTON_LONG_PRESS_MS;
   static constexpr uint8_t MIN_SLEEP_TIMEOUT_MINUTES = 1;
   static constexpr uint8_t SLEEP_TIMEOUT_NEVER_MINUTES = 31;
   static constexpr uint8_t MAX_SLEEP_TIMEOUT_MINUTES = SLEEP_TIMEOUT_NEVER_MINUTES;
@@ -801,10 +799,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   static constexpr size_t MIN_DEVICE_NAME_LENGTH = 2;
   static constexpr size_t MAX_DEVICE_NAME_LENGTH = sizeof(deviceName) - 1;
 
-  uint16_t getPowerButtonWakeDuration() const {
-    return shortPowerPressWakes() ? POWER_BUTTON_WAKE_SHORT_MS : POWER_BUTTON_WAKE_LONG_MS;
-  }
-
   bool shortPowerPressWakes() const { return shortPwrBtn == SLEEP || shortPwrBtn == WAKE_ONLY; }
 
   bool usesQuickResumeSleep(bool fromTimeout) const {
@@ -822,10 +816,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   SdFontIdResolver sdFontIdResolver = nullptr;
   void* sdFontResolverCtx = nullptr;
 
-  uint16_t getPowerButtonDuration() const { return getPowerButtonWakeDuration(); }
   uint16_t getPowerButtonLongPressDuration() const { return POWER_BUTTON_LONG_PRESS_MS; }
   static uint8_t getActiveReaderFontSizeCount();
-  static uint8_t getStoredReaderFontSize(FONT_SIZE size);
   static uint8_t getReaderFontPointSize(FONT_SIZE size);
   static uint8_t getSdFontRangePointSize(uint8_t range, uint8_t step);
   static bool isSdFontPointSizeAllowedForRange(uint8_t pointSize, uint8_t range);
@@ -834,9 +826,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   bool changeReaderFontSize(bool larger, FontSizeStepMode mode = FontSizeStepMode::Wrap);
   int getReaderFontId() const;
   int getBuiltInReaderFontId() const;
-
-  // If count_only is true, returns the number of settings items that would be written.
-  uint8_t writeSettings(HalFile& file, bool count_only = false) const;
 
   bool saveToFile() const;
   bool loadFromFile();

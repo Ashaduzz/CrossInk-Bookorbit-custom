@@ -428,11 +428,6 @@ int16_t byteToPermille(const uint8_t value, const uint8_t minimum, const uint8_t
   return static_cast<int16_t>((static_cast<int>(value - minimum) * 1000) / (maximum - minimum));
 }
 
-template <size_t N>
-int indexForRaw(const std::array<uint8_t, N>& rawValues, const uint8_t value) {
-  const auto it = std::find(rawValues.begin(), rawValues.end(), value);
-  return it == rawValues.end() ? 0 : static_cast<int>(std::distance(rawValues.begin(), it));
-}
 }  // namespace
 
 EpubReaderDrawerActivity::EpubReaderDrawerActivity(
