@@ -12,11 +12,14 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitHomeStore.h"
+#include "CrossPointSettings.h"
+#include "LastSleepSync.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/reader/ReadingStatsUtils.h"
 #include "activities/settings/BookOrbitAuthActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchHeaderBackButton.h"
@@ -30,7 +33,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int MENU_ITEMS = 10 + (CROSSINK_APP_SLEEP_SYNC_REPEAT ? 1 : 0);
+constexpr int MENU_ITEMS = 10 + (CROSSINK_APP_SLEEP_SYNC_REPEAT ? 2 : 0);
 // The folder row reuses the OPDS strings: "Download Folder" and "SD Root" are
 // generic and already translated in every language file.
 const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
@@ -44,11 +47,16 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
                                      StrId::STR_BOOKORBIT_AUTO_DOWNLOAD,
 #if CROSSINK_APP_SLEEP_SYNC_REPEAT
                                      StrId::STR_BOOKORBIT_SLEEP_SYNC_REPEAT,
+                                     StrId::STR_BOOKORBIT_LAST_SLEEP_SYNC,
 #endif
                                      StrId::STR_HOME};
 constexpr int AUTO_DOWNLOAD_ROW = 8;
 // Sync While Asleep sits under Download Missing Books where the board has it; -1 elsewhere.
 constexpr int SLEEP_SYNC_REPEAT_ROW = CROSSINK_APP_SLEEP_SYNC_REPEAT ? 9 : -1;
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+// Shows how the last sleep sync went; selecting it does nothing.
+constexpr int LAST_SLEEP_SYNC_ROW = 10;
+#endif
 constexpr int HOME_ROW = MENU_ITEMS - 1;
 // The Home page: the refresh of the lists Customize picks shelves from.
 constexpr int HOME_ITEMS = 1;
@@ -67,6 +75,46 @@ std::string normalizeDownloadFolder(std::string folder) {
   while (folder.size() > 1 && folder.back() == '/') folder.pop_back();
   return folder;
 }
+
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+// "22:41, Done" for a sync of today, "Dec 21, No Wi-Fi" for an older one.
+std::string lastSleepSyncText() {
+  const LastSleepSync::Report report = LastSleepSync::read();
+  const char* outcome = nullptr;
+  switch (report.outcome) {
+    case LastSleepSync::Outcome::Done:
+      outcome = tr(STR_DONE);
+      break;
+    case LastSleepSync::Outcome::NoWifi:
+      outcome = tr(STR_LAST_SLEEP_SYNC_NO_WIFI);
+      break;
+    case LastSleepSync::Outcome::Failed:
+      outcome = tr(STR_LAST_SLEEP_SYNC_FAILED);
+      break;
+    case LastSleepSync::Outcome::Interrupted:
+      outcome = tr(STR_LAST_SLEEP_SYNC_WOKEN);
+      break;
+    case LastSleepSync::Outcome::None:
+    case LastSleepSync::Outcome::Count:
+      return tr(STR_NEVER);
+  }
+  ReadingStatsDateTime ran;
+  if (report.epoch == 0 || !readingStatsDateTimeFromUtc(static_cast<time_t>(report.epoch), ran)) return outcome;
+  ReadingStatsDateTime now;
+  char when[16];
+  if (getCurrentLocalReadingStatsDateTimeAnyClock(now) && compareReadingStatsDate(now.date, ran.date) == 0) {
+    if (SETTINGS.clockFormat == 1) {
+      snprintf(when, sizeof(when), "%u:%02u %s", ran.hour % 12 == 0 ? 12U : ran.hour % 12U,
+               static_cast<unsigned>(ran.minute), ran.hour < 12 ? "AM" : "PM");
+    } else {
+      snprintf(when, sizeof(when), "%02u:%02u", static_cast<unsigned>(ran.hour), static_cast<unsigned>(ran.minute));
+    }
+  } else {
+    formatReadingStatsShortDate(ran.date, when, sizeof(when));
+  }
+  return std::string(when) + ", " + outcome;
+}
+#endif
 }  // namespace
 
 BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -103,6 +151,9 @@ void BookOrbitSettingsActivity::onEnter() {
   if (page == Page::Home && !networkBoot) {
     hasShelfOptions = BookOrbitHomeStore::countShelfOptions(optionCollections, optionScopes);
   }
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  if (page == Page::Main) lastSleepSync = lastSleepSyncText();
+#endif
   if (networkBoot) {
     fetching = true;
     startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
@@ -349,6 +400,10 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
         snprintf(every, sizeof(every), tr(STR_EVERY_HOURS_FORMAT), static_cast<unsigned>(hours));
         values[i] = every;
       }
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+    } else if (i == LAST_SLEEP_SYNC_ROW) {
+      values[i] = lastSleepSync;
+#endif
     } else if (i == HOME_ROW) {
       // A page of its own: no value.
     } else {

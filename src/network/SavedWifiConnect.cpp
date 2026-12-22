@@ -106,9 +106,8 @@ bool join(const WifiCredential& credential, const SavedWifiConnect::StopCheck sh
   return joinOnce(credential, shouldStop);
 }
 
-// Saved networks the scan can see, strongest first, leaving out `skipSsid`.
-bool scanSavedNetworks(const std::string& skipSsid, const SavedWifiConnect::StopCheck shouldStop,
-                       std::vector<std::string>& out) {
+// Saved networks the scan can see, strongest first.
+bool scanSavedNetworks(const SavedWifiConnect::StopCheck shouldStop, std::vector<std::string>& out) {
   WiFi.disconnect();
   delay(100);
   if (WiFi.scanNetworks(true) != WIFI_SCAN_RUNNING) {
@@ -130,7 +129,7 @@ bool scanSavedNetworks(const std::string& skipSsid, const SavedWifiConnect::Stop
     return false;
   }
 
-  SavedWifiConnect::savedNetworksFromScan(found, skipSsid, out);
+  SavedWifiConnect::savedNetworksFromScan(found, std::string(), out);
   return true;
 }
 }  // namespace
@@ -150,8 +149,14 @@ bool SavedWifiConnect::connect(const StopCheck shouldStop) {
   }
   if (shouldStop()) return false;
 
+  // The last network again too: the first join after the radio starts sometimes times out on
+  // the device, and nobody is there to try a second time. It goes last when the scan failed or
+  // did not see it (a hidden network never shows).
   std::vector<std::string> visible;
-  if (!scanSavedNetworks(lastSsid, shouldStop, visible)) return false;
+  scanSavedNetworks(shouldStop, visible);
+  if (!lastSsid.empty() && std::find(visible.begin(), visible.end(), lastSsid) == visible.end()) {
+    visible.push_back(lastSsid);
+  }
   for (const std::string& ssid : visible) {
     if (shouldStop()) return false;
     const auto credential = WIFI_STORE.findCredential(ssid);

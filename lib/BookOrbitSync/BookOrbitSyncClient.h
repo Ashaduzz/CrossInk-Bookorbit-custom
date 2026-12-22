@@ -112,7 +112,8 @@ class BookOrbitSyncClient {
    * @param deviceModel Human-readable device name reported alongside the stats
    * @param events Events to upload (callers batch; keep each call small)
    * @param count Number of events
-   * @return OK on success, error code on failure
+   * @return OK on success, NOT_FOUND when the server does not know the book (it stored
+   * nothing), error code on failure
    */
   static Error uploadPageStats(const std::string& documentHash, const std::string& deviceModel,
                                const BookOrbitStatEvent* events, size_t count);

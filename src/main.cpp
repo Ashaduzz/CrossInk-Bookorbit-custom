@@ -108,6 +108,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "GlobalActions.h"
 #include "HyphenationPackStore.h"
 #include "KOReaderCredentialStore.h"
+#include "LastSleepSync.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -438,6 +439,8 @@ constexpr uint32_t SLEEP_SYNC_REPEAT_MAGIC = 0xC1EAB037;
 RTC_NOINIT_ATTR uint32_t sleepSyncRepeatMagic;
 RTC_NOINIT_ATTR uint32_t sleepSyncRepeatPayload;
 RTC_NOINIT_ATTR uint32_t sleepSyncRepeatSeconds;
+// Set from BOOKORBIT_SLEEP_SYNC_PAYLOAD_RETRY.
+static bool sleepSyncIsRetry = false;
 static void armSleepSyncRepeat();
 #if !defined(SIMULATOR)
 static void startSleepSyncRepeatIfDue(esp_reset_reason_t resetReason, esp_sleep_wakeup_cause_t wakeupCause);
@@ -657,6 +660,20 @@ bool startGlobalSyncProgress(const bool networkBootReady, const uint8_t readerOr
 #endif
 }
 
+// The sleep sync with no book to sync (none open, or one that does not load): it still brings
+// the recent books and the Home up to date, and downloads the missing books.
+static bool startSleepSyncWithoutBook() {
+  auto syncActivity = makeUniqueNoThrow<BookOrbitSyncActivity>(renderer, mappedInputManager, std::string(), 0, 0, 1,
+                                                               KOReaderPosition{}, std::string(), std::nullopt, true,
+                                                               CrossPointSettings::ORIENTATION_COUNT, true);
+  if (!syncActivity) {
+    LOG_ERR("MAIN", "OOM: BookOrbit sleep sync (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    return false;
+  }
+  activityManager.replaceActivity(std::move(syncActivity));
+  return true;
+}
+
 // Mirrors startGlobalSyncProgress() for the BookOrbit provider (kept separate, like the
 // sync activities themselves, so BookOrbit support cannot regress the KOReader path).
 // networkBootReady mirrors the KOReader flow: false is a live request, which restarts
@@ -672,18 +689,7 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
 
   const std::string epubPath = APP_STATE.openEpubPath;
   if (epubPath.empty() || !FsHelpers::hasEpubExtension(epubPath) || !Storage.exists(epubPath.c_str())) {
-    if (sleepSync) {
-      // No book open: the sleep sync still brings the recent books and the Home up to date.
-      auto syncActivity = makeUniqueNoThrow<BookOrbitSyncActivity>(renderer, mappedInputManager, std::string(), 0, 0, 1,
-                                                                   KOReaderPosition{}, std::string(), std::nullopt,
-                                                                   true, CrossPointSettings::ORIENTATION_COUNT, true);
-      if (!syncActivity) {
-        LOG_ERR("MAIN", "OOM: BookOrbit sleep sync (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-        return false;
-      }
-      activityManager.replaceActivity(std::move(syncActivity));
-      return true;
-    }
+    if (sleepSync) return startSleepSyncWithoutBook();
     if (networkBootReady) return false;
     LOG_DBG("MAIN", "No syncable EPUB open, opening BookOrbit settings instead");
     activityManager.pushActivity(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager));
@@ -704,7 +710,8 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   auto epub = std::make_shared<Epub>(epubPath, "/.crosspoint");
   if (!epub->load(true, SETTINGS.embeddedStyle == 0)) {
     LOG_ERR("MAIN", "Failed to load EPUB for global BookOrbit sync: %s", epubPath.c_str());
-    if (sleepSync) return false;
+    // A damaged book must not keep the rest from syncing.
+    if (sleepSync) return startSleepSyncWithoutBook();
     activityManager.pushActivity(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager));
     return true;
   }
@@ -1725,6 +1732,9 @@ static void restartIntoSleepSync(const bool powerHeldAtSleep, const bool isQuick
 
 static bool startBookOrbitSleepSync(const uint32_t payload) {
   sleepSyncAfterQuickResumeSleep = (payload & BOOKORBIT_SLEEP_SYNC_PAYLOAD_QUICK_RESUME) != 0;
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  sleepSyncIsRetry = (payload & BOOKORBIT_SLEEP_SYNC_PAYLOAD_RETRY) != 0;
+#endif
   // The sync leaves the books on the card alone, so a Library index that was current when
   // the device went to sleep is still current when it finishes going to sleep.
   if ((payload & BOOKORBIT_SLEEP_SYNC_PAYLOAD_LIBRARY_CURRENT) != 0) library::restoreLibraryIndexAfterSleep();
@@ -1777,16 +1787,18 @@ static void armSleepSyncRepeat() {
     }
     return;
   }
-  sleepSyncRepeatSeconds = static_cast<uint32_t>(hours) * 3600u;
+  const bool failed = LastSleepSync::worthRetryingSoon();
+  sleepSyncRepeatSeconds = BookOrbitSleepSyncRepeat::intervalSeconds(hours, failed, sleepSyncIsRetry);
   // Like restartIntoSleepSync(): Power is not down, the sleep screen is the one this sync
   // drew again, and the sync left the Library index current.
   sleepSyncRepeatPayload = (sleepSyncAfterQuickResumeSleep ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_QUICK_RESUME : 0) |
-                           (library::libraryIndexNeedsRefresh() ? 0 : BOOKORBIT_SLEEP_SYNC_PAYLOAD_LIBRARY_CURRENT);
+                           (library::libraryIndexNeedsRefresh() ? 0 : BOOKORBIT_SLEEP_SYNC_PAYLOAD_LIBRARY_CURRENT) |
+                           (failed && !sleepSyncIsRetry ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_RETRY : 0);
 #ifndef SIMULATOR
-  esp_sleep_enable_timer_wakeup(BookOrbitSleepSyncRepeat::intervalUs(hours));
+  esp_sleep_enable_timer_wakeup(static_cast<uint64_t>(sleepSyncRepeatSeconds) * 1000000ULL);
 #endif
   sleepSyncRepeatMagic = SLEEP_SYNC_REPEAT_MAGIC;
-  LOG_INF("SLP", "Sync While Asleep: next sleep sync in %u h", static_cast<unsigned>(hours));
+  LOG_INF("SLP", "Sync While Asleep: next sleep sync in %u min", static_cast<unsigned>(sleepSyncRepeatSeconds / 60));
 }
 
 #ifndef SIMULATOR

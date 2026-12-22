@@ -18,6 +18,7 @@
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitNewBooks.h"
+#include "SavedWifiConnect.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogDownload.h"
 
 namespace BookOrbitAutoDownload {
@@ -34,6 +35,9 @@ constexpr size_t MAX_SEEN = 8192;
 constexpr int LIST_PAGE_SIZE = 100;
 constexpr uint64_t MIN_FREE_BYTES = 512ULL * 1024ULL * 1024ULL;
 constexpr uint16_t MIN_BATTERY_PERCENT = 15;
+// Books in a row the server does not answer about before it counts as gone: going through
+// the rest of a big library that way would keep the radio on for hours.
+constexpr int MAX_UNANSWERED_IN_A_ROW = 5;
 
 bool (*stopRequested)() = nullptr;
 
@@ -119,11 +123,12 @@ Space measureSpace() {
   return space;
 }
 
-enum class Fetched : uint8_t { Downloaded, AlreadyThere, Skipped, Failed, Stopped, CardFull };
+// Unanswered: the server did not even describe the book. Failed: the book alone would not come.
+enum class Fetched : uint8_t { Downloaded, AlreadyThere, Skipped, Failed, Unanswered, Stopped, CardFull };
 
 Fetched download(const BookOrbitCatalogBook& book, Space& space) {
   BookOrbitBookDetail detail;
-  if (!BookOrbitCatalogClient::fetchBookDetail(book.id, detail)) return Fetched::Failed;
+  if (!BookOrbitCatalogClient::fetchBookDetail(book.id, detail)) return Fetched::Unanswered;
   BookOrbitCatalogFile file;
   if (!BookOrbitCatalogDownload::findEpubFile(detail, file)) return Fetched::Skipped;
   if (space.known && (space.freeBytes < file.sizeBytes || space.freeBytes - file.sizeBytes < MIN_FREE_BYTES)) {
@@ -190,6 +195,7 @@ Summary run(bool (*stop)()) {
   const size_t seenBefore = seen.size();
   Space space = measureSpace();
   bool halted = false;
+  int unansweredInARow = 0;
   StopReason why = StopReason::Done;
 
   BookOrbitBookQuery query;
@@ -222,12 +228,23 @@ Summary run(bool (*stop)()) {
       } else if (heapTooLow()) {
         halted = true;
         why = StopReason::HeapLow;
+      } else if (stop != nullptr && !SavedWifiConnect::connect(stop)) {
+        // A no-op while connected. A connection that dropped is joined again, or each book
+        // left would wait for its own failure.
+        halted = true;
+        why = stop() ? StopReason::WakePress : StopReason::ListingFailed;
+      } else if (unansweredInARow >= MAX_UNANSWERED_IN_A_ROW) {
+        // The server stopped answering: the next pass carries on from here.
+        halted = true;
+        why = StopReason::ListingFailed;
       }
       if (halted) {
         summary.left++;  // this one is still missing
         break;
       }
-      switch (download(book, space)) {
+      const Fetched fetched = download(book, space);
+      unansweredInARow = fetched == Fetched::Unanswered ? unansweredInARow + 1 : 0;
+      switch (fetched) {
         case Fetched::Downloaded:
           summary.downloaded++;
           markSeen(seen, book.id);
@@ -237,6 +254,7 @@ Summary run(bool (*stop)()) {
           break;
         case Fetched::Skipped:
         case Fetched::Failed:
+        case Fetched::Unanswered:
           summary.left++;
           break;  // tried again next sleep
         case Fetched::Stopped:

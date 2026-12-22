@@ -243,6 +243,14 @@ def read_boa_store(path: Path) -> tuple[int, list[dict]]:
     return watermark, out
 
 
+def write_stats_queue(path: Path, start: int, count: int, seconds: int = 40) -> None:
+    """Reading events waiting to go up (BookOrbitStatsQueue): `count` page reads of `seconds`
+    each, one after the other from `start` (UTC epoch), 1% of the book apiece."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"BOQ1" + b"".join(
+        struct.pack("<IIHHHBB", start + i * seconds, seconds, (i + 1) * 100, 10000, 0, 0, 0) for i in range(count)))
+
+
 def write_bob_store(path: Path, watermark: int, records: list[dict], magic: bytes = b"BOB2") -> None:
     """BookOrbit bookmark sync-state store. BOB1, the same layout, is what builds before the
     fix for issue #120 wrote (see BookOrbitBookmarkStore::isFirstVersion)."""

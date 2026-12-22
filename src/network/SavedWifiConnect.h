@@ -10,7 +10,8 @@ struct WifiCredential;
 // Joins a saved Wi-Fi network with no UI. connect() blocks, for the BookOrbit sync that
 // runs behind the sleep screen; HomeWifi drives the same steps from the main loop without
 // blocking. WifiSelectionActivity does the same with its screens: the last network joined
-// first, then any other saved network a scan finds, strongest first.
+// first, then the saved networks a scan finds, strongest first. connect() and HomeWifi give
+// the last network a second try.
 namespace SavedWifiConnect {
 
 // Polled while waiting on the radio; returning true abandons the attempt at once.

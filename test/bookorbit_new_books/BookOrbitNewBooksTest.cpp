@@ -88,8 +88,13 @@ TEST(BookOrbitSleepSyncRepeatTest, CyclesThroughTheChoices) {
 
 TEST(BookOrbitSleepSyncRepeatTest, ArmsOnlyWhenOnAndTheBatteryCanAffordIt) {
   using namespace BookOrbitSleepSyncRepeat;
-  EXPECT_EQ(intervalUs(4), 4ULL * 3600ULL * 1000000ULL);
-  EXPECT_EQ(intervalUs(0), 0ULL);
+  EXPECT_EQ(intervalSeconds(4, false, false), 4u * 3600u);
+  // A failed sync comes back early, once; its retry then waits the whole interval.
+  EXPECT_EQ(intervalSeconds(4, true, false), RETRY_SECONDS);
+  EXPECT_EQ(intervalSeconds(4, true, true), 4u * 3600u);
+  EXPECT_EQ(intervalSeconds(4, false, true), 4u * 3600u);
+  // Off stays off.
+  EXPECT_EQ(intervalSeconds(0, true, false), 0u);
   EXPECT_TRUE(shouldArm(4, 80, false));
   EXPECT_FALSE(shouldArm(0, 80, false));
   EXPECT_FALSE(shouldArm(4, MIN_BATTERY_PERCENT - 1, false));

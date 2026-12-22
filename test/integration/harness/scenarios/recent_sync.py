@@ -4,12 +4,15 @@ timestamp against the time this device last moved it (saved_at.bin)."""
 
 from __future__ import annotations
 
+import random
 import re
 import time
+import zipfile
 from pathlib import Path
 
-from formats import read_progress_bin, write_progress_bin
-from server import load_seed, peer_device
+from formats import local_highlight, read_progress_bin, write_progress_bin, write_stats_queue
+from server import (BASE_URL, FRESH_BOOK, annotation_adds, load_seed, peer_device, server_with_failing_progress,
+                    verify_device)
 from sim import LIBRARY, SIM_DEVICE_ID, SimFs, needs, sd_card, sleep_sync
 
 from .home import home_snapshot_header
@@ -17,6 +20,10 @@ from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
 
 # The profiles built with CROSSINK_APP_SYNC_RECENT_BOOKS (!FREEINK_MCU_C3).
 RECENT_SYNC_SIM_ENVS = HOME_WIFI_SIM_ENVS
+# The profile with Sync While Asleep and Last Sleep Sync (CROSSINK_APP_SLEEP_SYNC_REPEAT).
+SLEEP_REPEAT_SIM_ENVS = ("x4-classic-simulator",)
+# LastSleepSync::Outcome
+SYNC_DONE, SYNC_NO_WIFI, SYNC_SERVER_FAILED = 1, 2, 3
 
 
 def place_book(fs: SimFs, book: dict, progress: tuple[int, int, int]) -> str:
@@ -88,6 +95,135 @@ def scenario_sleep_sync_without_open_book() -> None:
             "the recent book was not synced"
         assert home_snapshot_header(fs) is not None, "the Home snapshot was not refreshed"
         assert output.index("Recent book ") < output.rindex("Sleep sync over"), "the order is off"
+
+
+@needs(*RECENT_SYNC_SIM_ENVS)
+def scenario_sleep_sync_recent_book_reading_data() -> None:
+    """A book read here, then put down for another before the device slept: the sleep sync
+    sends its reading time and its highlights too, before its position."""
+    manifest, books = load_seed()
+    book = books[FRESH_BOOK["recent_reading_data"]]
+    now = int(time.time())
+    text = f"Recent book highlight {now}"
+
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        open_path = fs.open_book(manifest["progress"][7], progress=(1, 0, 1))
+        recent_path = place_book(fs, book, (2, 0, 1))
+        fs.write_save_time(book["hash"], now + 600)
+        fs.write_local_highlights(book, recent_path, [local_highlight(text, 4242, now)])
+        write_stats_queue(fs.stats_queue(book["hash"]), now - 600, 5)
+        fs.write_recent_books([open_path, recent_path])
+
+        output = sleep_sync(fs)
+        assert f"Recent book {recent_path}: sent 5 reading events, 1 highlights" in output, \
+            "the recent book's reading time and highlight did not go up"
+        assert output.index(f"Recent book {recent_path}: sent 5") < \
+            output.index(f"Recent book {recent_path}: sent this device's newer position"), \
+            "the position went up before the reading time"
+        assert not fs.stats_queue(book["hash"]).exists(), "the sent reading time stayed queued"
+
+    texts = [a["text"] for a in annotation_adds(verify_device(manifest, "recentdata"), book["hash"])]
+    assert text in texts, f"the highlight is not on the server: {texts}"
+
+
+@needs(*RECENT_SYNC_SIM_ENVS)
+def scenario_sleep_sync_reading_first() -> None:
+    """What was read goes up before the card is gone through for new books, so a wake press
+    during that work costs none of it. The books found then are still filed."""
+    manifest, books = load_seed()
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        open_path = fs.open_book(manifest["progress"][7], progress=(1, 0, 1))
+        fs.write_recent_books([open_path])
+        fs.place(LIBRARY / books[44]["file"], "/Inbox/new.epub")
+
+        output = sleep_sync(fs, timeout_s=120)
+        assert "new books of" in output, "the card was not gone through"
+        assert output.index("Progress fetch result=") < output.index("new books of"), \
+            "the card work ran before the open book's sync"
+        assert "Device scan: asked=" in output, "the new book was not asked about"
+        assert not fs.path("/Inbox/new.epub").exists(), "the new book was not filed"
+
+
+@needs(*RECENT_SYNC_SIM_ENVS)
+def scenario_sleep_sync_unknown_open_book() -> None:
+    """The open book is not in BookOrbit: that is no failed sync. The Home refreshes, the
+    other books sync, and the book's reading time stays queued for when BookOrbit has it."""
+    manifest, _ = load_seed()
+    pulled = manifest["progress"][8]
+    now = int(time.time())
+    peer_device(manifest).put_progress(pulled["hash"], "/body/DocFragment[5]/body/p[1]/text().0", 0.9, timestamp=now)
+
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        own_path = "/books/own.epub"
+        with zipfile.ZipFile(LIBRARY / pulled["file"]) as source, \
+                zipfile.ZipFile(fs.path(own_path), "w", zipfile.ZIP_DEFLATED) as own:
+            for index, entry in enumerate(source.infolist()):
+                own.writestr(entry, source.read(entry))
+                # Early in the file, where BookOrbit's content hash samples it.
+                if index == 0:
+                    own.writestr("own.txt", random.Random(now).randbytes(4096))
+        fs.set_open_book(own_path)
+        write_progress_bin(fs.progress_file(own_path), 3, 0, 1)
+        queue = fs.book_state_dir(fs.path(own_path)) / "bookorbit_stats.bin"
+        write_stats_queue(queue, now - 600, 5)
+        pulled_path = place_book(fs, pulled, (0, 0, 1))
+        fs.write_save_time(pulled["hash"], now - 7200)
+        fs.write_recent_books([own_path, pulled_path])
+
+        output = sleep_sync(fs)
+        assert "BookOrbit does not have this book" in output, "the server's answer was not understood"
+        assert f"Recent book {pulled_path}: took the server's newer position" in output, \
+            "the other recent book did not sync"
+        assert home_snapshot_header(fs) is not None, "the Home was not refreshed"
+        assert queue.exists(), "the reading time of a book the server does not know was thrown away"
+
+
+@needs(*RECENT_SYNC_SIM_ENVS)
+def scenario_sleep_sync_damaged_open_book() -> None:
+    """An open book that does not load leaves the rest of the sleep sync to run."""
+    manifest, _ = load_seed()
+    pulled = manifest["progress"][8]
+    now = int(time.time())
+    peer_device(manifest).put_progress(pulled["hash"], "/body/DocFragment[5]/body/p[1]/text().0", 0.9, timestamp=now)
+
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        fs.path("/books/damaged.epub").write_bytes(b"not an EPUB " * 300)
+        fs.set_open_book("/books/damaged.epub")
+        pulled_path = place_book(fs, pulled, (0, 0, 1))
+        fs.write_save_time(pulled["hash"], now - 7200)
+        fs.write_recent_books([pulled_path])
+
+        output = sleep_sync(fs)
+        assert f"Recent book {pulled_path}: took the server's newer position" in output, \
+            "the damaged book kept the others from syncing"
+
+
+@needs(*SLEEP_REPEAT_SIM_ENVS)
+def scenario_sleep_sync_outcome() -> None:
+    """Each sleep sync leaves how it went for Settings > BookOrbit Sync and for the early retry
+    (its timer is armed past the simulator's end: BookOrbitNewBooksTest covers the policy). The
+    usual network is tried again before the sync gives up on it."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        fs.open_book(manifest["progress"][2], progress=(4, 0, 1))
+
+        output = sleep_sync(fs, extra_env={"CROSSPOINT_SIM_WIFI_CONNECT": "no-ssid"})
+        assert output.count("Joining saved network SimNet") >= 2, "the network was not tried again"
+        assert fs.last_sleep_sync() == SYNC_NO_WIFI, f"recorded as {fs.last_sleep_sync()}, not as no Wi-Fi"
+
+        with server_with_failing_progress() as url:
+            fs.update_bookorbit(serverUrl=url)
+            sleep_sync(fs)
+        assert fs.last_sleep_sync() == SYNC_SERVER_FAILED, f"recorded as {fs.last_sleep_sync()}, not as failed"
+
+        fs.update_bookorbit(serverUrl=BASE_URL)
+        sleep_sync(fs)
+        assert fs.last_sleep_sync() == SYNC_DONE, f"recorded as {fs.last_sleep_sync()}, not as done"
 
 
 @needs(*RECENT_SYNC_SIM_ENVS)

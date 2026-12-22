@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 class BookOrbitSyncReporter;
@@ -17,5 +18,14 @@ namespace BookOrbitStatsUpload {
  * that closes the sync (see BookOrbitSyncClient::completeSweep).
  */
 size_t uploadQueued(const std::string& epubPath, const std::string& documentHash, BookOrbitSyncReporter& reporter);
+
+/**
+ * Closes a book's exchange with the sweep record (see BookOrbitSyncClient::completeSweep).
+ * Recorded before any progress push: the push is what triggers the server's session
+ * estimation, and a sweep already on file is what suppresses it (and retires the duplicate
+ * estimates earlier syncs may have left). A failure never fails the sync: the next one records
+ * another, and the server's sweep window spans many syncs.
+ */
+void recordSweep(bool documentMatched, size_t statsAccepted, uint16_t highlightsSent);
 
 }  // namespace BookOrbitStatsUpload

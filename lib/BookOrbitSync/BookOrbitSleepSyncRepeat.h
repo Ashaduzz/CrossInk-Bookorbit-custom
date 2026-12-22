@@ -37,9 +37,15 @@ constexpr uint8_t nextHours(const uint8_t hours) {
   return DEFAULT_HOURS;
 }
 
-// The deep sleep timer, in microseconds; 0 when Off.
-constexpr uint64_t intervalUs(const uint8_t hours) {
-  return static_cast<uint64_t>(sanitizeHours(hours)) * 3600ULL * 1000000ULL;
+// A sync that failed (no network answered, or the server did not) is tried again this soon,
+// once: a router restarting or a server down for a moment should not cost the whole interval.
+constexpr uint32_t RETRY_SECONDS = 15 * 60;
+
+// The deep sleep timer in seconds; 0 when Off. isRetry: the sync just over was the early
+// retry itself, so the next one waits the whole interval whatever became of it.
+constexpr uint32_t intervalSeconds(const uint8_t hours, const bool failed, const bool isRetry) {
+  const uint32_t interval = static_cast<uint32_t>(sanitizeHours(hours)) * 3600u;
+  return interval != 0 && failed && !isRetry ? RETRY_SECONDS : interval;
 }
 
 // Whether the deep sleep that ends a sleep sync should wake for the next one.
