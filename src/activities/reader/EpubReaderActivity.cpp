@@ -163,7 +163,11 @@ constexpr unsigned long MIN_MANUAL_PAGE_TURN_GAP_MS = 200UL;
 constexpr unsigned long TRANSIENT_FEEDBACK_MS = 1000UL;
 constexpr unsigned long IDLE_SD_FONT_PREWARM_DELAY_MS = 400UL;
 // This fork's idle speed work (see tickReaderIdleWork()).
-constexpr unsigned long NEXT_PAGE_FRAME_DELAY_MS = 600UL;
+constexpr unsigned long READY_PAGE_DELAY_MS = 100UL;
+// Unseen TrueType glyphs are slow to draw; give their idle prewarm this long to finish first.
+constexpr unsigned long READY_PAGE_COLD_GLYPHS_DELAY_MS = 600UL;
+constexpr unsigned long READY_PAGE_RETRY_MS = 1000UL;
+constexpr size_t READY_PAGE_PSRAM_RESERVE = 1024U * 1024U;
 constexpr unsigned long INDEX_AHEAD_DELAY_MS = 1500UL;
 constexpr unsigned long HOME_COVER_PREP_DELAY_MS = 5000UL;
 constexpr int INDEX_AHEAD_CHAPTERS = 3;
@@ -226,16 +230,6 @@ struct ClipAdvanceCollector {
     return false;
   }
 };
-
-uint32_t pagesCentipages(const float pages) {
-  if (pages <= 0.0f) {
-    return 0;
-  }
-  if (pages >= static_cast<float>(UINT32_MAX) / 100.0f) {
-    return UINT32_MAX;
-  }
-  return static_cast<uint32_t>(pages * 100.0f + 0.5f);
-}
 
 std::string confirmationHeading(const StrId actionLabelId) {
   return std::string(tr(STR_CONFIRM)) + ": " + std::string(I18N.get(actionLabelId));
@@ -2343,7 +2337,14 @@ void EpubReaderActivity::refreshStableTextProgress() {
     return;
   }
   uint32_t textLength = 0;
-  const auto offset = section->getReferenceTextOffsetForPage(section->currentPage, textLength);
+  std::optional<uint32_t> offset;
+  const ReadyPage* const ready = findReadyPage(readyPageKeyFor(currentSpineIndex, section->currentPage));
+  if (ready && ready->drawn && ready->textOffsetKnown) {
+    offset = ready->textOffset;
+    textLength = ready->textLength;
+  } else {
+    offset = section->getReferenceTextOffsetForPage(section->currentPage, textLength);
+  }
   hasStableTextPosition = offset && epub->resolveReferenceTextProgress(currentSpineIndex, *offset, textLength,
                                                                        stableTextPosition, stableTextTotal);
   stableTextSpine = currentSpineIndex;
@@ -3037,8 +3038,7 @@ void EpubReaderActivity::onExit() {
   releaseGrayscaleStripScratch(true);
   ImageBlock::releaseSessionPixelCache();
   stopIndexAhead();
-  readyPageFrame.reset();
-  readyPageValid = false;
+  readyPages = {};
 
   // SD-font caches live in the renderer singleton and can fragment the Home heap.
   // Release every rebuildable cache, including fonts used before the current one.
@@ -3386,54 +3386,151 @@ bool EpubReaderActivity::backgroundSectionBuildHasHeap() {
 }
 
 void EpubReaderActivity::tickReaderIdleWork() {
-  // PSRAM holds the prepared frame and absorbs the extra layout; the C3 keeps its
+  // PSRAM holds the prepared pages and absorbs the extra layout; the C3 keeps its
   // internal RAM for the visible page.
   if (!psramHeapAvailable() || !epub || lastRenderCompleteMs == 0) return;
   const unsigned long idleMs = millis() - lastRenderCompleteMs;
-  if (idleMs >= NEXT_PAGE_FRAME_DELAY_MS) prepareNextPageFrame();
+  // Input is captured by its own task meanwhile, so a press during either is not lost.
+  if (idleMs >= READY_PAGE_DELAY_MS && (prepareAdjacentPage(true) || prepareAdjacentPage(false))) return;
   if (idleMs >= INDEX_AHEAD_DELAY_MS) tickIndexAhead();
   if (idleMs >= HOME_COVER_PREP_DELAY_MS) tickHomeCoverPrep();
 }
 
-void EpubReaderActivity::prepareNextPageFrame() {
-  if (!lastPageMarginsKnown || activeFootnotePreview || automaticPageTurnActive) return;
-  RenderLock lock(*this, RenderLock::Mode::Try);
-  if (!lock.ownsLock() || !section || pageBufferStale.load(std::memory_order_relaxed)) return;
-  if (renderer.getRenderMode() != GfxRenderer::BW || renderer.isDisplayInverted() || !renderer.hasFrameBuffer()) {
-    return;
-  }
-  const int nextPage = section->currentPage + 1;
-  if (nextPage >= static_cast<int>(section->pageCount)) return;
-
-  const int fontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+EpubReaderActivity::ReadyPageKey EpubReaderActivity::readyPageKeyFor(const int spine, const int page) const {
   ReadyPageKey key;
-  key.section = section.get();
-  key.spine = currentSpineIndex;
-  key.page = nextPage;
-  key.fontId = fontId;
-  for (int i = 0; i < 4; ++i) key.margins[i] = lastPageMargins[i];
-  key.orientation = static_cast<int>(renderer.getOrientation());
-  // Tried once per key: a page with images, or one that failed, is not retried every tick.
-  if (readyPageKey == key) return;
-  readyPageKey = key;
-  readyPageValid = false;
+  key.spine = spine;
+  key.page = page;
+  key.layout = section->layoutSignature();
+  key.fontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+  key.margins = lastPageMargins;
+  uint32_t look = 2166136261u;
+  for (const uint32_t value :
+       {static_cast<uint32_t>(SETTINGS.textDarkness), static_cast<uint32_t>(SETTINGS.ruledLines),
+        static_cast<uint32_t>(SETTINGS.lineHeightPercent), static_cast<uint32_t>(SETTINGS.textAntiAliasing),
+        static_cast<uint32_t>(ReaderUtils::readerForegroundBlack()), static_cast<uint32_t>(renderer.getOrientation()),
+        static_cast<uint32_t>(CLIPPINGS.clippingCount())}) {
+    look = (look ^ value) * 16777619u;
+  }
+  key.look = look;
+  return key;
+}
 
+EpubReaderActivity::ReadyPage* EpubReaderActivity::findReadyPage(const ReadyPageKey& key) {
+  for (auto& ready : readyPages) {
+    ReadyPageKey wanted = key;
+    if (wanted.page == ReadyPageKey::LAST_PAGE && ready.lastOfChapter) wanted.page = ready.key.page;
+    if (ready.key == wanted) return &ready;
+  }
+  return nullptr;
+}
+
+void EpubReaderActivity::discardReadyPages() {
+  // The buffers stay for the next pages; onExit() frees them.
+  for (auto& ready : readyPages) {
+    ready.key = {};
+    ready.drawn = false;
+    ready.lastOfChapter = false;
+  }
+}
+
+bool EpubReaderActivity::readyPageGlyphsWarm([[maybe_unused]] const int fontId) const {
+#if CROSSINK_SCALABLE_FONTS
+  const auto* manager = renderer.getFontCacheManager();
+  if (manager && manager->isScalableFont(fontId)) return idleTtfOffset > 1;
+#endif
+  return true;
+}
+
+bool EpubReaderActivity::pageNeedsTextGrayscale(const Page& page, const int fontId) const {
+  return renderer.supportsTextGrayscale() && SETTINGS.textAntiAliasing && ReaderUtils::readerForegroundBlack() &&
+         page.hasText() && !sdFontSystem.fontUsesMonochromeRaster(renderer, fontId, SETTINGS.sdFontFamilyName);
+}
+
+bool EpubReaderActivity::prepareAdjacentPage(const bool forward) {
+  if (!lastPageMarginsKnown || activeFootnotePreview || automaticPageTurnActive) return false;
+  RenderLock lock(*this, RenderLock::Mode::Try);
+  if (!lock.ownsLock() || !section || pageBufferStale.load(std::memory_order_relaxed)) return false;
+  if (renderer.getRenderMode() != GfxRenderer::BW || renderer.isDisplayInverted() || !renderer.hasFrameBuffer()) {
+    return false;
+  }
+  // Going back is the rarer turn: never make a waiting press wait for it.
+  if (!forward && (mappedInput.hasPendingActivity() || pendingManualPageTurns.hasPending())) return false;
+
+  const bool chapterWhole = !section->isBuilding() && !section->isPartial();
+  const auto neighborKey = [&](const bool next) {
+    const int page = section->currentPage + (next ? 1 : -1);
+    if (page >= 0 && page < static_cast<int>(section->pageCount)) return readyPageKeyFor(currentSpineIndex, page);
+    if (next) return chapterWhole ? readyPageKeyFor(currentSpineIndex + 1, 0) : ReadyPageKey{};
+    return readyPageKeyFor(currentSpineIndex - 1, ReadyPageKey::LAST_PAGE);
+  };
+  ReadyPageKey key = neighborKey(forward);
+  if (key.spine < 0 || key.spine >= epub->getSpineItemsCount() || findReadyPage(key)) return false;
+  if (!readyPageGlyphsWarm(key.fontId) && millis() - lastRenderCompleteMs < READY_PAGE_COLD_GLYPHS_DELAY_MS) {
+    return false;
+  }
+
+  const Section* pageSection = section.get();
+  std::unique_ptr<Section> neighbor;
+  if (key.spine != currentSpineIndex) {
+    // Highlights are placed through the open chapter, so a marked neighbor is drawn on arrival.
+    const auto& clippings = CLIPPINGS.getClippings();
+    const bool marked = std::any_of(clippings.begin(), clippings.end(), [&](const Clipping& clipping) {
+      return clipping.spineIndex == static_cast<uint16_t>(key.spine);
+    });
+    if (marked || aheadSpine == key.spine || static_cast<long>(millis() - readyPageRetryAtMs) < 0) return false;
+    readyPageRetryDelayMs = std::max(READY_PAGE_RETRY_MS, 2 * readyPageRetryDelayMs);
+    readyPageRetryAtMs = millis() + readyPageRetryDelayMs;
+    const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
+    neighbor =
+        makeUniqueNoThrow<Section>(epub, key.spine, renderer, sectionCacheSuffixForRenderMode(profile.renderMode));
+    if (!neighbor) return false;
+    // A chapter that is not laid out yet is tried again later: index-ahead may finish it.
+    if (!neighbor->loadSectionFile(
+            readerRenderSpecForProfile(key.fontId, buildViewportWidth, buildViewportHeight, profile)) ||
+        neighbor->isPartial() || neighbor->pageCount == 0) {
+      return false;
+    }
+    readyPageRetryAtMs = millis();
+    readyPageRetryDelayMs = 0;
+    if (key.page == ReadyPageKey::LAST_PAGE) key.page = neighbor->pageCount - 1;
+    pageSection = neighbor.get();
+  }
+
+  // Three slots hold at most the visible page and the other neighbor, so one is always free.
+  const ReadyPage* const visible = findReadyPage(readyPageKeyFor(currentSpineIndex, section->currentPage));
+  const ReadyPage* const other = findReadyPage(neighborKey(!forward));
+  const auto slot = std::find_if(readyPages.begin(), readyPages.end(),
+                                 [&](const ReadyPage& ready) { return &ready != visible && &ready != other; });
+  ReadyPage& ready = *slot;
+  ready.drawn = false;
+  ready.key = key;
+  ready.lastOfChapter = (neighbor || chapterWhole) && key.page == static_cast<int>(pageSection->pageCount) - 1;
+
+  auto page = neighbor ? neighbor->loadPage(key.page) : section->loadPage(key.page);
+  if (!page || page->hasImages() || pageSection->layoutSignature() != key.layout ||
+      (searchBoxSpine == key.spine && searchBoxPage == key.page)) {
+    return true;
+  }
+  ready.drawn = drawReadyPage(ready, *page, *pageSection);
+  if (ready.drawn) LOG_DBG("ERS", "Page ready: spine=%d page=%d gray=%d", key.spine, key.page, ready.gray);
+  return true;
+}
+
+bool EpubReaderActivity::drawReadyPage(ReadyPage& ready, const Page& page, const Section& pageSection) {
   const size_t frameBytes = renderer.getBufferSize();
-  if (!readyPageFrame) {
-    // One frame-sized PSRAM block for the reader's lifetime, freed in onExit().
-    readyPageFrame = makePsramByteBufferNoThrow(frameBytes);
-    if (!readyPageFrame) {
-      LOG_DBG("ERS", "No PSRAM for the next-page frame (%u bytes)", static_cast<unsigned>(frameBytes));
-      return;
+  if (!ready.frames) {
+    const auto psram = byteHeapSnapshot(MemoryPool::Psram);
+    if (psram.free < 3 * frameBytes + READY_PAGE_PSRAM_RESERVE) return false;
+    // One block per slot for the reader's lifetime, freed in onExit().
+    ready.frames = makePsramByteBufferNoThrow(3 * frameBytes);
+    if (!ready.frames) {
+      LOG_DBG("ERS", "No PSRAM for a prepared page (%u bytes)", static_cast<unsigned>(3 * frameBytes));
+      return false;
     }
   }
-  auto page = section->loadPage(nextPage);
-  if (!page || page->hasImages()) return;
 
-  const int marginTop = lastPageMargins[0];
-  const int marginRight = lastPageMargins[1];
-  const int marginBottom = lastPageMargins[2];
-  const int marginLeft = lastPageMargins[3];
+  const int fontId = ready.key.fontId;
+  const auto [marginTop, marginRight, marginBottom, marginLeft] = ready.key.margins;
   const bool foregroundBlack = ReaderUtils::readerForegroundBlack();
   const int contentBottom = renderer.getScreenHeight() - marginBottom;
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
@@ -3441,19 +3538,97 @@ void EpubReaderActivity::prepareNextPageFrame() {
   std::optional<FontCacheManager::PrewarmScope> scope;
   if (auto* fcm = renderer.getFontCacheManager()) {
     scope.emplace(*fcm, FontCacheManager::PreparationPolicy::Normal);
-    page->renderText(renderer, fontId, marginLeft, marginTop);
-    if (!scope->endScanAndPrewarm()) return;
+    page.renderText(renderer, fontId, marginLeft, marginTop);
+    if (!scope->endScanAndPrewarm()) return false;
   }
   const ReaderRuling ruling{SETTINGS.ruledLines, marginLeft, renderer.getScreenWidth() - marginLeft - marginRight,
                             contentBottom, SETTINGS.lineHeightPercent};
-  renderer.beginStripTarget(readyPageFrame.get(), 0, static_cast<int>(frameBytes / renderer.getDisplayWidthBytes()));
+  renderer.beginStripTarget(ready.frames.get(), 0, renderer.getDisplayHeight());
   renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-  page->renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
-  ruling.drawPage(renderer, *page, fontId, marginTop);
-  drawPublisherPageMarkers(renderer, *page, marginTop, contentBottom, foregroundBlack);
+  page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+  ruling.drawPage(renderer, page, fontId, marginTop);
+  if (&pageSection == section.get()) {
+    // Highlights are looked up by the visible page. The render lock is held, so nothing
+    // else can see the number change.
+    const int visiblePage = std::exchange(section->currentPage, ready.key.page);
+    drawClippingHighlights(page, fontId, marginTop, marginLeft);
+    section->currentPage = visiblePage;
+  }
+  drawPublisherPageMarkers(renderer, page, marginTop, contentBottom, foregroundBlack);
   renderer.endStripTarget();
-  readyPageValid = true;
-  LOG_DBG("ERS", "Next page ready: spine=%d page=%d", currentSpineIndex, nextPage);
+
+  ready.gray = pageNeedsTextGrayscale(page, fontId);
+  if (ready.gray) {
+    ReaderUtils::renderGrayscalePlanes(
+        renderer, ready.frames.get() + frameBytes, ready.frames.get() + 2 * frameBytes,
+        [&]() {
+          page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+          drawPublisherPageMarkers(renderer, page, marginTop, contentBottom, foregroundBlack);
+          return true;
+        },
+        /*pairTextPlanes=*/true);
+  }
+
+  ready.footnotes = page.footnotes;
+  ready.textOffsetKnown = !pageSection.isBuilding() && !pageSection.isPartial() && epub->hasStablePageNumbers();
+  if (ready.textOffsetKnown) {
+    ready.textOffset =
+        pageSection.getReferenceTextOffsetForPage(static_cast<uint16_t>(ready.key.page), ready.textLength);
+  }
+  return true;
+}
+
+bool EpubReaderActivity::showReadyPage(const std::array<int, 4>& margins, const int fontId) {
+#if CROSSINK_APP_CAP_TOUCH
+  // Touch builds also need the page itself, for link targets and the settings preview.
+  if (mappedInput.hasTouchHardware()) return false;
+#endif
+  if (!lastPageMarginsKnown || margins != lastPageMargins || activeFootnotePreview || renderer.isDisplayInverted() ||
+      renderer.getRenderMode() != GfxRenderer::BW) {
+    return false;
+  }
+  // A message over the page takes the full render, which draws it.
+  if (pendingBookmarkFeedback || pendingCompletedFeedback || pendingReaderNotice || pendingTiltPageTurnFeedback ||
+      pendingFontDamagedToast || pendingSafeModeToast || pendingRenderModeToast) {
+    return false;
+  }
+  ReadyPage* const ready = findReadyPage(readyPageKeyFor(currentSpineIndex, section->currentPage));
+  if (!ready || !ready->drawn || ready->key.fontId != fontId) return false;
+
+  [[maybe_unused]] const unsigned long startedMs = millis();
+  const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
+  std::optional<FontCacheManager::PrewarmScope> statusBarScope;
+  if (auto* fcm = renderer.getFontCacheManager()) {
+    statusBarScope.emplace(*fcm, FontCacheManager::PreparationPolicy::Normal);
+    renderStatusBar();
+    if (!statusBarScope->endScanAndPrewarm()) return false;
+  }
+  const ReaderUtils::ReaderRefreshScope readerRefresh(
+      renderer, ReaderUtils::ReaderRefreshScope::text(SETTINGS.twoToneTextAA), true);
+  openingFeedback.finish();
+  currentPageFootnotes = ready->footnotes;
+
+  // As in renderContents(): with another turn waiting, skip the anti-aliasing pass.
+  bool gray = ready->gray;
+  if (gray && pendingManualPageTurns.hasPending()) {
+    queuedTurnRendering.beginDecision();
+    gray = !queuedTurnRendering.finishDecision(pendingManualPageTurns.hasPending());
+  } else {
+    queuedTurnRendering.clear();
+  }
+
+  const size_t frameBytes = renderer.getBufferSize();
+  std::memcpy(renderer.getFrameBuffer(), ready->frames.get(), frameBytes);
+  renderStatusBar();
+  [[maybe_unused]] const unsigned long composedMs = millis();
+  if (gray) {
+    ReaderUtils::displayPreparedGrayscale(renderer, pagesUntilFullRefresh, ready->frames.get() + frameBytes,
+                                          ready->frames.get() + 2 * frameBytes);
+  } else {
+    ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh);
+  }
+  LOG_DBG("ERS", "Ready page shown ms: compose=%lu display=%lu", composedMs - startedMs, millis() - composedMs);
+  return true;
 }
 
 void EpubReaderActivity::stopIndexAhead() {
@@ -3569,7 +3744,8 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   }
 #endif
 
-  if (!section || section->isBuilding() || activeFootnotePreview || automaticPageTurnActive ||
+  // With PSRAM the whole next page is drawn ahead instead: see prepareAdjacentPage().
+  if (psramHeapAvailable() || !section || section->isBuilding() || activeFootnotePreview || automaticPageTurnActive ||
       !renderer.hasFrameBuffer() || lastRenderCompleteMs == 0 ||
       (millis() - lastRenderCompleteMs) < IDLE_SD_FONT_PREWARM_DELAY_MS) {
     return;
@@ -7255,8 +7431,6 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     // the live pageCount alone would mistake the build watermark for the end of a giant spine.
     if (section->currentPage < section->pageCount - 1 || section->isBuilding() || section->isPartial()) {
       section->currentPage++;
-      readyPageArmed = readyPageValid && readyPageKey.section == section.get() &&
-                       readyPageKey.spine == currentSpineIndex && readyPageKey.page == section->currentPage;
     } else {
       if (shouldQueueCompletionPromptOnChapterExit()) {
         clearPendingManualPageTurns();
@@ -7305,6 +7479,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       section.reset();
     }
   }
+  readyPageArmed = true;
   lastPageTurnTime = millis();
   requestUpdate();
 }
@@ -7321,6 +7496,12 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+
+  // A turn may show a page prepared ahead; any other redraw may follow a change to its look.
+  const bool turnedPage = std::exchange(readyPageArmed, false);
+  if (!turnedPage) discardReadyPages();
+  readyPageRetryAtMs = millis();
+  readyPageRetryDelayMs = 0;
 
 #if CROSSINK_SCALABLE_FONTS
   if (epub)
@@ -8086,59 +8267,62 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   }
 
   {
-    // Unified page read: the in-progress build's in-RAM table if it has reached the page,
-    // otherwise the on-disk file (finalized section, or a partial from a previous session).
-    auto p = section->loadPage(section->currentPage);
-    if (!p) {
-      pageLoadRetryCount++;
-      if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
-        LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
-        section->abandonBuild();
-        section->clearCache();
-        section.reset();
-        requestUpdate();
+    const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+    const std::array<int, 4> margins{layout.marginTop, layout.marginRight, layout.marginBottom, layout.marginLeft};
+    if (!turnedPage || !showReadyPage(margins, renderFontId)) {
+      // Unified page read: the in-progress build's in-RAM table if it has reached the page,
+      // otherwise the on-disk file (finalized section, or a partial from a previous session).
+      auto p = section->loadPage(section->currentPage);
+      if (!p) {
+        pageLoadRetryCount++;
+        if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
+          LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
+          section->abandonBuild();
+          section->clearCache();
+          section.reset();
+          requestUpdate();
+          automaticPageTurnActive = false;
+          showPendingSyncSaveError();
+          return;
+        }
+
+        LOG_ERR("ERS", "Failed to load page from SD after %d retries", pageLoadRetryCount);
+        pageLoadRetryCount = 0;
+        renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+        openingFeedback.finish();
+        renderer.drawCenteredText(UI_12_FONT_ID, ReaderUtils::messageCenterY(renderer), tr(STR_PAGE_LOAD_ERROR),
+                                  ReaderUtils::readerForegroundBlack(), EpdFontFamily::BOLD);
+        renderStatusBar();
+        renderer.displayBuffer();
+        pageBufferStale.store(false, std::memory_order_relaxed);
         automaticPageTurnActive = false;
         showPendingSyncSaveError();
         return;
       }
-
-      LOG_ERR("ERS", "Failed to load page from SD after %d retries", pageLoadRetryCount);
       pageLoadRetryCount = 0;
-      renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-      openingFeedback.finish();
-      renderer.drawCenteredText(UI_12_FONT_ID, ReaderUtils::messageCenterY(renderer), tr(STR_PAGE_LOAD_ERROR),
-                                ReaderUtils::readerForegroundBlack(), EpdFontFamily::BOLD);
-      renderStatusBar();
-      renderer.displayBuffer();
-      pageBufferStale.store(false, std::memory_order_relaxed);
-      automaticPageTurnActive = false;
-      showPendingSyncSaveError();
-      return;
-    }
-    pageLoadRetryCount = 0;
-    if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+      if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
 
-    // Preview pages are transient note windows, not full chapter pages with reusable footnote metadata.
-    if (activeFootnotePreview) {
-      currentPageFootnotes.clear();
-    } else {
-      currentPageFootnotes = std::move(p->footnotes);
-    }
+      // Preview pages are transient note windows, not full chapter pages with reusable footnote metadata.
+      if (activeFootnotePreview) {
+        currentPageFootnotes.clear();
+      } else {
+        currentPageFootnotes = std::move(p->footnotes);
+      }
 
-    const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-    if (!renderContents(std::move(p), renderFontId, layout.marginTop, layout.marginRight, layout.marginBottom,
-                        layout.marginLeft, /*updatePanel=*/true)) {
-      currentPageFootnotes.clear();
+      if (!renderContents(std::move(p), renderFontId, layout.marginTop, layout.marginRight, layout.marginBottom,
+                          layout.marginLeft, /*updatePanel=*/true)) {
+        currentPageFootnotes.clear();
 #if CROSSINK_APP_CAP_TOUCH
-      currentPageFootnoteTouchTargets.fill({});
+        currentPageFootnoteTouchTargets.fill({});
 #endif
-      renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-      openingFeedback.finish();
-      GUI.drawPopup(renderer, renderer.isSdCardFont(renderFontId) ? tr(STR_MEMORY_ERROR) : tr(STR_PAGE_LOAD_ERROR));
-      pageBufferStale.store(false, std::memory_order_relaxed);
-      automaticPageTurnActive = false;
-      showPendingSyncSaveError();
-      return;
+        renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+        openingFeedback.finish();
+        GUI.drawPopup(renderer, renderer.isSdCardFont(renderFontId) ? tr(STR_MEMORY_ERROR) : tr(STR_PAGE_LOAD_ERROR));
+        pageBufferStale.store(false, std::memory_order_relaxed);
+        automaticPageTurnActive = false;
+        showPendingSyncSaveError();
+        return;
+      }
     }
     pageBufferStale.store(false, std::memory_order_relaxed);
     lastRenderCompleteMs = millis();
@@ -8996,9 +9180,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   const ReaderUtils::ReaderRefreshScope readerRefresh(renderer, refreshContent, updatePanel);
   const bool foregroundBlack = ReaderUtils::readerForegroundBlack();
   bool needsImageGrayscale = !renderer.isDisplayInverted() && SETTINGS.imageGrayscale && pageHasImages;
-  bool needsTextGrayscale = renderer.supportsTextGrayscale() && SETTINGS.textAntiAliasing && foregroundBlack &&
-                            page->hasText() &&
-                            !sdFontSystem.fontUsesMonochromeRaster(renderer, fontId, SETTINGS.sdFontFamilyName);
+  bool needsTextGrayscale = pageNeedsTextGrayscale(*page, fontId);
   const int contentBottom = renderer.getScreenHeight() - orientedMarginBottom;
 
   // The pending count excludes the page currently being rendered. Decide
@@ -9100,40 +9282,21 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     loan.end();
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
   }
-  // H8: a forward turn onto the page prepared while idle copies its frame instead of
-  // drawing it again. Highlights are drawn on top, as they depend on the visible page.
-  ReadyPageKey renderedKey;
-  renderedKey.section = section.get();
-  renderedKey.spine = currentSpineIndex;
-  renderedKey.page = section ? section->currentPage : -1;
-  renderedKey.fontId = fontId;
-  renderedKey.margins[0] = orientedMarginTop;
-  renderedKey.margins[1] = orientedMarginRight;
-  renderedKey.margins[2] = orientedMarginBottom;
-  renderedKey.margins[3] = orientedMarginLeft;
-  renderedKey.orientation = static_cast<int>(renderer.getOrientation());
-  const bool useReadyFrame = updatePanel && readyPageArmed && readyPageValid && readyPageFrame && !pageHasImages &&
-                             !activeFootnotePreview && renderer.getRenderMode() == GfxRenderer::BW &&
-                             !renderer.isDisplayInverted() && readyPageKey == renderedKey;
-  if (useReadyFrame) {
-    std::memcpy(renderer.getFrameBuffer(), readyPageFrame.get(), renderer.getBufferSize());
-    drawClippingHighlights(*page, fontId, orientedMarginTop, orientedMarginLeft);
-    drawSearchMatchBoxes(*page, fontId, orientedMarginTop, orientedMarginLeft);
+  const std::array<int, 4> margins{orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft};
+  // H8: showReadyPage() leaves some turns to this function (touch builds, a pending message).
+  // The prepared frame, highlights included, still saves drawing the text again.
+  const ReadyPage* ready = nullptr;
+  if (updatePanel && !pageHasImages && !activeFootnotePreview && section && lastPageMarginsKnown &&
+      margins == lastPageMargins && renderer.getRenderMode() == GfxRenderer::BW && !renderer.isDisplayInverted()) {
+    ready = findReadyPage(readyPageKeyFor(currentSpineIndex, section->currentPage));
+  }
+  if (ready && ready->drawn && ready->key.fontId == fontId) {
+    std::memcpy(renderer.getFrameBuffer(), ready->frames.get(), renderer.getBufferSize());
   } else {
     composePageBuffer();
   }
-  readyPageArmed = false;
-  // A RAM-only recompose of this same page (after a framebuffer loan) leaves the next
-  // page's frame valid; a real render means the next page must be drawn afresh.
-  if (updatePanel) {
-    readyPageValid = false;
-    readyPageKey = ReadyPageKey{};
-  }
   if (updatePanel && !activeFootnotePreview) {
-    lastPageMargins[0] = orientedMarginTop;
-    lastPageMargins[1] = orientedMarginRight;
-    lastPageMargins[2] = orientedMarginBottom;
-    lastPageMargins[3] = orientedMarginLeft;
+    lastPageMargins = margins;
     lastPageMarginsKnown = true;
   }
   renderStatusBar();
@@ -9812,15 +9975,16 @@ void EpubReaderActivity::renderStatusBar() const {
   }
 #endif
   else if (uses(ReaderStatusBarItem::TitleChapter)) {
-    chapterTitle = tr(STR_UNNAMED);
-    int titleSpineIndex = currentSpineIndex;
-    int groupLastSpineIndex = currentSpineIndex;
-    epub->resolveChapterGroupRange(currentSpineIndex, titleSpineIndex, groupLastSpineIndex);
-    const int tocIndex = epub->getTocIndexForSpineIndex(titleSpineIndex);
-    if (tocIndex != -1) {
-      const auto tocItem = epub->getTocItem(tocIndex);
-      chapterTitle = tocItem.title;
+    if (statusBarTitleSpine != currentSpineIndex) {
+      statusBarTitleSpine = currentSpineIndex;
+      statusBarTitle = tr(STR_UNNAMED);
+      int titleSpineIndex = currentSpineIndex;
+      int groupLastSpineIndex = currentSpineIndex;
+      epub->resolveChapterGroupRange(currentSpineIndex, titleSpineIndex, groupLastSpineIndex);
+      const int tocIndex = epub->getTocIndexForSpineIndex(titleSpineIndex);
+      if (tocIndex != -1) statusBarTitle = epub->getTocItem(tocIndex).title;
     }
+    chapterTitle = statusBarTitle;
   }
 
   const int bookmarkPageCount = estimatedPageCount > 0 ? estimatedPageCount : 1;

@@ -74,10 +74,6 @@ inline void applyOrientation(GfxRenderer& renderer, const uint8_t orientation) {
 // stays centered in every orientation instead of sitting at a fixed portrait offset.
 inline int messageCenterY(const GfxRenderer& renderer) { return renderer.getScreenHeight() / 2; }
 
-inline bool shouldShowTopStatusBar(const GfxRenderer& renderer) {
-  return UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Top, renderer) > 0;
-}
-
 // Night Mode is applied by the display after normal-polarity reader content is
 // rendered. Keep this compatibility helper for existing reader call sites.
 inline bool readerDarkModeEnabled() { return false; }
@@ -224,13 +220,6 @@ inline bool isTouchMenuGesture(const MappedInputManager& input) {
   return input.wasReaderMenuHold() || (input.hasTouch() && input.wasReaderMenuGesture());
 }
 
-// X4 Pro opens the reader menu with an upward swipe. Its top-edge downward
-// swipe is the opposite gesture and dismisses the menu instead of opening the
-// frontlight panel. Other touch boards retain their existing menu behavior.
-inline bool isTouchMenuDismissGesture(const MappedInputManager& input) {
-  return input.hasTouch() && input.hasHomeKey() && input.wasLightPanelGesture();
-}
-
 inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
   const auto tilt = detectReaderTiltPageTurn(halTiltSensor, SETTINGS.tiltPageTurn, SETTINGS.tiltNextPageOnly);
 
@@ -274,6 +263,25 @@ inline void displayWithRefreshCycle(const GfxRenderer& renderer, int& pagesUntil
   } else {
     pagesUntilFullRefresh--;
   }
+}
+
+// Show the framebuffer's page with planes that are already drawn. The base passes are
+// the ones a page drawn on the spot uses, cleanup turns included.
+inline void displayPreparedGrayscale(const GfxRenderer& renderer, int& pagesUntilFullRefresh, const uint8_t* lsb,
+                                     const uint8_t* msb) {
+  if (renderer.combinesGrayscaleBase()) {
+    displayWithRefreshCycle(renderer, pagesUntilFullRefresh, PageRefresh::GrayscaleBase);
+  } else if (pagesUntilFullRefresh <= 1) {
+    renderer.displayBuffer(pagesUntilFullRefresh < 0 ? manualScreenRefreshMode() : HalDisplay::HALF_REFRESH);
+    renderer.preconditionGrayscale();
+    pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
+  } else {
+    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
+    pagesUntilFullRefresh--;
+  }
+  renderer.copyGrayscalePlanes(lsb, msb);
+  renderer.displayGrayBuffer();
+  renderer.cleanupGrayscaleWithFrameBuffer();
 }
 
 }  // namespace ReaderUtils

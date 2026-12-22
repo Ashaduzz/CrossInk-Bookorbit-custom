@@ -35,6 +35,36 @@ inline bool allocateDeferredGrayscalePlanes(const GfxRenderer& renderer, Deferre
   return true;
 }
 
+// Draw one page's two text planes into whole-panel buffers, without touching the
+// framebuffer. renderPlane() draws one plane (cleared, render mode set) and returns
+// false on failure.
+template <typename PlaneFn>
+bool renderGrayscalePlanes(GfxRenderer& renderer, uint8_t* lsb, uint8_t* msb, PlaneFn&& renderPlane,
+                           [[maybe_unused]] const bool pairTextPlanes) {
+  bool ok = true;
+#if defined(BOARD_HAS_PSRAM) || (defined(FREEINK_FB_PSRAM) && FREEINK_FB_PSRAM) || defined(CROSSINK_MEMORY_TEST)
+  if (pairTextPlanes && !renderer.grayPlanesAreAbsolute()) {
+    renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+    renderer.beginGrayPairTarget(lsb, msb);
+    renderer.clearScreen(0x00);
+    ok = renderPlane();
+    renderer.endStripTarget();
+    renderer.setRenderMode(GfxRenderer::BW);
+    return ok;
+  }
+#endif
+  for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+    if (!ok) break;
+    renderer.setRenderMode(mode);
+    renderer.beginStripTarget(mode == GfxRenderer::GRAYSCALE_LSB ? lsb : msb, 0, renderer.getDisplayHeight());
+    renderer.clearScreen(0x00);
+    ok = renderPlane();
+    renderer.endStripTarget();
+  }
+  renderer.setRenderMode(GfxRenderer::BW);
+  return ok;
+}
+
 // Separate-base drivers refresh BW while both AA planes render into PSRAM.
 // Combined drivers stage BW and AA before presenting once. Reuse these full
 // planes there too, avoiding repeated text traversal for each 80-row strip.
@@ -45,7 +75,7 @@ inline bool allocateDeferredGrayscalePlanes(const GfxRenderer& renderer, Deferre
 // the caller takes its blocking path.
 template <typename PlaneFn>
 bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh, DeferredGrayscalePlanes& planes,
-                              PlaneFn&& renderPlane, [[maybe_unused]] const bool pairTextPlanes = false) {
+                              PlaneFn&& renderPlane, const bool pairTextPlanes = false) {
   if (pagesUntilFullRefresh <= 1) return false;
   const bool combined = renderer.combinesGrayscaleBase();
   if (!combined && !renderer.supportsDeferredGrayscaleBase()) return false;
@@ -60,28 +90,8 @@ bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh,
     renderer.displayGrayscaleBaseAsync(HalDisplay::FAST_REFRESH);
   }
   pagesUntilFullRefresh--;
-  bool ok = true;
-#if defined(BOARD_HAS_PSRAM) || (defined(FREEINK_FB_PSRAM) && FREEINK_FB_PSRAM) || defined(CROSSINK_MEMORY_TEST)
-  if (pairTextPlanes && !renderer.grayPlanesAreAbsolute()) {
-    renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
-    renderer.beginGrayPairTarget(lsb.get(), msb.get());
-    renderer.clearScreen(0x00);
-    ok = renderPlane();
-    renderer.endStripTarget();
-  } else
-#endif
-  {
-    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
-      if (!ok) break;
-      renderer.setRenderMode(mode);
-      renderer.beginStripTarget(mode == GfxRenderer::GRAYSCALE_LSB ? lsb.get() : msb.get(), 0,
-                                renderer.getDisplayHeight());
-      renderer.clearScreen(0x00);
-      ok = renderPlane();
-      renderer.endStripTarget();
-    }
-  }
-  renderer.setRenderMode(GfxRenderer::BW);
+  const bool ok =
+      renderGrayscalePlanes(renderer, lsb.get(), msb.get(), std::forward<PlaneFn>(renderPlane), pairTextPlanes);
   if (!combined) renderer.waitRefreshComplete();
   if (ok) {
     renderer.copyGrayscalePlanes(lsb.get(), msb.get());
