@@ -106,6 +106,10 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   // cancels it. With no book open (epubPath empty) it syncs the recent books and the Home alone.
   bool sleepSync = false;
   void runSleepSync();
+  // Joins Wi-Fi and, the first time it does, syncs the open book and the recent ones. False
+  // without a network.
+  bool syncReadingBehindSleep();
+  bool readingSynced = false;
   // True once the sync has been abandoned for a wake press; the device is rebooting.
   bool stopIfWoken();
 
@@ -164,8 +168,6 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   // opened. False when a wake press ended the sleep sync on the way.
   bool exchangeReadingData();
   void showExchangeSummaries();
-  // statsAccepted: the reading-session events the server accepted this sync.
-  void recordSweep(size_t statsAccepted);
   // Maps the server's position into local pages, then lets smart sync decide or asks.
   void resolveRemoteProgress();
   // True when smart sync settled the outcome without asking.

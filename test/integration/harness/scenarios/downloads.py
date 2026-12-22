@@ -198,7 +198,8 @@ def scenario_home_shelf_background_download() -> None:
         with booted(fs, input_script="9000:RIGHT:120;10500:CONFIRM:120") as (url, log):
             wait_for_page(url, log)
             deadline = time.monotonic() + 40
-            while f"Background download of book {first} " not in log():
+            # Its outcome, not the line that starts it: "Background download of book 3 (title)".
+            while not re.search(rf"Background download of book {first} (done|failed)", log()):
                 assert time.monotonic() < deadline, f"the shelf book never downloaded:\n{log()[-3000:]}"
                 time.sleep(0.5)
             output = log()

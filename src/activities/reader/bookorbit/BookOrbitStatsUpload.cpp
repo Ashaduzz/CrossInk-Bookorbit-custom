@@ -118,6 +118,12 @@ size_t uploadQueued(const std::string& epubPath, const std::string& documentHash
 
     const auto result = BookOrbitSyncClient::uploadPageStats(documentHash, SETTINGS.getEffectiveDeviceName(),
                                                              batch.data(), batch.size());
+    if (result == BookOrbitSyncClient::NOT_FOUND) {
+      // A book copied to the card before BookOrbit had it, say: once the server knows it,
+      // this reading time still counts.
+      LOG_INF("BookOrbit", "Server does not know this book; keeping its queued stats");
+      return uploaded;
+    }
     if (result != BookOrbitSyncClient::OK) {
       const int httpCode = BookOrbitSyncClient::lastHttpCode;
       if (httpCode == 404 || httpCode == 405 || httpCode == 501) {
@@ -151,6 +157,21 @@ size_t uploadQueued(const std::string& epubPath, const std::string& documentHash
   LOG_INF("BookOrbit", "Uploaded %u reading-session events", (unsigned)uploaded);
   BookOrbitStatsQueue::clear(stateDir);
   return uploaded;
+}
+
+void recordSweep(const bool documentMatched, const size_t statsAccepted, const uint16_t highlightsSent) {
+  const auto result = BookOrbitSyncClient::completeSweep(SETTINGS.getEffectiveDeviceName(), documentMatched ? 1 : 0,
+                                                         static_cast<uint32_t>(statsAccepted), highlightsSent);
+  if (result == BookOrbitSyncClient::OK) return;
+  const int httpCode = BookOrbitSyncClient::lastHttpCode;
+  if (httpCode == 404 || httpCode == 405 || httpCode == 501) {
+    // This BookOrbit server predates the sweeps endpoint; it does not estimate
+    // sessions from sync pushes either, so there is nothing to suppress.
+    LOG_INF("BookOrbit", "Server has no sweeps endpoint (http=%d); skipping sweep record", httpCode);
+  } else {
+    LOG_ERR("BookOrbit", "Sweep record failed (result=%d, http=%d); server may estimate duplicate sessions",
+            static_cast<int>(result), httpCode);
+  }
 }
 
 }  // namespace BookOrbitStatsUpload

@@ -6,6 +6,7 @@
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <ctime>
@@ -13,15 +14,21 @@
 #include <optional>
 #include <vector>
 
+#include "BookOrbitBookmarkSync.h"
+#include "BookOrbitHighlightSync.h"
 #include "BookOrbitRemotePosition.h"
+#include "BookOrbitStatsQueue.h"
+#include "BookOrbitStatsUpload.h"
 #include "BookOrbitSyncClient.h"
 #include "BookOrbitSyncMarkerFile.h"
+#include "BookOrbitSyncReporter.h"
 #include "CrossPointSettings.h"
 #include "KOReaderDocumentId.h"
 #include "ProgressMapper.h"
 #include "RecentBooksStore.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/EpubReaderUtils.h"
+#include "network/SavedWifiConnect.h"
 #include "util/BookContentId.h"
 #include "util/BookOrbitSmartSync.h"
 #include "util/BookSaveTime.h"
@@ -34,6 +41,7 @@ enum class Outcome : uint8_t {
   Applied,    // the server's newer position saved here
   Uploaded,   // this device's newer position sent up
   Left,       // nothing decides it alone: the next manual sync asks
+  Stopped,    // a wake press: the next sync takes it up again
   Failed,
 };
 
@@ -47,6 +55,8 @@ const char* outcomeName(const Outcome outcome) {
       return "sent this device's newer position";
     case Outcome::Left:
       return "left for a manual sync";
+    case Outcome::Stopped:
+      return "stopped for a wake press";
     case Outcome::Failed:
       return "failed";
   }
@@ -98,8 +108,74 @@ Outcome uploadLocal(std::shared_ptr<Epub>& epub, const std::string& stateDir, co
   return Outcome::Uploaded;
 }
 
-// One book, newest save winning. allowUpload false only ever takes the server's position.
-Outcome syncBook(GfxRenderer& renderer, const std::string& path, const bool allowUpload) {
+// Nothing is on screen: only the wake press matters.
+class QuietReporter final : public BookOrbitSyncReporter {
+ public:
+  explicit QuietReporter(bool (*stop)()) : stop(stop) {}
+  void beginPhase(const char*, size_t) override {}
+  void reportProgress(size_t, size_t) override {}
+  void endPhase() override {}
+  bool wakeRequested() const override { return stop(); }
+
+ private:
+  bool (*stop)();
+};
+
+// The book's reading stats, highlights and bookmarks, in the open book's order (see
+// BookOrbitSyncActivity::exchangeReadingData()). Whatever fails here waits for the book's
+// next sync and leaves its position to go on alone.
+void exchangeReadingData(GfxRenderer& renderer, const std::string& path, const std::string& documentHash,
+                         bool (*stop)()) {
+  QuietReporter reporter(stop);
+  std::shared_ptr<Epub> epub;
+  const auto loadEpub = [&epub, &path] {
+    if (epub) return true;
+    epub = std::make_shared<Epub>(path, "/.crosspoint");
+    epub->setupCacheDir();
+    if (epub->load(true, true)) return true;
+    LOG_ERR("BookOrbit", "Could not load %s to place what the server sent; it stays pending", path.c_str());
+    epub.reset();
+    return false;
+  };
+
+  const size_t statsAccepted = BookOrbitStatsUpload::uploadQueued(path, documentHash, reporter);
+  if (stop()) return;
+
+  const bool serverAcceptsSidecar = BookOrbitSyncClient::acceptsSidecarState();
+  // On the heap: the sync runs deep on the loop task's 8 KB stack.
+  const auto highlights = makeUniqueNoThrow<BookOrbitHighlightSync>(path, documentHash);
+  const auto bookmarks = makeUniqueNoThrow<BookOrbitBookmarkSync>(path, documentHash);
+  if (!highlights || !bookmarks) {
+    LOG_ERR("BookOrbit", "OOM: highlights of %s wait for its next sync", path.c_str());
+    return;
+  }
+  highlights->prepare(serverAcceptsSidecar);
+  bookmarks->prepare(serverAcceptsSidecar);
+  if (highlights->exchangeKeys()) {
+    if (highlights->hasIncoming()) {
+      if (loadEpub()) {
+        highlights->drainIncoming(*epub, reporter);
+        epub.reset();
+      } else {
+        highlights->discardIncoming();
+      }
+    }
+    if (stop()) return;
+    highlights->sendBacklog(reporter);
+  }
+  if (stop()) return;
+  bookmarks->exchange();
+  if (stop()) return;
+  if (bookmarks->hasIncoming() && loadEpub()) bookmarks->applyIncoming(epub, renderer);
+  LOG_INF("BookOrbit", "Recent book %s: sent %u reading events, %u highlights, %u bookmarks", path.c_str(),
+          static_cast<unsigned>(statsAccepted), static_cast<unsigned>(highlights->sent()),
+          static_cast<unsigned>(bookmarks->sent()));
+  BookOrbitStatsUpload::recordSweep(!highlights->documentUnmatched(), statsAccepted, highlights->sent());
+}
+
+// One book, newest save winning. stop null: only ever takes the server's position.
+Outcome syncBook(GfxRenderer& renderer, const std::string& path, bool (*stop)()) {
+  const bool allowUpload = stop != nullptr;
   const std::string documentHash = KOReaderDocumentId::calculate(path);
   if (documentHash.empty()) {
     LOG_ERR("BookOrbit", "Could not hash %s", path.c_str());
@@ -127,6 +203,12 @@ Outcome syncBook(GfxRenderer& renderer, const std::string& path, const bool allo
 
   const std::string stateDir = BookContentId::bookStateDir(path);
   const BookOrbitSmartSync::Marker marker = BookOrbitSyncMarkerFile::read(stateDir);
+  // Read here since its last sync. Before the position goes up: see recordSweep().
+  const bool movedHere = hasLocal && marker.hasPosition() && !BookOrbitSmartSync::samePlace(local, marker.position());
+  if (allowUpload && (movedHere || BookOrbitStatsQueue::queuedCount(stateDir) > 0)) {
+    exchangeReadingData(renderer, path, documentHash, stop);
+    if (stop()) return Outcome::Stopped;
+  }
   // Neither side moved since the last sync: no need to load the book to know it.
   if (hasRemote && marker.timestamp == remote.timestamp && marker.hasPosition() &&
       BookOrbitSmartSync::samePlace(local, marker.position())) {
@@ -172,7 +254,7 @@ Outcome syncBook(GfxRenderer& renderer, const std::string& path, const bool allo
 
 }  // namespace
 
-void syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*stop)()) {
+bool syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*stop)()) {
   // Copied: a book's sync must not depend on the store staying as it is meanwhile.
   std::vector<std::string> paths;
   paths.reserve(MAX_BOOKS);
@@ -182,21 +264,30 @@ void syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*
     if (!Storage.exists(book.path.c_str())) continue;
     paths.push_back(book.path);
   }
-  if (paths.empty()) return;
+  if (paths.empty()) return true;
   LOG_INF("BookOrbit", "Recent books: syncing %u positions", static_cast<unsigned>(paths.size()));
   const BookOrbitSyncClient::Session session;  // one TLS session for every book
+  bool anyThrough = false;
   for (const std::string& path : paths) {
-    if (stop && stop()) {
+    if (stop()) {
       LOG_INF("BookOrbit", "Recent books: stopped for a wake press");
-      return;
+      return true;
     }
-    LOG_INF("BookOrbit", "Recent book %s: %s", path.c_str(), outcomeName(syncBook(renderer, path, true)));
+    // A no-op while connected. Without it, a dropped connection costs every remaining book.
+    if (!SavedWifiConnect::connect(stop)) {
+      LOG_ERR("BookOrbit", "Recent books: Wi-Fi went down; the rest wait for the next sync");
+      return anyThrough;
+    }
+    const Outcome outcome = syncBook(renderer, path, stop);
+    if (outcome != Outcome::Failed) anyThrough = true;
+    LOG_INF("BookOrbit", "Recent book %s: %s", path.c_str(), outcomeName(outcome));
   }
+  return anyThrough;
 }
 
 bool pullBeforeOpening(GfxRenderer& renderer, const std::string& path) {
   if (!FsHelpers::hasEpubExtension(path) || !Storage.exists(path.c_str())) return false;
-  const Outcome outcome = syncBook(renderer, path, false);
+  const Outcome outcome = syncBook(renderer, path, nullptr);
   LOG_INF("BookOrbit", "Sync on open %s: %s", path.c_str(), outcomeName(outcome));
   return outcome == Outcome::Applied;
 }

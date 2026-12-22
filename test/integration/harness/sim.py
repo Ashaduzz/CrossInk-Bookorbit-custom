@@ -254,6 +254,14 @@ class SimFs:
     def annotation_store(self, book_hash: str) -> Path:
         return self.state_dir(book_hash) / ANNOTATION_STORE
 
+    def stats_queue(self, book_hash: str) -> Path:
+        return self.state_dir(book_hash) / "bookorbit_stats.bin"
+
+    def last_sleep_sync(self) -> int | None:
+        """The outcome Settings > BookOrbit Sync shows (LastSleepSync::Outcome), None without one."""
+        path = self.crosspoint / "bookorbit_last_sleep_sync.txt"
+        return int(path.read_text().split()[2]) if path.exists() else None
+
     def bookmark_sync_store(self, book_hash: str) -> Path:
         return self.state_dir(book_hash) / BOOKMARK_STORE
 
@@ -339,10 +347,10 @@ def sync(fs: SimFs, choice: str, timeout_s: int = 90, what: str = "sync") -> str
     return output
 
 
-def sleep_sync(fs: SimFs, timeout_s: int = 90) -> str:
+def sleep_sync(fs: SimFs, timeout_s: int = 90, extra_env: dict[str, str] | None = None) -> str:
     """A short Power press with Sync on Sleep on: the device goes to sleep and restarts into
     the sleep sync, which runs behind the sleep screen."""
-    output = run_simulator(fs, POWER_PRESS, choice="none", timeout_s=timeout_s)
+    output = run_simulator(fs, POWER_PRESS, choice="none", timeout_s=timeout_s, extra_env=extra_env)
     assert "Sleep sync over" in output, "sleep sync never ran to its end"
     return output
 

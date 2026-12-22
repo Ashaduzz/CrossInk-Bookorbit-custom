@@ -213,6 +213,10 @@ constexpr uint32_t MIN_HEAP_FOR_KEPT_SESSION = 20000;
 // and a retry on the next sync rather than a crash.
 bool s_sessionHandshakePaid = false;
 
+// A page-stats answer for a book the server does not know is a 200 that lists its hash:
+// {"results":[],"unmatched":["<hash>"]}. An upload carries one book, so any entry is that one.
+bool namesUnmatchedBook(const std::string& response) { return response.find("\"unmatched\":[\"") != std::string::npos; }
+
 uint32_t requiredHeapFloor() { return s_sessionHandshakePaid ? MIN_HEAP_FOR_KEPT_SESSION : MIN_HEAP_FOR_TLS; }
 
 /**
@@ -814,11 +818,12 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
   const int httpCode = http.POST(body.c_str());
   lastHttpCode = httpCode;
   lastTransportError = (httpCode < 0) ? httpCode : 0;
+  const std::string response = httpCode > 0 ? http.getString().c_str() : "";
   http.end();
 
   LOG_DBG("BookOrbit", "Upload stats response: %d", httpCode);
 
-  if (httpCode >= 200 && httpCode < 300) return OK;
+  if (httpCode >= 200 && httpCode < 300) return namesUnmatchedBook(response) ? NOT_FOUND : OK;
   if (httpCode == 401) return AUTH_FAILED;
   if (httpCode < 0) return transportFailure();
   return SERVER_ERROR;
@@ -831,7 +836,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
   LOG_DBG("BookOrbit", "Upload stats response: %d", httpCode);
 
   if (httpCode < 0) return transportFailure();
-  if (httpCode >= 200 && httpCode < 300) return OK;
+  if (httpCode >= 200 && httpCode < 300) return namesUnmatchedBook(response) ? NOT_FOUND : OK;
   if (httpCode == 401) return AUTH_FAILED;
   return SERVER_ERROR;
 #endif

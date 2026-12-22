@@ -5,7 +5,9 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
+#include "AppCapabilities.h"
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
@@ -58,6 +60,10 @@ class BookOrbitSettingsActivity final : public Activity {
 
   void handleSelection();
   int rowCount() const;
+
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  std::string lastSleepSync;  // how the last sleep sync went, read once when the screen opens
+#endif
 
   // The Home page.
   void handleHomeSelection();

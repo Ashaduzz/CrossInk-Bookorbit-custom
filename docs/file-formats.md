@@ -1375,6 +1375,14 @@ Binary layout (all little-endian):
 - `[4-7]` id count (`uint32_t`)
 - then each id (`int64_t`), in ascending order
 
+## `bookorbit_last_sleep_sync.txt`
+
+`/.crosspoint/bookorbit_last_sleep_sync.txt` (X4 Classic) holds how the last sleep sync went, for
+Settings > BookOrbit Sync > Last Sleep Sync, rewritten by each sync: `BOLS1`, the UTC epoch it
+was recorded at (0 when the clock was not set) and the outcome (1 done, 2 no saved network
+answered, 3 the server did not take the open book's sync, 4 the device was woken before the
+open book was through), separated by spaces.
+
 ## `bookorbit_auto_download_last.txt`
 
 `/.crosspoint/bookorbit_auto_download_last.txt` holds one line about Download Missing Books'

@@ -31,6 +31,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "KOReaderDocumentId.h"
+#include "LastSleepSync.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
@@ -302,41 +303,77 @@ void BookOrbitSyncActivity::handleUpdateOfferInput(const bool backRequested) {
   if (backRequested) returnToReader();
 }
 
+bool BookOrbitSyncActivity::syncReadingBehindSleep() {
+  if (!SavedWifiConnect::connect(&sleepSyncWakeRequested)) {
+    if (!stopIfWoken()) LOG_INF("BookOrbit", "Sleep sync: no saved network answered");
+    return false;
+  }
+  if (readingSynced) {
+    WiFi.setSleep(false);
+    return true;
+  }
+  if (epubPath.empty()) {
+    // No book open: the clock, then the recent books and the Home.
+    prepareNetworkSession();
+  } else {
+    // The whole sync runs synchronously from here, decisions included.
+    onWifiSelectionComplete(true);
+  }
+  syncSession.reset();
+  readingSynced = true;
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  // At once: a wake press from here on does not undo what the open book sent.
+  LastSleepSync::record(state == SYNC_FAILED ? LastSleepSync::Outcome::Failed : LastSleepSync::Outcome::Done);
+#endif
+#if CROSSINK_APP_SYNC_RECENT_BOOKS
+  // The other recent books, before the Home draws their progress.
+  if (!sleepSyncWakeRequested()) {
+    [[maybe_unused]] const bool anyThrough =
+        BookOrbitRecentBooksSync::syncRecentBooks(renderer, epubPath, &sleepSyncWakeRequested);
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+    // With no book open, these alone tell whether the server answered.
+    if (epubPath.empty() && !anyThrough) LastSleepSync::record(LastSleepSync::Outcome::Failed);
+#endif
+  }
+#endif
+  return true;
+}
+
 void BookOrbitSyncActivity::runSleepSync() {
   LOG_INF("BookOrbit", "Sleep sync starting (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   sdFontSystem.releaseLoadedFont(renderer);
+  wifiActivated = true;
+#if CROSSINK_APP_SYNC_RECENT_BOOKS
+  // What was read goes up first. The card work below can take minutes on a big card, and a
+  // wake press (or a flat battery) during it used to end the sync before anything was sent.
+  // The PSRAM boards have the heap to do that work with the radio up, dozing meanwhile.
+  if (syncReadingBehindSleep()) WiFi.setSleep(true);
+#endif
   // The sync also recognises books copied to the card. Its offline half (the Library
-  // index, the hashes) runs before Wi-Fi takes its share of the heap.
-  BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
+  // index, the hashes) runs on the C3 before Wi-Fi takes its share of the heap.
+  if (!sleepSyncWakeRequested()) BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
 #if CROSSINK_APP_BOOK_RATINGS
   // The content hashes the ratings pull asks BookOrbit about: offline too.
   if (!sleepSyncWakeRequested()) BookRatings::prepareSync(&sleepSyncWakeRequested);
 #endif
-  wifiActivated = true;
-  bool wifiConnectedForSleepSync = false;
-  if (SavedWifiConnect::connect(&sleepSyncWakeRequested)) {
-    wifiConnectedForSleepSync = true;
-    if (epubPath.empty()) {
-      // No book open: the clock, then the recent books and the Home below.
-      prepareNetworkSession();
-    } else {
-      // The whole sync runs synchronously from here, decisions included.
-      onWifiSelectionComplete(true);
-    }
-  } else if (!stopIfWoken()) {
-    LOG_INF("BookOrbit", "Sleep sync skipped: no saved network answered");
-  }
-  syncSession.reset();
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
-  // The other recent books' positions, before the Home draws their progress.
-  if (wifiConnectedForSleepSync && !sleepSyncWakeRequested()) {
-    BookOrbitRecentBooksSync::syncRecentBooks(renderer, epubPath, &sleepSyncWakeRequested);
-  }
+  // On the PSRAM boards a second chance: a network that did not answer before the card work,
+  // or dropped out during it, has had time to come back.
+  const bool wifiConnectedForSleepSync = syncReadingBehindSleep();
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  if (!readingSynced && !sleepSyncWakeRequested()) LastSleepSync::record(LastSleepSync::Outcome::NoWifi);
 #endif
+  // Asked before each step that needs the network: a connection that dropped is joined again
+  // (a no-op while it is up), or every step after it would fail. Once no network answers, the
+  // remaining steps are skipped rather than each waiting for one.
+  bool online = wifiConnectedForSleepSync;
+  const auto canGoOnline = [&online] {
+    online = online && !sleepSyncWakeRequested() && SavedWifiConnect::connect(&sleepSyncWakeRequested);
+    return online;
+  };
 #if CROSSINK_APP_BOOK_RATINGS
   // Ratings given on the device go up, and BookOrbit's ratings of the books on the card come
   // down for the lists and the end screen: with the books' own work, before the Home refresh.
-  if (wifiConnectedForSleepSync && !sleepSyncWakeRequested()) {
+  if (canGoOnline()) {
     BookRatings::syncWithBookOrbit(epubPath, &sleepSyncWakeRequested);
   }
 #endif
@@ -355,24 +392,19 @@ void BookOrbitSyncActivity::runSleepSync() {
   const bool planned = homeCovers != nullptr;
   if (planned) BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *homeCovers);
   bool newBooksShelfRefreshed = false;
-  if (refreshHome && planned && !sleepSyncWakeRequested()) {
+  if (refreshHome && planned && canGoOnline()) {
     BookOrbitHomeStore::refresh(&sleepSyncWakeRequested, *homeCovers);
   }
-  if (refreshHome && !sleepSyncWakeRequested()) BookOrbitDeviceScan::run(&sleepSyncWakeRequested);
+  // Whatever became of the open book: filing it may be what lets the server know it.
+  if (canGoOnline()) BookOrbitDeviceScan::run(&sleepSyncWakeRequested);
 #if CROSSINK_APP_SLEEP_UPDATE_CHECK
   // The quiet update check, before the downloads so a long download never crowds it out.
   // Home offers what it finds in a popup on the next wake.
-  if (wifiConnectedForSleepSync && !sleepSyncWakeRequested()) UpdateNotice::checkQuietly();
+  if (canGoOnline()) UpdateNotice::checkQuietly();
 #endif
   // Download Missing Books, once the scan has filed the books copied to the card, so none of
   // them comes down a second time. Its own checks (battery, heap, free space) end it early.
-  if (wifiConnectedForSleepSync && BOOKORBIT_STORE.getAutoDownload() && !sleepSyncWakeRequested()) {
-    // A failed sync of the open book turns Wi-Fi off on its way out: join again (a no-op while
-    // still connected), or every listing request of the pass fails.
-    if (WiFi.status() != WL_CONNECTED) {
-      LOG_INF("BookOrbit", "Wi-Fi went down before Download Missing Books; joining again");
-      SavedWifiConnect::connect(&sleepSyncWakeRequested);
-    }
+  if (BOOKORBIT_STORE.getAutoDownload() && canGoOnline()) {
     const BookOrbitAutoDownload::Summary downloads = BookOrbitAutoDownload::run(&sleepSyncWakeRequested);
     // The Library must list the new books even if this sync ends before its rebuild below.
     if (downloads.downloaded > 0) library::invalidateLibraryIndex();
@@ -402,6 +434,9 @@ bool BookOrbitSyncActivity::stopIfWoken() {
   // Checked only between steps, where every file the sync touches is consistent: each
   // step is retried by the next sync, so the attempt can simply end here.
   LOG_INF("BookOrbit", "Sleep sync cancelled: the device was woken");
+#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+  if (!readingSynced) LastSleepSync::record(LastSleepSync::Outcome::Interrupted);
+#endif
   wakeFromSleepSync();
   return true;
 }
@@ -567,7 +602,7 @@ bool BookOrbitSyncActivity::exchangeReadingData() {
   // While the session is open: the offer at the end of the sync needs the book to download.
   if (!sleepSync && documentIncompatible()) resolveUpdateBook();
 
-  recordSweep(statsAccepted);
+  BookOrbitStatsUpload::recordSweep(!highlights.documentUnmatched(), statsAccepted, highlights.sent());
   return !stopIfWoken();
 }
 
@@ -607,27 +642,6 @@ void BookOrbitSyncActivity::showExchangeSummaries() {
     }
     requestUpdateAndWait();
     if (!sleepSync) delay(1500);
-  }
-}
-
-void BookOrbitSyncActivity::recordSweep(const size_t statsAccepted) {
-  // Recorded before any progress push: the push is what triggers the server's session
-  // estimation, and a sweep already on file is what suppresses it (and retires the
-  // duplicate estimates earlier syncs may have left). A failure never fails the sync —
-  // the next sync records another one, and the server's sweep window spans many syncs.
-  const auto sweepResult =
-      BookOrbitSyncClient::completeSweep(SETTINGS.getEffectiveDeviceName(), highlights.documentUnmatched() ? 0 : 1,
-                                         static_cast<uint32_t>(statsAccepted), highlights.sent());
-  if (sweepResult != BookOrbitSyncClient::OK) {
-    const int httpCode = BookOrbitSyncClient::lastHttpCode;
-    if (httpCode == 404 || httpCode == 405 || httpCode == 501) {
-      // This BookOrbit server predates the sweeps endpoint; it does not estimate
-      // sessions from sync pushes either, so there is nothing to suppress.
-      LOG_INF("BookOrbit", "Server has no sweeps endpoint (http=%d); skipping sweep record", httpCode);
-    } else {
-      LOG_ERR("BookOrbit", "Sweep record failed (result=%d, http=%d); server may estimate duplicate sessions",
-              static_cast<int>(sweepResult), httpCode);
-    }
   }
 }
 
@@ -745,9 +759,13 @@ void BookOrbitSyncActivity::performUpload() {
   if (!sleepSync) SavedWifiConnect::disconnect();
 
   if (result != BookOrbitSyncClient::OK) {
+    // In a sleep sync, a server that answered but does not have this book is no failed sync:
+    // read as one, it would keep the Home from refreshing for as long as the book is open.
+    const bool bookUnknown = sleepSync && BookOrbitSyncClient::lastHttpCode == 404;
+    if (bookUnknown) LOG_INF("BookOrbit", "BookOrbit does not have this book");
     {
       RenderLock lock(*this);
-      state = SYNC_FAILED;
+      state = bookUnknown ? NO_REMOTE_PROGRESS : SYNC_FAILED;
       statusMessage = BookOrbitSyncClient::errorString(result);
     }
     requestUpdate();
