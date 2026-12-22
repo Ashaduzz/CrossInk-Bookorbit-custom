@@ -49,7 +49,7 @@ int utf8SafeTruncateBuffer(const char* buf, int len);
 // (see utf8IsHangul) and splits one without a hyphen only through the hyphenation path.
 inline bool utf8IsCjkBreakable(const uint32_t cp) {
   if (cp < 0x1100) return false;               // Latin, Greek, Cyrillic, Hebrew, Arabic...
-  return (cp >= 0x1100 && cp <= 0x11FF)        // Hangul Jamo
+  return (cp <= 0x11FF)                        // Hangul Jamo
          || (cp >= 0x3000 && cp <= 0x303F)     // CJK Symbols and Punctuation
          || (cp >= 0x3040 && cp <= 0x309F)     // Hiragana
          || (cp >= 0x30A0 && cp <= 0x30FF)     // Katakana
