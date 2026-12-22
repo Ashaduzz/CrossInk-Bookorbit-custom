@@ -153,8 +153,6 @@ class GfxRenderer {
   // Explicit filename-only font ids, with built-in glyphs as the primary face.
   std::map<int, int> filenameFontMap_;
 
-  void renderChar(const EpdFontFamily& fontFamily, uint32_t cp, int* x, int* y, bool pixelState,
-                  EpdFontFamily::Style style) const;
   void freeBwBufferChunks();
   void freeBitmapScratchBuffers();
   bool ensureBitmapScratchBuffers(size_t outputRowSize, size_t rowBytesSize) const;
@@ -209,7 +207,6 @@ class GfxRenderer {
     ruledFontCached_ = false;
     sdCardFonts_[fontId] = font;
   }
-  void unregisterSdCardFont(int fontId) { removeFont(fontId); }
   void clearSdCardFonts() {
     ruledFontCached_ = false;
     sdCardFonts_.clear();
@@ -345,9 +342,6 @@ class GfxRenderer {
   bool supportsTextGrayscale() const;
   bool combinesGrayscaleBase() const;
   bool displayRetainedGrayscaleOverlay(int x, int y, int width, int height, bool restore = false) const;
-  // Trapezoidal blit used by Flow/iPod-style carousels. Fits the bitmap into a
-  // bounding box of width `w` and height `max(hL, hR)` whose top-left is (x, y).
-  void drawPerspectiveBitmap(const Bitmap& bitmap, int x, int y, int w, int hL, int hR) const;
   void fillPolygon(const int* xPoints, const int* yPoints, int numPoints, bool state = true) const;
   // Snapshot / restore a screen-coordinate framebuffer region. The renderer
   // byte-aligns the panel-memory rectangle internally, so callers must pass the
@@ -450,6 +444,7 @@ class GfxRenderer {
                             : mask == 0 && loaded == 0 && signature == 0;
   }
   int resolveBookFont(int readerFontId, uint32_t family, uint8_t points = 0) const {
+    if (!family && !points) return readerFontId;
     if (!points) points = getFontPointSize(readerFontId);
     const int id = family && bookFontResolver_ ? bookFontResolver_(bookFontContext_, family, points) : 0;
     return id ? id : getFontIdForSize(readerFontId, points);

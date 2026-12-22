@@ -245,6 +245,9 @@ const EpdGlyph* EpdFont::findGlyph(const uint32_t cp) const {
   if (count > 0) {
     const EpdUnicodeInterval* intervals = data->intervals;
     const auto* end = intervals + count;
+    // The first range holds the Latin letters, so most text needs no search.
+    if (cp >= intervals->first && cp <= intervals->last)
+      return &data->glyph[intervals->offset + (cp - intervals->first)];
 
     // upper_bound: range lookup. Finds the first interval with first > cp, so the
     // interval just before it is the last one with first <= cp. That's the only
