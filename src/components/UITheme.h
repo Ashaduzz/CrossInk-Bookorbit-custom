@@ -36,8 +36,6 @@ class UITheme {
                                              const char* text, int maxLines, bool black = true,
                                              EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
   void reload();
-  static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
-                                     bool hasSubtitle, int extraReservedHeight = 0);
   // Returns the cache path for a generated thumbnail using the default 3:5
   // (width:height) aspect derived from coverHeight. Returns an empty string
   // when coverHeight is invalid.

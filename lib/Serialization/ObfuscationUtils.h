@@ -41,7 +41,4 @@ std::string deobfuscateFromBase64(const char* encoded, DecodeStatus* status);
 // store, and bounds the decoded payload allocation for corrupted input.
 std::string deobfuscateFromBase64(const char* encoded, size_t maxPlaintextLength, DecodeStatus* status);
 
-// Self-test: verifies round-trip obfuscation with hardware key. Logs PASS/FAIL.
-void selfTest();
-
 }  // namespace obfuscation

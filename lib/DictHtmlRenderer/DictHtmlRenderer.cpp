@@ -1000,32 +1000,6 @@ void DictHtmlRenderer::parseOpenFile(HalFile& file, uint32_t size) {
   }
 }
 
-const std::vector<StyledSpan>& DictHtmlRenderer::renderFromFile(const char* dictPath, uint32_t offset, uint32_t size) {
-  reset();
-
-  if (!parser) {
-    parseError = true;
-    return spans;
-  }
-
-  HalFile file;
-  if (!Storage.openFileForRead("DICT", dictPath, file)) {
-    LOG_ERR("DHTML", "Failed to open: %s", dictPath);
-    parseError = true;
-    return spans;
-  }
-  file.seekSet(offset);
-
-  parseOpenFile(file, size);
-  file.close();
-
-  for (auto& s : spans) {
-    s.text = textBuf.data() + s.textOffset;
-  }
-
-  return spans;
-}
-
 bool DictHtmlRenderer::renderFromFileStreaming(const char* dictPath, uint32_t offset, uint32_t size,
                                                const SpanSink& sink) {
   reset();

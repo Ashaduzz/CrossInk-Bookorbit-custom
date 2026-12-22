@@ -7,10 +7,6 @@
 uint32_t utf8NextCodepoint(const unsigned char** string);
 // Appends a Unicode codepoint to a std::string in UTF-8 encoding.
 void utf8AppendCodepoint(uint32_t cp, std::string& out);
-// Remove the last UTF-8 codepoint from a std::string and return the new size.
-size_t utf8RemoveLastChar(std::string& str);
-// Truncate string by removing N UTF-8 codepoints from the end.
-void utf8TruncateChars(std::string& str, size_t numChars);
 
 // Canonical composition (NFC) for Latin / Vietnamese combining marks and modern
 // Hangul jamo. Needed because the device fonts have no combining-mark positioning
@@ -52,7 +48,8 @@ int utf8SafeTruncateBuffer(const char* buf, int len);
 // word boundaries per character; Hangul is space-delimited, so layout keeps Hangul words whole
 // (see utf8IsHangul) and splits one without a hyphen only through the hyphenation path.
 inline bool utf8IsCjkBreakable(const uint32_t cp) {
-  return (cp >= 0x1100 && cp <= 0x11FF)        // Hangul Jamo
+  if (cp < 0x1100) return false;               // Latin, Greek, Cyrillic, Hebrew, Arabic...
+  return (cp <= 0x11FF)                        // Hangul Jamo
          || (cp >= 0x3000 && cp <= 0x303F)     // CJK Symbols and Punctuation
          || (cp >= 0x3040 && cp <= 0x309F)     // Hiragana
          || (cp >= 0x30A0 && cp <= 0x30FF)     // Katakana

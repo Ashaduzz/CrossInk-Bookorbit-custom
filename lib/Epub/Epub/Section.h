@@ -77,7 +77,6 @@ class Section {
   // allocation. Incremental builds use BuildContext::pageWriteBuffer instead.
   uint8_t* fullBuildPageWriteBuffer_ = nullptr;
   bool buildComplete_ = false;
-  bool lastImagesWereSuppressed_ = false;
   bool lastLayoutAbortedForLowMemory_ = false;
   uint16_t imageEstimateViewportHeight_ = 0;
   uint16_t imageEstimateViewportWidth_ = 0;
@@ -140,7 +139,6 @@ class Section {
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily();
 #endif
-  bool lastBuildImagesWereSuppressed() const { return lastImagesWereSuppressed_; }
   bool lastBuildLayoutAbortedForLowMemory() const { return lastLayoutAbortedForLowMemory_; }
   bool isBuilding() const { return static_cast<bool>(build_); }
   bool isBuildComplete() const { return buildComplete_; }

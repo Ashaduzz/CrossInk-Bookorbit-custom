@@ -1,3 +1,4 @@
+#include <InflateStream.h>
 #include <ZipFile.h>
 
 #include <cstdio>

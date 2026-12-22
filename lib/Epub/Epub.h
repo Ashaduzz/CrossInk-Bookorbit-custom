@@ -17,7 +17,6 @@
 #include "Epub/image/PxcV2.h"
 
 class ZipFile;
-class ZipFileStreamReader;
 class GfxRenderer;
 
 class Epub {
@@ -193,10 +192,6 @@ class Epub {
   // thumbnail height.
   // Returns false on missing cache/cover, unsupported image format, or conversion failure.
   bool generateThumbBmp(int width, int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0) const;
-  // Generate a Home thumbnail from the EPUB cover without building reader pages or indexes.
-  // Called with two distinct, missing carousel sizes. False requests the single-size fallback.
-  bool tryGenerateJpegThumbPair(int width, int height, int secondWidth, int secondHeight, const GfxRenderer& renderer,
-                                int readerFontId) const;
   bool generateThumbBmpFromSource(int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   bool generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0);
   // Writes a thumbnail that can either crop-to-fill or contain unusual cover
@@ -229,7 +224,6 @@ class Epub {
   int getSpineIndexForTextReference() const;
 
   size_t getBookSize() const;
-  bool hasXLocations() const { return xLocationsLoaded; }
   bool hasStablePageNumbers() const;
   bool resolveReferenceTextProgress(int spineIndex, uint32_t textOffset, uint32_t sectionTextLength,
                                     double& completedUnits, double& totalUnits) const;

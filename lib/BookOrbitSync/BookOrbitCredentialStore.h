@@ -134,9 +134,6 @@ class BookOrbitCredentialStore : public PersistableStore<BookOrbitCredentialStor
     return downloadFolder;
   }
 
-  // Clear credentials
-  void clearCredentials();
-
   // Cloudflare Access service token, for a server published behind a Cloudflare tunnel.
   // Both halves are stored trimmed. The web settings never show the secret back, so it
   // cannot be blanked there on its own: emptying the Client ID is what forgets the token.

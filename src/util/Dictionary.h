@@ -21,7 +21,6 @@ struct DictPaths {
   std::string quickIdx() const { return folder + ".qidx"; }
   std::string synQuickIdx() const { return folder + ".syn.qidx"; }
   std::string dictDz() const { return folder + ".dict.dz"; }
-  std::string synDz() const { return folder + ".syn.dz"; }
 };
 
 // Plain-function-pointer callbacks for Dictionary::lookup.

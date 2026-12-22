@@ -14,6 +14,7 @@
 
 #include <array>
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -476,6 +477,9 @@ class EpubReaderActivity final : public Activity {
   void releaseGrayscaleStripScratch(bool force = false);
   void drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
   void renderStatusBar() const;
+  // The chapter title in the status bar, kept so that a page turn does not look it up on the card.
+  mutable int statusBarTitleSpine = -1;
+  mutable std::string statusBarTitle;
   // Dog-ears (Phase O2): the folded top corner of a bookmarked page, drawn with the page.
   void renderDogEar() const;
   // Moves to a bookmark's page, as the bookmark list does. Caller holds the RenderLock.
@@ -750,29 +754,52 @@ class EpubReaderActivity final : public Activity {
   // Highest spine known ready (built or checked) for aheadLayoutKey.
   int aheadReadySpine = -1;
   uint32_t aheadLayoutKey = 0;
-  // H8: the next page's black-and-white frame, drawn into PSRAM while idle and copied in
-  // place of composing it when the reader turns forward onto that page.
-  void prepareNextPageFrame();
+  // H8: the pages beside the visible one, drawn into PSRAM while idle (the next first, then
+  // the previous, across chapters too). Turning onto one copies memory to the panel: no page
+  // read, no glyph lookup and no anti-aliasing pass.
   struct ReadyPageKey {
-    const Section* section = nullptr;
+    // Stands for a chapter's last page while its page count is not known yet.
+    static constexpr int LAST_PAGE = std::numeric_limits<int>::max();
     int spine = -1;
     int page = -1;
+    uint32_t layout = 0;  // Section::layoutSignature()
+    uint32_t look = 0;    // Settings and highlights that change pixels but not the layout.
     int fontId = 0;
-    int margins[4] = {};
-    int orientation = -1;
-    bool operator==(const ReadyPageKey& other) const {
-      return section == other.section && spine == other.spine && page == other.page && fontId == other.fontId &&
-             margins[0] == other.margins[0] && margins[1] == other.margins[1] && margins[2] == other.margins[2] &&
-             margins[3] == other.margins[3] && orientation == other.orientation;
-    }
+    std::array<int, 4> margins{};
+    bool operator==(const ReadyPageKey&) const = default;
   };
-  HeapByteBuffer readyPageFrame;
-  ReadyPageKey readyPageKey;
-  bool readyPageValid = false;
-  // Set only by a forward turn onto the prepared page; every renderContents() clears it.
+  struct ReadyPage {
+    ReadyPageKey key;
+    HeapByteBuffer frames;  // Black-and-white frame, then the two gray planes.
+    std::vector<FootnoteEntry> footnotes;
+    // Start of the page and length of the chapter in source text, for the time-left estimate.
+    std::optional<uint32_t> textOffset;
+    uint32_t textLength = 0;
+    bool textOffsetKnown = false;
+    bool lastOfChapter = false;
+    bool gray = false;
+    // False also marks a page that cannot be prepared, so it is not retried every tick.
+    bool drawn = false;
+  };
+  // The visible page and its two neighbors: the page just left is kept for turning back.
+  std::array<ReadyPage, 3> readyPages;
+  // A neighboring chapter that is not laid out yet is looked for again, less and less often.
+  unsigned long readyPageRetryAtMs = 0;
+  unsigned long readyPageRetryDelayMs = 0;
+  // Set by a page turn, taken by the next render. Any other render may follow a change of
+  // settings or highlights, so it drops every prepared page.
   bool readyPageArmed = false;
+  ReadyPageKey readyPageKeyFor(int spine, int page) const;
+  ReadyPage* findReadyPage(const ReadyPageKey& key);
+  void discardReadyPages();
+  bool readyPageGlyphsWarm(int fontId) const;
+  // Returns true when it drew a page (one per idle tick).
+  bool prepareAdjacentPage(bool forward);
+  bool drawReadyPage(ReadyPage& ready, const Page& page, const Section& pageSection);
+  bool showReadyPage(const std::array<int, 4>& margins, int fontId);
+  bool pageNeedsTextGrayscale(const Page& page, int fontId) const;
   // The margins of the last full page render, reused for the prepared frame.
-  int lastPageMargins[4] = {};
+  std::array<int, 4> lastPageMargins{};
   bool lastPageMarginsKnown = false;
   // H9: once per opening, after a longer rest, the Home thumbs this book still lacks.
   void tickHomeCoverPrep();

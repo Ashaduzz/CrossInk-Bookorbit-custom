@@ -1319,6 +1319,7 @@ int8_t HalScalableFont::kerning(void* ctx, uint32_t a, uint32_t b) {
   return runtime().kerning(s.owner->font_, s.owner->cacheId_, glyph(a), glyph(b), s.points);
 }
 uint32_t HalScalableFont::ligature(void* ctx, uint32_t a, uint32_t b) {
+  if (a != 'f' && a != 0xfb00) return 0;
   ScalableFontAccess access;
   auto& s = *static_cast<Size*>(ctx);
   uint32_t codepoint = 0;

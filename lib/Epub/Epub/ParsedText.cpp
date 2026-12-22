@@ -200,6 +200,8 @@ std::vector<Hyphenator::BreakInfo> hangulLineEndBreaks(const std::string& word) 
 }
 
 std::vector<size_t> cjkCharacterBreakByteOffsets(const std::string& text) {
+  // Plain ASCII words without a hyphen, most of an English book, never break here.
+  if (std::all_of(text.begin(), text.end(), [](const unsigned char c) { return c < 0x80 && c != '-'; })) return {};
   // Count first: most Latin and Hangul words have no accepted boundaries and
   // need no allocation. The second pass stores only the returned offsets.
   const auto scan = [&](std::vector<size_t>* offsets) {

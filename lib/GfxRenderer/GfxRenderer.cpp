@@ -1443,8 +1443,6 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     } else if (characterSpacing == 0) {
       cp = font.applyLigatures(cp, textCursor, style);
     }
-    // A vertical-only measurement can consume the resolved metrics directly.
-    // Do not carry an on-demand glyph pointer across the drawing path's kerning or raster lookups.
     // After ligature substitution, ordinary letters have the same vertical ink in
     // every word. Combining marks still need the preceding base glyph's original top.
     LetterInk* letter = letters && cp >= 32 && cp <= 126 ? &letters[cp - 32] : nullptr;
@@ -1456,14 +1454,16 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     }
     const uint32_t originalCp = cp;
     const auto failures = letter ? EpdFont::glyphLookupFailureCount() : 0;
-    const EpdGlyph* measuredGlyph = nullptr;
-    cp = font.getFallbackCodepoint(cp, style, bounds ? &measuredGlyph : nullptr);
-    if (letter && measuredGlyph && cp == originalCp && measuredGlyph->top >= -127 && measuredGlyph->top <= 127 &&
+    const EpdGlyph* resolvedGlyph = nullptr;
+    cp = font.getFallbackCodepoint(cp, style, &resolvedGlyph);
+    const bool hasRealGlyph = resolvedGlyph != nullptr;
+    // Copied: kerning or raster lookups can reuse an on-demand glyph's slot.
+    const EpdGlyph glyph = hasRealGlyph ? *resolvedGlyph : EpdGlyph{};
+    if (letter && hasRealGlyph && cp == originalCp && glyph.top >= -127 && glyph.top <= 127 &&
         failures == EpdFont::glyphLookupFailureCount()) {
-      letter->encodedTop = static_cast<uint8_t>(measuredGlyph->top + 128);
-      letter->height = measuredGlyph->width ? measuredGlyph->height : 0;
+      letter->encodedTop = static_cast<uint8_t>(glyph.top + 128);
+      letter->height = glyph.width ? glyph.height : 0;
     }
-    const bool hasRealGlyph = bounds ? measuredGlyph != nullptr : font.findGlyphData(cp, style).glyph != nullptr;
 
     // Differential rounding: snap (previous advance + current kern) as one unit so
     // identical character pairs always produce the same pixel step regardless of
@@ -1540,9 +1540,7 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
       continue;
     }
 
-    const EpdGlyph* glyph = bounds ? measuredGlyph : font.getGlyph(cp, style);
-
-    if (!glyph) {
+    if (!hasRealGlyph) {
       // Advance was already flushed into lastBaseX above; clear base metrics so the
       // next character does not kern or attach to stale state.
       prevAdvanceFP = 0;
@@ -1554,10 +1552,10 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
       continue;
     }
 
-    lastBaseLeft = glyph->left;
-    lastBaseWidth = glyph->width;
-    lastBaseTop = glyph->top;
-    prevAdvanceFP = glyph->advanceX;  // 12.4 fixed-point
+    lastBaseLeft = glyph.left;
+    lastBaseWidth = glyph.width;
+    lastBaseTop = glyph.top;
+    prevAdvanceFP = glyph.advanceX;  // 12.4 fixed-point
 
     const bool isSupSub = (style & (EpdFontFamily::SUP | EpdFontFamily::SUB)) != 0;
     if (isSupSub) {
@@ -1567,11 +1565,11 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     }
 
     if (bounds) {
-      if (!glyph->width || !glyph->height) continue;
-      const int top = isSupSub ? glyph->top / 2 : scaledSmallCap ? scaleSmallCapsMetric(glyph->top) : glyph->top;
-      const int height = isSupSub         ? (glyph->height + 1) / 2
-                         : scaledSmallCap ? smallCapsScaledExtent(glyph->height)
-                                          : glyph->height;
+      if (!glyph.width || !glyph.height) continue;
+      const int top = isSupSub ? glyph.top / 2 : scaledSmallCap ? scaleSmallCapsMetric(glyph.top) : glyph.top;
+      const int height = isSupSub         ? (glyph.height + 1) / 2
+                         : scaledSmallCap ? smallCapsScaledExtent(glyph.height)
+                                          : glyph.height;
       includeInk(yPos - top, height);
     } else {
       // yPos already carries the vertical offset applied by TextBlock::render().
@@ -2420,73 +2418,6 @@ void GfxRenderer::preserveImagePolarity(const int x, const int y, const int widt
   invertRect(x, y, width, height);
 }
 
-void GfxRenderer::drawPerspectiveBitmap(const Bitmap& bitmap, const int x, const int y, const int w, const int hL,
-                                        const int hR) const {
-  if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
-  if (w <= 0 || hL <= 0 || hR <= 0) return;
-
-  const int srcW = bitmap.getWidth();
-  const int srcH = bitmap.getHeight();
-  if (srcW <= 0 || srcH <= 0) return;
-
-  const int hMax = std::max(hL, hR);
-  const int screenW = getScreenWidth();
-  const int screenH = getScreenHeight();
-  const bool topDown = bitmap.isTopDown();
-
-  BitmapScratchLock scratchLock(*this);
-  if (!scratchLock.isLocked()) return;
-
-  const int outputRowSize = (srcW + 3) / 4;
-  if (!ensureBitmapScratchBuffers(outputRowSize, bitmap.getRowBytes())) {
-    return;
-  }
-  auto* outputRow = bitmapScratchOutputRow_;
-  auto* rowBytes = bitmapScratchRowBytes_;
-
-  for (int srcY = 0; srcY < srcH; srcY++) {
-    if (bitmap.readNextRow(outputRow, rowBytes) != BmpReaderError::Ok) {
-      LOG_ERR("GFX", "Failed to read row %d from bitmap (perspective)", srcY);
-      return;
-    }
-    const int srcRowIndex = topDown ? srcY : (srcH - 1 - srcY);
-
-    for (int dx = 0; dx < w; dx++) {
-      const int colH = (w == 1) ? hL : (hL + (hR - hL) * dx / (w - 1));
-      if (colH <= 0) continue;
-      const int colTop = (hMax - colH) / 2;
-      const int screenX = x + dx;
-      if (screenX < 0 || screenX >= screenW) continue;
-
-      const int srcX = (dx * srcW) / w;
-      const uint8_t val = (outputRow[srcX / 4] >> (6 - ((srcX * 2) % 8))) & 0x3;
-
-      const int dstYStart = (srcRowIndex * colH) / srcH;
-      const int dstYEnd = ((srcRowIndex + 1) * colH) / srcH;
-      for (int dy = dstYStart; dy < dstYEnd; ++dy) {
-        const int screenY = y + colTop + dy;
-        if (screenY < 0 || screenY >= screenH) continue;
-
-        if (renderMode == BW && val < 3) {
-          drawPixel(screenX, screenY);
-        } else if (renderMode == GRAYSCALE_MSB && (val == 1 || val == 2)) {
-          drawPixel(screenX, screenY, false);
-        } else if (renderMode == GRAYSCALE_LSB && val == 1) {
-          drawPixel(screenX, screenY, false);
-        }
-      }
-    }
-  }
-
-  if (renderMode == BW && display.isInverted() && !_stripActive) {
-    for (int dx = 0; dx < w; ++dx) {
-      const int colH = (w == 1) ? hL : (hL + (hR - hL) * dx / (w - 1));
-      const int colTop = (hMax - colH) / 2;
-      invertRect(x + dx, y + colTop, 1, colH);
-    }
-  }
-}
-
 void GfxRenderer::fillPolygon(const int* xPoints, const int* yPoints, int numPoints, bool state) const {
   if (numPoints < 3) return;
 
@@ -3199,8 +3130,11 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
     } else if (characterSpacing == 0) {
       cp = font.applyLigatures(cp, text, style);
     }
-    cp = font.getFallbackCodepoint(cp, style);
-    const bool hasRealGlyph = font.findGlyphData(cp, style).glyph != nullptr;
+    const EpdGlyph* glyph = nullptr;
+    cp = font.getFallbackCodepoint(cp, style, &glyph);
+    const bool hasRealGlyph = glyph != nullptr;
+    // Read now: a later lookup can reuse an on-demand glyph's slot.
+    const int32_t glyphAdvanceFP = hasRealGlyph ? glyph->advanceX : 0;
 
     // Differential rounding: snap (previous advance + current kern) together,
     // matching drawText so measurement and rendering agree exactly.
@@ -3246,8 +3180,7 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
       continue;
     }
 
-    const EpdGlyph* glyph = font.getGlyph(cp, style);
-    prevAdvanceFP = glyph ? glyph->advanceX : 0;
+    prevAdvanceFP = glyphAdvanceFP;
     if ((style & (EpdFontFamily::SUP | EpdFontFamily::SUB)) != 0) {
       prevAdvanceFP = halfAdvanceFP(prevAdvanceFP);
     } else if (scaledSmallCap) {
@@ -3803,6 +3736,7 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
   if (!it->second.sizeFamilyId()) return fontId;
   const auto& base = it->second;
   if (base.pointSize() < 8 || base.pointSize() > 44) return fontId;
+  if (base.pointSize() == points) return baseSize.sourceId;
   int chosenId = baseSize.sourceId;
   unsigned distance = 256;
   uint8_t chosenSize = 0;

@@ -56,12 +56,16 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
 
     const bool isCombining = utf8IsCombiningMark(cp);
 
+    const EpdGlyph* resolvedGlyph = nullptr;
     if (!isCombining) {
       cp = applyLigatures(cp, string, style);
-      cp = getFallbackCodepoint(cp, style);
+      cp = getFallbackCodepoint(cp, style, &resolvedGlyph);
+    } else {
+      resolvedGlyph = getGlyph(cp, style);
     }
-
-    const bool hasRealGlyph = findGlyphData(cp, style).glyph != nullptr;
+    const bool hasRealGlyph = resolvedGlyph != nullptr;
+    // Copied: a later lookup can reuse an on-demand glyph's slot.
+    const EpdGlyph glyph = hasRealGlyph ? *resolvedGlyph : EpdGlyph{};
 
     if (!isCombining && syntheticGlyph::isBlankSpace(cp, hasRealGlyph)) {
       lastBaseX += fp4::toPixel(prevAdvanceFP);
@@ -148,8 +152,7 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
       continue;
     }
 
-    const EpdGlyph* glyph = getGlyph(cp, style);
-    if (!glyph) {
+    if (!hasRealGlyph) {
       if (!isCombining) {
         lastBaseX += fp4::toPixel(prevAdvanceFP);
         prevCp = 0;
@@ -162,27 +165,27 @@ void EpdFontFamily::getTextDimensions(const char* string, int* w, int* h, const 
     }
 
     const auto anchor = combiningMark::anchorFor(cp);
-    const int raiseBy = isCombining ? combiningMark::raiseAboveBase(anchor, glyph->top, glyph->height, lastBaseTop) : 0;
+    const int raiseBy = isCombining ? combiningMark::raiseAboveBase(anchor, glyph.top, glyph.height, lastBaseTop) : 0;
 
     if (!isCombining && prevCp != 0) {
       const auto kernFP = getKerning(prevCp, cp, style);
       lastBaseX += fp4::toPixel(prevAdvanceFP + kernFP);
     }
 
-    const int glyphBaseX = isCombining ? combiningMark::anchorOver(anchor, lastBaseX, lastBaseLeft, lastBaseWidth,
-                                                                   glyph->left, glyph->width)
-                                       : lastBaseX;
+    const int glyphBaseX =
+        isCombining ? combiningMark::anchorOver(anchor, lastBaseX, lastBaseLeft, lastBaseWidth, glyph.left, glyph.width)
+                    : lastBaseX;
     const int glyphBaseY = raiseBy;
 
-    minX = std::min(minX, glyphBaseX + glyph->left);
-    maxX = std::max(maxX, glyphBaseX + glyph->left + glyph->width);
-    includeVerticalBounds(glyphBaseY + glyph->top - glyph->height, glyphBaseY + glyph->top);
+    minX = std::min(minX, glyphBaseX + glyph.left);
+    maxX = std::max(maxX, glyphBaseX + glyph.left + glyph.width);
+    includeVerticalBounds(glyphBaseY + glyph.top - glyph.height, glyphBaseY + glyph.top);
 
     if (!isCombining) {
-      lastBaseLeft = glyph->left;
-      lastBaseWidth = glyph->width;
-      lastBaseTop = glyph->top;
-      prevAdvanceFP = glyph->advanceX;
+      lastBaseLeft = glyph.left;
+      lastBaseWidth = glyph.width;
+      lastBaseTop = glyph.top;
+      prevAdvanceFP = glyph.advanceX;
       prevCp = cp;
     }
   }

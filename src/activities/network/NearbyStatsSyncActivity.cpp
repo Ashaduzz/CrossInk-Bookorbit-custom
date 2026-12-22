@@ -149,24 +149,6 @@ bool ensureSyncedStatsDirectory() {
   return Storage.ensureDirectoryExists(CROSSPOINT_ROOT) && Storage.ensureDirectoryExists(SYNCED_STATS_DIR);
 }
 
-bool readSmallFile(const char* path, std::array<uint8_t, MAX_STATS_BYTES>& out, uint8_t& outSize) {
-  outSize = 0;
-  FsFile file;
-  if (!Storage.openFileForRead(LOG_TAG, path, file)) return false;
-  const size_t fileSize = file.fileSize();
-  if (fileSize < MIN_STATS_BYTES || fileSize > MAX_STATS_BYTES) {
-    file.close();
-    return false;
-  }
-
-  const int read = file.read(out.data(), fileSize);
-  file.close();
-  if (read != static_cast<int>(fileSize) || !isValidStatsPayload(out.data(), static_cast<uint8_t>(fileSize)))
-    return false;
-  outSize = static_cast<uint8_t>(fileSize);
-  return true;
-}
-
 bool writeSyncedStatsFile(const std::string& path, const uint8_t* data, const uint8_t size) {
   if (!isValidStatsPayload(data, size) || !ensureSyncedStatsDirectory()) return false;
 

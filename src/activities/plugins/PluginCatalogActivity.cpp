@@ -144,15 +144,6 @@ bool catalogEntryCompatible(const std::string& family, const std::string& apiMin
          matchesCapabilities(requiredCapabilities);
 }
 
-// Plugin folder name from its "<root>/<name>/device.json" manifest path.
-std::string pluginNameFromManifestPath(const std::string& manifestPath) {
-  const size_t slash = manifestPath.rfind('/');
-  if (slash == std::string::npos || slash == 0) return "";
-  const size_t parent = manifestPath.rfind('/', slash - 1);
-  if (parent == std::string::npos) return "";
-  return manifestPath.substr(parent + 1, slash - parent - 1);
-}
-
 // Streams the browse temp file through a catalog list parser (null on OOM).
 // False when the reader cannot start or the document is malformed.
 template <typename Parser>

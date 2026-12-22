@@ -59,16 +59,6 @@ class SdCardFontManager {
   // dictionary lookup to avoid allocating a whole catalog for one family.
   bool loadFamilyFile(const char* path, const char* familyName, uint8_t pointSize, GfxRenderer& renderer);
 
-  // Additively load the .cpfont of `family` at the exact physical `pointSize`
-  // for temporary text surfaces such as dictionary lookup.
-  // Does not unload anything. If a font of that size is already loaded its id
-  // is reused. Returns the font id, or 0 if the family has no file at that size
-  // or loading failed.
-  int loadFamilyExtraSize(const SdCardFontFamilyInfo& family, GfxRenderer& renderer, uint8_t pointSize);
-
-  // Add an exact extra-size file found by the fixed-buffer dictionary path.
-  int loadFamilyExtraFile(const char* path, const char* familyName, uint8_t pointSize, GfxRenderer& renderer);
-
   // Unload everything, unregister from renderer.
   void unloadAll(GfxRenderer& renderer);
 
