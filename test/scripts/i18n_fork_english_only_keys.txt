@@ -183,3 +183,11 @@ STR_WIFI_FROM_PHONE_JOINING_FORMAT  # Set Up Wi-Fi from Phone: status while join
 STR_WIFI_FROM_PHONE_NOT_FOUND_FORMAT  # Set Up Wi-Fi from Phone: status when the network is not found
 STR_WIFI_FROM_PHONE_REFUSED_FORMAT  # Set Up Wi-Fi from Phone: status when the join fails
 STR_WIFI_FROM_PHONE_JOINED_FORMAT  # Set Up Wi-Fi from Phone: status once joined
+STR_EOB_KEEP_RATING  # book ratings
+STR_EOB_RATING_KEPT  # book ratings
+STR_KEEP_RATING  # book ratings
+STR_RATE_BOOK  # book ratings
+STR_RATING_NONE  # book ratings
+STR_RATING_NOT_SAVED  # book ratings
+STR_RATING_ONE_STAR  # book ratings
+STR_RATING_STARS_FORMAT  # book ratings
