@@ -182,6 +182,19 @@ void saveLastPass(const char* line, const Summary& summary) {
   file.close();
 }
 
+// Why the pass must end before its next book; Done to go on.
+StopReason reasonToStop(bool (*stop)(), const int unansweredInARow) {
+  if (stop()) return StopReason::WakePress;
+  if (batteryTooLow()) return StopReason::BatteryLow;
+  if (heapTooLow()) return StopReason::HeapLow;
+  // connect() is a no-op while connected. A connection that dropped is joined again, or each
+  // book left would wait for its own failure. The next pass carries on from here.
+  if (unansweredInARow >= MAX_UNANSWERED_IN_A_ROW || !SavedWifiConnect::connect(stop)) {
+    return stop() ? StopReason::WakePress : StopReason::ListingFailed;
+  }
+  return StopReason::Done;
+}
+
 }  // namespace
 
 void forget() { Storage.remove(SEEN_PATH); }
@@ -219,25 +232,8 @@ Summary run(bool (*stop)()) {
         continue;
       }
       if (isSeen(seen, book.id)) continue;  // deleted from the card: stays deleted
-      if (stop != nullptr && stop()) {
-        halted = true;
-        why = StopReason::WakePress;
-      } else if (batteryTooLow()) {
-        halted = true;
-        why = StopReason::BatteryLow;
-      } else if (heapTooLow()) {
-        halted = true;
-        why = StopReason::HeapLow;
-      } else if (stop != nullptr && !SavedWifiConnect::connect(stop)) {
-        // A no-op while connected. A connection that dropped is joined again, or each book
-        // left would wait for its own failure.
-        halted = true;
-        why = stop() ? StopReason::WakePress : StopReason::ListingFailed;
-      } else if (unansweredInARow >= MAX_UNANSWERED_IN_A_ROW) {
-        // The server stopped answering: the next pass carries on from here.
-        halted = true;
-        why = StopReason::ListingFailed;
-      }
+      why = reasonToStop(stop, unansweredInARow);
+      halted = why != StopReason::Done;
       if (halted) {
         summary.left++;  // this one is still missing
         break;

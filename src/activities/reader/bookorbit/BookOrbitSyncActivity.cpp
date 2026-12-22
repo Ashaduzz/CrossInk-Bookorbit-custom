@@ -367,8 +367,8 @@ void BookOrbitSyncActivity::runSleepSync() {
   // remaining steps are skipped rather than each waiting for one.
   bool online = wifiConnectedForSleepSync;
   const auto canGoOnline = [&online] {
-    if (online && !sleepSyncWakeRequested()) online = SavedWifiConnect::connect(&sleepSyncWakeRequested);
-    return online && !sleepSyncWakeRequested();
+    online = online && !sleepSyncWakeRequested() && SavedWifiConnect::connect(&sleepSyncWakeRequested);
+    return online;
   };
 #if CROSSINK_APP_BOOK_RATINGS
   // Ratings given on the device go up, and BookOrbit's ratings of the books on the card come
@@ -758,18 +758,14 @@ void BookOrbitSyncActivity::performUpload() {
   // The sleep sync refreshes Home on this connection next; runSleepSync() closes it.
   if (!sleepSync) SavedWifiConnect::disconnect();
 
-  if (sleepSync && result == BookOrbitSyncClient::SERVER_ERROR && BookOrbitSyncClient::lastHttpCode == 404) {
-    // The server answered, and does not have this book: nothing to send, not a failed sync.
-    // Read as one, it would keep the Home from refreshing for as long as the book is open.
-    LOG_INF("BookOrbit", "Sleep sync: BookOrbit does not have this book; its position stays here");
-    RenderLock lock(*this);
-    state = NO_REMOTE_PROGRESS;
-    return;
-  }
   if (result != BookOrbitSyncClient::OK) {
+    // In a sleep sync, a server that answered but does not have this book is no failed sync:
+    // read as one, it would keep the Home from refreshing for as long as the book is open.
+    const bool bookUnknown = sleepSync && BookOrbitSyncClient::lastHttpCode == 404;
+    if (bookUnknown) LOG_INF("BookOrbit", "BookOrbit does not have this book");
     {
       RenderLock lock(*this);
-      state = SYNC_FAILED;
+      state = bookUnknown ? NO_REMOTE_PROGRESS : SYNC_FAILED;
       statusMessage = BookOrbitSyncClient::errorString(result);
     }
     requestUpdate();
