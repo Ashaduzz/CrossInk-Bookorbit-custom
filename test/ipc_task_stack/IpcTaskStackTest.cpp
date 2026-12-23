@@ -31,7 +31,7 @@ TEST(IpcTaskStack, PreservesTaskArgumentsAndResult) {
   struct Case {
     const char* name;
     uint32_t requested;
-    uint32_t s3Expected;
+    uint32_t expected;
   };
   const Case cases[] = {{"ipc0", 1024, 2048},  {"ipc1", 1024, 2048},     {"ipc0", 1280, 2048},
                         {"ipc1", 1280, 2048},  {"ipc0", 2048, 2048},     {"ipc1", 2048, 2048},
@@ -46,12 +46,7 @@ TEST(IpcTaskStack, PreservesTaskArgumentsAndResult) {
       EXPECT_EQ(__wrap_xTaskCreatePinnedToCore(task, testCase.name, testCase.requested, &context, 24, &handle, core),
                 -7);
       EXPECT_EQ(handle, &context);
-#if FREEINK_MCU_S3
-      const uint32_t expectedStack = testCase.s3Expected;
-#else
-      const uint32_t expectedStack = testCase.requested;
-#endif
-      EXPECT_EQ(capturedStack, expectedStack)
+      EXPECT_EQ(capturedStack, testCase.expected)
           << (testCase.name ? testCase.name : "(null)") << " depth=" << testCase.requested;
     }
   }

@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <string>
 
-#include "AppCapabilities.h"
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
@@ -55,15 +54,12 @@ class BookOrbitSettingsActivity final : public Activity {
   int topIndex = 0;     // viewport scroll position, decoupled from the selection
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
 
   void handleSelection();
   int rowCount() const;
 
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
   std::string lastSleepSync;  // how the last sleep sync went, read once when the screen opens
-#endif
 
   // The Home page.
   void handleHomeSelection();

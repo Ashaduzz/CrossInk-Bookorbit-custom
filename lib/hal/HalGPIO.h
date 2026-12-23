@@ -3,7 +3,6 @@
 #include <Arduino.h>
 #include <InputManager.h>
 
-#include "AppCapabilities.h"
 #include "ButtonInputBuffer.h"
 
 // Display SPI pins (custom pins for XteinkX4, not hardware SPI defaults)
@@ -32,60 +31,7 @@ class HalGPIO {
   unsigned long lastUsbPollMs = 0;
 
  public:
-  // HAL-owned, normalized multi-touch representation. Activities must not
-  // depend on the SDK's controller-specific touch snapshot type.
-  struct TouchContact {
-    uint8_t id = 0;
-    float nx = 0.0f;
-    float ny = 0.0f;
-  };
-
-  struct TouchSnapshot {
-    // Mirror the SDK's bounded capture capacity while keeping app code
-    // independent of its controller-specific snapshot type.
-    static constexpr uint8_t MAX_CONTACTS = InputManager::MAX_TOUCH_CONTACTS;
-    uint8_t count = 0;
-    // Actual controller count. This may exceed count when the SDK truncates a
-    // frame, allowing firmware to opt into exact cardinalities safely.
-    uint8_t reportedCount = 0;
-    TouchContact contacts[MAX_CONTACTS];
-  };
-
-  struct CompletedMultiTouchSwipe {
-    uint8_t contactCount = 0;
-    float nxStart = 0.0f;
-    float nyStart = 0.0f;
-    float nxEnd = 0.0f;
-    float nyEnd = 0.0f;
-    unsigned long durationMs = 0;
-  };
-
-  struct CompletedMultiTouchRotation {
-    float degrees = 0.0f;
-    float nxCenter = 0.0f;
-    float nyCenter = 0.0f;
-    unsigned long durationMs = 0;
-  };
-
-  enum class DeviceType : uint8_t { X4, X3 };
-
- private:
-  DeviceType _deviceType = DeviceType::X4;
-
- public:
   HalGPIO() = default;
-
-  // Inline device type helpers for cleaner downstream checks
-  inline bool deviceIsX3() const { return _deviceType == DeviceType::X3; }
-  inline bool deviceIsX4() const { return _deviceType == DeviceType::X4; }
-  bool isXteinkDevice() const;
-
-  // True when the board's page buttons sit on the left/right screen edges
-  // (X3, X4 Pro) rather than an off-screen vertical rocker. Drives side-hint
-  // placement, the flipped large-step direction in selection activities, and
-  // the keyboard's side-gutter reserve. Keyed off the active BoardConfig
-  // profile, not the X3/X4 runtime detection.
-  bool hasEdgeSideButtons() const;
 
   // Start button GPIO and setup SPI for screen and SD card
   void begin();
@@ -108,43 +54,6 @@ class HalGPIO {
   bool wasAnyReleased() const;
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
-#if CROSSINK_APP_CAP_TOUCH
-  bool hasTouch() const;
-  bool supportsMultiTouch() const;
-  TouchSnapshot getTouchSnapshot() const;
-  bool wasCompletedMultiTouchSwipe(CompletedMultiTouchSwipe& swipe) const;
-  bool wasCompletedMultiTouchRotation(CompletedMultiTouchRotation& rotation) const;
-  // Capacitive home key under the bezel, reported by the touch controller
-  // (e.g. X4 Pro's GT911 key). Tap = short press (fires on release, the primary
-  // "home" action); LongPress = held ~700ms (a hold shortcut, e.g. reader menu).
-  bool hasHomeKey() const;
-  bool wasHomeKeyPressed() const;
-  bool wasHomeKeyTapped() const;
-  bool wasHomeKeyLongPressed() const;
-  bool wasTouchTap(float& nx, float& ny) const;
-  bool wasTouchDown(float& nx, float& ny) const;
-  // Raw release edge, reported even when the contact was not a tap (swipe end,
-  // drag-off). Snapshot builders forward it so interaction routing can clear
-  // pressed state.
-  bool wasTouchReleased() const;
-  bool isTouchTapCandidate(float& nx, float& ny, unsigned long& heldMs) const;
-  bool wasTouchLongPress(float& nx, float& ny) const;
-  void suppressTouchContact();
-  bool isTouchHeldAt(float& nx, float& ny) const;
-  unsigned long lastTouchHeldMs() const;
-  bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
-  bool wasTouchActivity() const;
-#else
-  constexpr bool hasTouch() const { return false; }
-  constexpr bool supportsMultiTouch() const { return false; }
-  constexpr TouchSnapshot getTouchSnapshot() const { return {}; }
-  constexpr bool wasCompletedMultiTouchSwipe(CompletedMultiTouchSwipe&) const { return false; }
-  constexpr bool wasCompletedMultiTouchRotation(CompletedMultiTouchRotation&) const { return false; }
-  constexpr bool hasHomeKey() const { return false; }
-  constexpr bool wasHomeKeyPressed() const { return false; }
-  constexpr bool wasHomeKeyTapped() const { return false; }
-  constexpr bool wasHomeKeyLongPressed() const { return false; }
-#endif
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
 
   // Verify the physical power button through debounce, then require a long
@@ -164,10 +73,6 @@ class HalGPIO {
   // Return the latest loop-owned sample. Before the first update(), fall back
   // to a direct probe so setup-time callers still report external power.
   bool isUsbConnectedCached() const;
-
-  // Whether a cold boot with no USB detected can be trusted to mean a held
-  // power button on the active board's power topology.
-  bool coldBootImpliesPowerButton() const;
 
   // Returns true once per edge (plug or unplug) since the last update()
   bool wasUsbStateChanged() const;

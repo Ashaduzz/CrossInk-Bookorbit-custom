@@ -31,14 +31,12 @@ XtcReaderMenuActivity::XtcReaderMenuActivity(GfxRenderer& renderer, MappedInputM
                                              const bool globalStatsEnabled, const bool bookStatsEnabled)
     : Activity("XtcReaderMenu", renderer, mappedInput),
       title(std::move(title)),
-      items(buildMenuItems(hasChapters, isBookCompleted, mappedInput.hasTouchHardware(), globalStatsEnabled,
-                           bookStatsEnabled)),
+      items(buildMenuItems(hasChapters, isBookCompleted, globalStatsEnabled, bookStatsEnabled)),
       bookStatsEnabled(bookStatsEnabled),
       ui(renderer) {}
 
 std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuItems(const bool hasChapters,
                                                                                    const bool isBookCompleted,
-                                                                                   const bool hasTouch,
                                                                                    const bool globalStatsEnabled,
                                                                                    const bool bookStatsEnabled) {
   std::vector<MenuItem> menuItems;
@@ -57,9 +55,6 @@ std::vector<XtcReaderMenuActivity::MenuItem> XtcReaderMenuActivity::buildMenuIte
     menuItems.push_back({MenuAction::DELETE_STATS, StrId::STR_DELETE_BOOK_STATS});
   menuItems.push_back({MenuAction::DELETE_CACHE, StrId::STR_DELETE_CACHE});
   menuItems.push_back({MenuAction::SEND_NEARBY_BOOK, StrId::STR_SEND_NEARBY_BOOK});
-  if (hasTouch) {
-    menuItems.push_back({MenuAction::DISABLE_TOUCHSCREEN, StrId::STR_DISABLE_TOUCHSCREEN});
-  }
   return menuItems;
 }
 
@@ -69,21 +64,16 @@ void XtcReaderMenuActivity::onEnter() {
     RenderLock lock(*this);
     filenameFontSystem.ensureLoaded(renderer);
   }
-  mappedInput.setReaderTouchscreenOverride(true);
   selectedIndex = 0;
   topIndex = 0;
   visibleRows = 1;
   refreshListItems();
   ui.reset();
-  ui.app.on(kActionRow, &XtcReaderMenuActivity::onRowEvent, this);
   ui.app.setScreen(&XtcReaderMenuActivity::listScreen, this);
   requestUpdate();
 }
 
-void XtcReaderMenuActivity::onExit() {
-  mappedInput.setReaderTouchscreenOverride(false);
-  Activity::onExit();
-}
+void XtcReaderMenuActivity::onExit() { Activity::onExit(); }
 
 void XtcReaderMenuActivity::finishCancelled() {
   ActivityResult result;
@@ -93,57 +83,18 @@ void XtcReaderMenuActivity::finishCancelled() {
 }
 
 void XtcReaderMenuActivity::selectCurrent() {
-  if (items[selectedIndex].action == MenuAction::DISABLE_TOUCHSCREEN) {
-    SETTINGS.disableReaderTouchscreen = SETTINGS.disableReaderTouchscreen ? 0 : 1;
-    SETTINGS.saveToFile();
-    requestUpdate();
-    return;
-  }
   setResult(MenuResult{static_cast<int>(items[selectedIndex].action)});
   finish();
 }
 
-void XtcReaderMenuActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<XtcReaderMenuActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int>(self->items.size())) return;
-  self->selectedIndex = event.value;
-  self->ui.app.clearTapFlash();
-  self->selectCurrent();
-}
-
 void XtcReaderMenuActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    finishCancelled();
-    return;
-  }
-
-  if (mappedInput.wasHomeGesture()) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     finishCancelled();
     return;
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     selectCurrent();
-    return;
-  }
-
-  if (ui.routingReady()) {
-    fui::ActionEvent event{};
-    if (ui.routeTouch(mappedInput, event)) {
-      if (ui.app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-    const int next = scrollListBy(topIndex, delta, visibleRows, static_cast<int>(items.size()));
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
     return;
   }
 
@@ -194,10 +145,7 @@ void XtcReaderMenuActivity::refreshListItems() {
     listItems[index] = fui::ListItem{};
     listItems[index].label = I18N.get(items[index].labelId);
     listItems[index].actionValue = static_cast<int16_t>(index);
-    if (items[index].action == MenuAction::DISABLE_TOUCHSCREEN) {
-      listItems[index].toggle = true;
-      listItems[index].toggleChecked = SETTINGS.disableReaderTouchscreen != 0;
-    } else if (items[index].action == MenuAction::TOGGLE_BOOK_STATS_TRACKING) {
+    if (items[index].action == MenuAction::TOGGLE_BOOK_STATS_TRACKING) {
       listItems[index].toggle = true;
       listItems[index].toggleChecked = bookStatsEnabled;
     }
@@ -208,41 +156,24 @@ void XtcReaderMenuActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  const bool touchHeader = mappedInput.hasTouchHardware();
-  const Rect standardHeader = touchHeader ? TouchHeaderBackButton::headerRect(renderer, mappedInput)
-                                          : UITheme::getHeaderRect(renderer, metrics.headerHeight);
-  const auto navigation = TouchHeaderBackButton::layout(standardHeader);
-  const int titleX = touchHeader ? navigation.titleX : standardHeader.x + metrics.contentSidePadding;
+  const Rect standardHeader = UITheme::getHeaderRect(renderer, metrics.headerHeight);
+  const int titleX = standardHeader.x + metrics.contentSidePadding;
   const int titleMaxWidth = std::max(
       0, standardHeader.x + standardHeader.width - titleX - metrics.contentSidePadding - kBatteryTextReserveWidth);
   int titleFontId = renderer.filenameFontId(kTitleFontId);
   // A custom filename font must not grow the shared navigation bar or cover its divider.
-  if (touchHeader && renderer.getLineHeight(titleFontId) > navigation.iconRect.height) titleFontId = kTitleFontId;
   const int titleLineHeight = renderer.getLineHeight(titleFontId);
-  const int maxTitleLines =
-      touchHeader ? std::clamp((navigation.iconRect.height + kTitleLineGap) / (titleLineHeight + kTitleLineGap), 1,
-                               kTitleMaxLines)
-                  : kTitleMaxLines;
+  const int maxTitleLines = kTitleMaxLines;
   const auto titleLines =
       renderer.wrappedText(titleFontId, title.c_str(), titleMaxWidth, maxTitleLines, EpdFontFamily::BOLD);
   const int titleBlockHeight = static_cast<int>(titleLines.size()) * titleLineHeight +
                                std::max(0, static_cast<int>(titleLines.size()) - 1) * kTitleLineGap;
-  const int headerHeight = touchHeader
-                               ? standardHeader.height
-                               : std::max(metrics.headerHeight, metrics.batteryBarHeight + titleBlockHeight + 16);
+  const int headerHeight = std::max(metrics.headerHeight, metrics.batteryBarHeight + titleBlockHeight + 16);
   listHeaderHeight = headerHeight;
   const Rect header = UITheme::getHeaderRect(renderer, headerHeight);
-  if (touchHeader) {
-    TouchHeaderBackButton::draw(renderer, header, "", true);
-  } else {
-    GUI.drawHeader(renderer, header, "");
-  }
+  GUI.drawHeader(renderer, header, "");
 
-  const int titleY = touchHeader ? navigation.iconRect.y + TouchHeaderBackButton::TITLE_VERTICAL_OFFSET +
-                                       std::max(0, (navigation.iconRect.height - titleBlockHeight) / 2)
-                                 : header.y + metrics.batteryBarHeight + 3;
+  const int titleY = header.y + metrics.batteryBarHeight + 3;
   for (int i = 0; i < static_cast<int>(titleLines.size()); ++i) {
     renderer.drawText(titleFontId, titleX, titleY + i * (titleLineHeight + kTitleLineGap), titleLines[i].c_str(), true,
                       EpdFontFamily::BOLD);

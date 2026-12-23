@@ -16,8 +16,7 @@
 
 namespace {
 bool hasPsram() {
-#if defined(SIMULATOR) && (defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC) || \
-                           defined(SIMULATOR_DEVICE_STICKY) || defined(CROSSINK_ASSET_CACHE_TEST_PSRAM))
+#ifdef SIMULATOR
   return true;
 #else
   return psramHeapAvailable();
@@ -25,7 +24,6 @@ bool hasPsram() {
 }
 HeapByteBuffer allocateSnapshot(size_t length) {
 #if defined(SIMULATOR)
-  // Host backing only for PSRAM-capable profiles (gated by begin).
   return makeHeapByteBufferNoThrow(length);
 #else
   return makePsramByteBufferNoThrow(length);

@@ -44,7 +44,7 @@ void DetailsActivity::layout() {
   orientation = renderer.getOrientation();
   auto& theme = UITheme::getInstance();
   const auto& metrics = theme.getMetrics();
-  const Rect safe = theme.getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
+  const Rect safe = theme.getScreenSafeArea(renderer, true, false);
   header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   actions = TouchActionButtons::vertical(
       Rect{safe.x + metrics.contentSidePadding,
@@ -112,22 +112,15 @@ void DetailsActivity::loop() {
     layout();
     requestUpdate();
   }
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      TouchHeaderBackButton::wasTapped(mappedInput, header)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     finish();
     return;
   }
-  int x, y;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-      (mappedInput.wasScreenTapped(x, y) && TouchActionButtons::indexAt(actions, x, y) == 0)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     confirm();
     return;
   }
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up)
-    turn(1);
-  else if (swipe == MappedInputManager::SwipeDir::Down)
-    turn(-1);
+
   navigator.onNextRelease([this] { turn(1); });
   navigator.onPreviousRelease([this] { turn(-1); });
 }

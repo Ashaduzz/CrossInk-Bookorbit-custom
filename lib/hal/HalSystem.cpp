@@ -8,17 +8,11 @@
 #include "Logging.h"
 #include "esp_app_desc.h"
 #include "esp_debug_helpers.h"
+#include "esp_memory_utils.h"
 #include "esp_private/esp_cpu_internal.h"
 #include "esp_private/esp_system_attr.h"
 #include "esp_private/panic_internal.h"
-
-#if CONFIG_IDF_TARGET_ARCH_RISCV || CONFIG_IDF_TARGET_ARCH_XTENSA
-#include "esp_memory_utils.h"
 #include "freertos/task.h"
-#endif
-#if CONFIG_IDF_TARGET_ARCH_RISCV && CONFIG_ESP_SYSTEM_HW_STACK_GUARD
-#include "esp_private/hw_stack_guard.h"
-#endif
 
 #if defined(BOARD_HAS_PSRAM) && CONFIG_SPIRAM_BOOT_INIT && !defined(SIMULATOR)
 #include "esp32-hal-psram.h"
@@ -26,10 +20,8 @@
 #include "esp_psram.h"
 #endif
 
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
 #include "esp_cpu_utils.h"
 #include "xtensa/corebits.h"
-#endif
 
 #define MAX_PANIC_STACK_DEPTH 32
 #define MAX_PANIC_BACKTRACE_DEPTH 32
@@ -37,31 +29,7 @@
 
 RTC_NOINIT_ATTR char panicMessage[256];
 RTC_NOINIT_ATTR HalSystem::StackFrame panicStack[MAX_PANIC_STACK_DEPTH];
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-RTC_NOINIT_ATTR uint32_t panicBacktrace[MAX_PANIC_BACKTRACE_DEPTH];
-RTC_NOINIT_ATTR volatile size_t panicBacktraceDepth;
-#endif
 
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-// Preserve the exception-frame values that identify a C3 panic. Unlike the raw
-// stack words below, MEPC is the actual faulting instruction and MTVAL is the
-// fault address/value reported by the CPU.
-struct RiscvPanicRegisters {
-  uint32_t mepc;
-  uint32_t ra;
-  uint32_t sp;
-  uint32_t fp;
-  uint32_t mcause;
-  uint32_t mtval;
-  uint32_t mstatus;
-  uint32_t stackMin;
-  uint32_t stackMax;
-  char taskName[16];
-  uint32_t captured;
-};
-RTC_NOINIT_ATTR RiscvPanicRegisters panicRiscvRegisters;
-#endif
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
 constexpr size_t MAX_PANIC_CORES = 2;
 constexpr size_t PANIC_TASK_NAME_BYTES = 16;
 // Keep each S3 core's register dump and backtrace separate. ESP-IDF prints the
@@ -81,7 +49,6 @@ RTC_NOINIT_ATTR uint32_t panicXtensaBacktrace[MAX_PANIC_CORES][MAX_PANIC_BACKTRA
 RTC_NOINIT_ATTR size_t panicXtensaBacktraceDepth[MAX_PANIC_CORES];
 RTC_NOINIT_ATTR int32_t panicPrimaryCore;
 RTC_NOINIT_ATTR uint32_t panicCoreCaptureCount;
-#endif
 // RTC_NOINIT is uninitialized on cold boot, so only this exact marker proves a
 // panic diagnostic was captured before the reset.
 RTC_NOINIT_ATTR volatile uint32_t panicCaptureMarker;
@@ -93,7 +60,6 @@ void __real_panic_print_backtrace(const void* frame, int core);
 
 static DRAM_ATTR const char PANIC_REASON_UNKNOWN[] = "(unknown panic reason)";
 
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
 void IRAM_ATTR resetXtensaPanicCapture() {
   for (size_t core = 0; core < MAX_PANIC_CORES; ++core) {
     panicXtensaRegisters[core].captured = 0;
@@ -163,48 +129,12 @@ void IRAM_ATTR captureXtensaPanicBacktrace(const void* frame, const int core) {
   panicXtensaBacktraceDepth[core] = depth;
   panicCaptureMarker = PANIC_CAPTURE_MAGIC;
 }
-#endif
-
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-void IRAM_ATTR captureRiscvPanicRegisters(const void* frame, const int core) {
-  const auto* exceptionFrame = static_cast<const esp_cpu_frame_t*>(frame);
-  panicRiscvRegisters.mepc = exceptionFrame->mepc;
-  panicRiscvRegisters.ra = exceptionFrame->ra;
-  panicRiscvRegisters.sp = exceptionFrame->sp;
-  panicRiscvRegisters.fp = exceptionFrame->s0;
-  panicRiscvRegisters.mcause = exceptionFrame->mcause;
-  panicRiscvRegisters.mtval = exceptionFrame->mtval;
-  panicRiscvRegisters.mstatus = exceptionFrame->mstatus;
-  panicRiscvRegisters.taskName[0] = '\0';
-  panicRiscvRegisters.stackMin = 0;
-  panicRiscvRegisters.stackMax = 0;
-  if (core >= 0 && core < portNUM_PROCESSORS) {
-    // Use the same panic-handler APIs as ESP-IDF's serial diagnostics. Do not
-    // scan stack watermarks, allocate, or take scheduler locks during a panic.
-#if CONFIG_ESP_SYSTEM_HW_STACK_GUARD
-    esp_hw_stack_guard_get_bounds(core, &panicRiscvRegisters.stackMin, &panicRiscvRegisters.stackMax);
-#endif
-    const TaskHandle_t task = xTaskGetCurrentTaskHandleForCore(core);
-    if (task && esp_ptr_in_dram(task)) {
-      const char* name = pcTaskGetName(task);
-      size_t i = 0;
-      for (; name && i < sizeof(panicRiscvRegisters.taskName) - 1 && esp_ptr_in_dram(name + i) && name[i]; ++i) {
-        panicRiscvRegisters.taskName[i] = name[i];
-      }
-      panicRiscvRegisters.taskName[i] = '\0';
-    }
-  }
-  panicRiscvRegisters.captured = PANIC_CAPTURE_MAGIC;
-}
-#endif
 
 void IRAM_ATTR __wrap_panic_abort(const char* message) {
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
   if (panicCaptureMarker != PANIC_CAPTURE_MAGIC) {
     panicCoreCaptureCount = 0;
     resetXtensaPanicCapture();
   }
-#endif
   if (!message) message = PANIC_REASON_UNKNOWN;
   // IRAM-safe bounded copy (strncpy is not IRAM-safe in panic context)
   int i = 0;
@@ -223,46 +153,9 @@ void IRAM_ATTR __wrap_panic_print_backtrace(const void* frame, int core) {
     return;
   }
 
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
   captureXtensaPanicBacktrace(frame, core);
   __real_panic_print_backtrace(frame, core);
   return;
-#elif !__riscv
-  __real_panic_print_backtrace(frame, core);
-  return;
-#else
-  for (size_t i = 0; i < MAX_PANIC_STACK_DEPTH; i++) {
-    panicStack[i].sp = 0;
-  }
-  panicBacktraceDepth = 0;
-
-  captureRiscvPanicRegisters(frame, core);
-
-  // Copied from components/esp_system/port/arch/riscv/panic_arch.c
-  uint32_t sp = (uint32_t)((RvExcFrame*)frame)->sp;
-  const int per_line = 8;
-  int depth = 0;
-  for (int x = 0; x < 1024; x += per_line * sizeof(uint32_t)) {
-    uint32_t* spp = (uint32_t*)(sp + x);
-    // panic_print_hex(sp + x);
-    // panic_print_str(": ");
-    panicStack[depth].sp = sp + x;
-    for (int y = 0; y < per_line; y++) {
-      // panic_print_str("0x");
-      // panic_print_hex(spp[y]);
-      // panic_print_str(y == per_line - 1 ? "\r\n" : " ");
-      panicStack[depth].spp[y] = spp[y];
-    }
-
-    depth++;
-    if (depth >= MAX_PANIC_STACK_DEPTH) {
-      break;
-    }
-  }
-  panicCaptureMarker = PANIC_CAPTURE_MAGIC;
-
-  __real_panic_print_backtrace(frame, core);
-#endif
 }
 }
 
@@ -288,11 +181,9 @@ void begin() {
   if (!isRebootFromPanic()) {
     clearPanic();
   } else {
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
     // The saved per-core data remains available for the report below. A second
     // panic during this boot must start a fresh capture, even if SD writing fails.
     panicCoreCaptureCount = 0;
-#endif
     // Panic reboot: preserve logs and panic info, but clamp logHead in case the
     // panic occurred before begin() ever ran (e.g. in a static constructor).
     // If logHead was out of range, logMessages is also garbage — clear it so
@@ -334,14 +225,8 @@ void clearPanic() {
   for (size_t i = 0; i < MAX_PANIC_STACK_DEPTH; i++) {
     panicStack[i].sp = 0;
   }
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-  panicBacktraceDepth = 0;
-  panicRiscvRegisters.captured = 0;
-#endif
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
   resetXtensaPanicCapture();
   panicCoreCaptureCount = 0;
-#endif
   clearLastLogs();
   pauseLogRetention(false);
 }
@@ -365,27 +250,6 @@ std::string getPanicInfo(bool full) {
       snprintf(buffer, sizeof(buffer), "%08X", value);
       return std::string(buffer);
     };
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-    if (panicRiscvRegisters.captured == PANIC_CAPTURE_MAGIC) {
-      info += "\n\nDetected in task: ";
-      info += panicRiscvRegisters.taskName[0] ? panicRiscvRegisters.taskName : "(unavailable)";
-      info += "\nStack bounds (hardware guard): ";
-      if (panicRiscvRegisters.stackMin < panicRiscvRegisters.stackMax) {
-        info += "0x" + toHex(panicRiscvRegisters.stackMin) + " - 0x" + toHex(panicRiscvRegisters.stackMax);
-      } else {
-        info += "(unavailable)";
-      }
-      info += "\n\nRISC-V exception registers:\n";
-      info += "MEPC (faulting instruction): 0x" + toHex(panicRiscvRegisters.mepc);
-      info += "\nRA (caller): 0x" + toHex(panicRiscvRegisters.ra);
-      info += "\nSP (stack pointer): 0x" + toHex(panicRiscvRegisters.sp);
-      info += "\nS0/FP (frame pointer): 0x" + toHex(panicRiscvRegisters.fp);
-      info += "\nMCAUSE: 0x" + toHex(panicRiscvRegisters.mcause);
-      info += "\nMTVAL (fault address/value): 0x" + toHex(panicRiscvRegisters.mtval);
-      info += "\nMSTATUS: 0x" + toHex(panicRiscvRegisters.mstatus);
-    }
-#endif
-#if CONFIG_IDF_TARGET_ARCH_XTENSA
     if (panicPrimaryCore >= 0 && static_cast<size_t>(panicPrimaryCore) < MAX_PANIC_CORES) {
       info += "\nPrimary panic core: " + std::to_string(panicPrimaryCore);
     }
@@ -409,7 +273,6 @@ std::string getPanicInfo(bool full) {
         for (size_t i = 0; i < depth; ++i) info += "0x" + toHex(panicXtensaBacktrace[core][i]) + "\n";
       }
     }
-#endif
     if (panicStack[0].sp != 0) {
       info += "\n\nStack memory:\n";
       for (size_t i = 0; i < MAX_PANIC_STACK_DEPTH; i++) {
@@ -423,16 +286,6 @@ std::string getPanicInfo(bool full) {
         info += "\n";
       }
     }
-
-#if CONFIG_IDF_TARGET_ARCH_RISCV
-    const size_t backtraceDepth = panicBacktraceDepth <= MAX_PANIC_BACKTRACE_DEPTH ? panicBacktraceDepth : 0;
-    if (backtraceDepth > 0) {
-      info += "\nStack trace:\n";
-      for (size_t i = 0; i < backtraceDepth; i++) {
-        info += "0x" + toHex(panicBacktrace[i]) + "\n";
-      }
-    }
-#endif
 
     return info;
   }

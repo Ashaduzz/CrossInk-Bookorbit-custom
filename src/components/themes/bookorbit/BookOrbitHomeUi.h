@@ -209,7 +209,6 @@ class BookOrbitHomeUi final {
   void drawTopBar() const;
   void drawNavigation(int page) const;
   void drawRing(int stopIndex, bool state) const;
-  void registerTouchTargets() const;
   uint32_t framebufferHash() const;
 
   GfxRenderer& renderer;

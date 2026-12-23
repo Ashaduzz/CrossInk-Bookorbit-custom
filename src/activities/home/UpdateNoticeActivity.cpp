@@ -1,9 +1,5 @@
 #include "UpdateNoticeActivity.h"
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_SLEEP_UPDATE_CHECK
-
 #include <I18n.h>
 #include <Logging.h>
 
@@ -62,5 +58,3 @@ void UpdateNoticeActivity::loop() {
   // Closed without a choice (Back): the same as Later.
   later();
 }
-
-#endif  // CROSSINK_APP_SLEEP_UPDATE_CHECK

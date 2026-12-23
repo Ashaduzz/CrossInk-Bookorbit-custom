@@ -26,23 +26,15 @@ void NearbyStatsSyncActivity::onEnter() {
 void NearbyStatsSyncActivity::onExit() { Activity::onExit(); }
 
 void NearbyStatsSyncActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back))
-    exitViaBack();
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) exitViaBack();
 }
 
 void NearbyStatsSyncActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_NEARBY_STATS_SYNC), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_NEARBY_STATS_SYNC));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_NEARBY_STATS_SYNC));
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_NEARBY_STATS_SIMULATOR_UNAVAILABLE), true,
                             EpdFontFamily::BOLD);
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
@@ -104,18 +96,6 @@ constexpr uint32_t SYNC_TIMEOUT_MS = 12000;
 constexpr uint8_t BROADCAST_MAC[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 NearbyStatsSyncActivity* activeActivity = nullptr;
-
-TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  constexpr uint8_t buttonCount = 2;
-  constexpr int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
-  const Rect container{screen.x + metrics.contentSidePadding,
-                       screen.y + screen.height - metrics.verticalSpacing - totalHeight,
-                       std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
-  return TouchActionButtons::vertical(container, buttonCount);
-}
 
 std::string bytesToHex(const uint8_t* data, const size_t length) {
   static constexpr char hex[] = "0123456789abcdef";
@@ -206,30 +186,12 @@ void NearbyStatsSyncActivity::onExit() {
 void NearbyStatsSyncActivity::loop() {
   processEvents();
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     exitViaBack();
     return;
   }
 
   const bool canStartSync = state_ == State::READY || state_ == State::SYNCED || state_ == State::ERROR;
-  if (mappedInput.hasTouch() && canStartSync) {
-    const auto actions = touchActionLayout(renderer);
-    int touchedAction = -1;
-    const auto touch = mappedInput.rowTouch(touchedAction, actions.buttons[0].y,
-                                            TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
-                                            actions.count, actions.buttons[0].x,
-                                            actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
-    if (touch == MappedInputManager::RowTouch::Down) return;
-    if (touch == MappedInputManager::RowTouch::Tap) {
-      if (touchedAction == 0) {
-        startSync();
-      } else if (touchedAction == 1) {
-        exitViaBack();
-      }
-      return;
-    }
-  }
 
   if (mappedInput.wasPressed(MappedInputManager::Button::Confirm) && canStartSync) {
     startSync();
@@ -588,17 +550,11 @@ void NearbyStatsSyncActivity::setError(const std::string& error) {
 }
 
 void NearbyStatsSyncActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_NEARBY_STATS_SYNC), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_NEARBY_STATS_SYNC));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_NEARBY_STATS_SYNC));
 
   const int centerY = pageHeight / 2 - 20;
   std::string primary;
@@ -640,14 +596,8 @@ void NearbyStatsSyncActivity::render(RenderLock&&) {
 
   if (state_ == State::READY || state_ == State::SYNCED || state_ == State::ERROR) {
     renderReady(primary, detailPrimary, detailSecondary);
-    if (mappedInput.hasTouch()) {
-      const auto actions = touchActionLayout(renderer);
-      const char* actionLabels[] = {tr(STR_SYNC), tr(STR_CANCEL)};
-      TouchActionButtons::draw(renderer, actions, actionLabels, 0, -1, UI_10_FONT_ID);
-    } else {
-      const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SYNC), "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    }
+    const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SYNC), "", "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer(screenTransitionRefresh_.modeFor(static_cast<uint8_t>(state_)));
     return;
   }

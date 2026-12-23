@@ -154,17 +154,14 @@ std::string reusableCoverPathFor(const std::string& bookPath) {
   return {};
 }
 
-std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, ImageToneProfile toneProfile,
-                               bool* sourceBitmap) {
-  if (sourceBitmap) *sourceBitmap = false;
+std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, ImageToneProfile toneProfile) {
   std::string coverPath;
   if (FsHelpers::hasEpubExtension(bookPath)) {
     coverPath = Epub(bookPath, "/.crosspoint").getCoverBmpPath(cropped, toneProfile);
   } else if (FsHelpers::hasXtcExtension(bookPath)) {
-    if (sourceBitmap) *sourceBitmap = true;
     coverPath = Xtc(bookPath, "/.crosspoint").getCoverBmpPath();
   } else if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    coverPath = Txt(bookPath, "/.crosspoint").getCoverBmpPath(toneProfile, sourceBitmap);
+    coverPath = Txt(bookPath, "/.crosspoint").getCoverBmpPath(toneProfile);
   }
 
   return fileExists(coverPath) ? coverPath : std::string{};

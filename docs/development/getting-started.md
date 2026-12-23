@@ -14,7 +14,7 @@ This guide helps you build and run CrossInk locally.
 - Python 3.8+
 - `clang-format` 21+ in your `PATH` (CI uses clang-format 21)
 - USB-C cable
-- Xteink X4 or X3 device for hardware testing
+- Xteink X4 Classic for hardware testing
 
 If `./bin/clang-format-fix` fails with either of these errors, install clang-format 21:
 
@@ -49,8 +49,8 @@ The reported major version must be 21 or newer.
 ## Clone and initialize
 
 ```sh
-git clone --recursive https://github.com/uxjulia/CrossInk
-cd CrossInk
+git clone --recursive https://github.com/Ashaduzz/CrossInk-Bookorbit-custom
+cd CrossInk-Bookorbit-custom
 ```
 
 If you already cloned without submodules:
@@ -62,17 +62,11 @@ git submodule update --init --recursive
 ## Build
 
 ```sh
-pio run -e simulator -j1
-pio run -e default -j1
+pio run -e x4-classic-simulator -j1
+pio run -e x4-classic -j1
 ```
 
-Always select one environment and use `-j1`. EEGO A4 uses `eego_a4`
-for production builds and `eego_a4-debug` for development with serial logs.
-Both are included in PR build validation; stable and RC workflows publish
-`firmware-eego_a4-*.bin`. See [EEGO A4](./eego-a4-hardware.md) for flashing and
-hardware checks.
-
-S3 debug builds log errors and info by default. To include verbose debug logs,
+Always select one environment. `x4-classic-debug` logs errors and info by default. To include verbose debug logs,
 set `s3_debug_log_level = 2` under `[crossink]` in `platformio.local.ini`.
 
 ### Font download hosting
@@ -87,26 +81,20 @@ Use an HTTP or HTTPS URL ending in `/`. Firmware appends
 at the parent directory of those versioned folders. The catalog's `baseUrl`
 should also point at your own font files.
 
-For GitHub release and release-candidate builds, add `CROSSINK_FONT_BASE_URL`
-under **Settings → Secrets and variables → Actions → Variables**. For local
-builds, export the same environment variable before running PlatformIO.
+For local
+builds, export the environment variable before running PlatformIO.
 The separate `CROSSINK_ASSET_BASE_URL` setting controls language and hyphenation
 downloads.
 
 HTTP remains supported for public font hosting. HTTPS font downloads use the
-streaming wolfSSL transport already used by other network features, avoiding
-the esp_http_client path that has stalled on ESP32-C3 devices. Downloaded font
+streaming wolfSSL transport already used by other network features. Downloaded font
 files are validated by CRC before installation.
 
 ### Language and hyphenation download hosting
 
-The release workflows publish language and hyphenation packs to this fork's
-GitHub Pages site with `scripts/export_pages_language_assets.py`, which signs
-every catalog with the `ASSET_CATALOG_SIGNING_KEY` repository secret (a PEM
-P-256 private key). The firmware refuses an unsigned catalog: on the X3 and X4
-these downloads use the wolfSSL transport, which does not check certificates, so
-the signature, and the SHA-256 digests the catalog lists, are what authenticate
-them.
+The firmware downloads language and hyphenation packs from CrossInk-Bookorbit's
+GitHub Pages site and refuses a catalog that is not signed with its key.
+`scripts/export_pages_language_assets.py` builds and signs such a site.
 
 To serve packs from another host, build with `CROSSINK_ASSET_BASE_URL` set to
 that host and `CROSSINK_ASSET_CATALOG_KEY` set to the public half of your own
@@ -124,15 +112,15 @@ firmware would not trust.
 ## Flash
 
 ```sh
-pio run -e default --target upload
+pio run -e x4-classic --target upload
 ```
 
 ## Validation
 
 ```sh
 ./bin/clang-format-fix
-pio check -e default --fail-on-defect low --fail-on-defect medium --fail-on-defect high
-pio run -e default -j1
+pio check -e x4-classic --fail-on-defect low --fail-on-defect medium --fail-on-defect high
+pio run -e x4-classic -j1
 ```
 
 ## What to read next

@@ -1293,13 +1293,6 @@ HttpDownloader::DownloadError PluginCatalogActivity::downloadBook(const Item& it
   return HttpDownloader::OK;
 }
 
-// Sign-in and completion states precede the shared catalog input handling.
-void PluginCatalogActivity::onRowLongPress(const int index) {
-  if (state != State::PLUGIN_PICKER) return;
-  activeNav().selected = index;
-  confirmUninstallPlugin(index);
-}
-
 bool PluginCatalogActivity::handleButtons() {
   if (uninstallHoldHandled && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     uninstallHoldHandled = false;
@@ -1327,8 +1320,7 @@ bool PluginCatalogActivity::handleCustomInput() {
   if (pluginHubPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
 
   if (state == State::AUTH) {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       state = State::NO_TOKEN;
       requestUpdate();
       return true;
@@ -1339,12 +1331,9 @@ bool PluginCatalogActivity::handleCustomInput() {
 
   if (state == State::NO_TOKEN) {
     // Back first: a header back tap is also a screen tap, which means sign in here.
-    int tx = 0;
-    int ty = 0;
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       exitCatalog();
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(tx, ty)) {
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (!wifiConnected())
         launchWifiSelection();
       else
@@ -1354,10 +1343,8 @@ bool PluginCatalogActivity::handleCustomInput() {
   }
 
   if (state == State::DONE) {
-    int tx = 0;
-    int ty = 0;
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(tx, ty)) {
+        mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       // The just-finished download may have installed/updated a plugin; refresh
       // the install badges so the row no longer reads "Update".
       computeInstallStatus();

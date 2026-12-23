@@ -92,16 +92,7 @@ std::string Txt::findCoverImage() const {
   return "";
 }
 
-std::string Txt::getCoverBmpPath(ImageToneProfile toneProfile, bool* sourceBitmap) const {
-  if (sourceBitmap) *sourceBitmap = false;
-  if (toneProfile == ImageToneProfile::PiccoCover) {
-    // A copied sidecar still needs tone conversion. A JPEG-derived cache already has it.
-    auto sourcePath = piccoSourceCoverPath();
-    if (Storage.exists(sourcePath.c_str())) {
-      if (sourceBitmap) *sourceBitmap = true;
-      return sourcePath;
-    }
-  }
+std::string Txt::getCoverBmpPath(ImageToneProfile toneProfile) const {
   return cachePath + "/cover" + coverToneSuffix(toneProfile) + ".bmp";
 }
 
@@ -121,7 +112,6 @@ bool Txt::generateCoverBmp(ImageToneProfile toneProfile) const {
   setupCacheDir();
 
   if (FsHelpers::hasBmpExtension(coverImagePath)) {
-    if (toneProfile == ImageToneProfile::PiccoCover) destination = piccoSourceCoverPath();
     // Copy BMP file to cache
     HalFile src, dst;
     if (!Storage.openFileForRead("TXT", coverImagePath, src)) {

@@ -41,15 +41,6 @@ constexpr uint8_t BROADCAST_MAC[nearby::MAC_BYTES] = {0xff, 0xff, 0xff, 0xff, 0x
 constexpr uint8_t RESULT_OK = 0;
 constexpr uint8_t RESULT_FAILED = 1;
 constexpr uint8_t REJECT_USER = 1;
-TouchActionButtons::Layout touchActionLayout(const Rect& screen, const uint8_t count) {
-  constexpr int sideMargin = 24;
-  constexpr int bottomMargin = 12;
-  const int totalHeight =
-      TouchActionButtons::kDefaultHeight * count + TouchActionButtons::kDefaultGap * (count > 0 ? count - 1 : 0);
-  return TouchActionButtons::vertical(Rect{screen.x + sideMargin, screen.y + screen.height - bottomMargin - totalHeight,
-                                           std::max(1, screen.width - sideMargin * 2), totalHeight},
-                                      count);
-}
 
 bool sameMac(const std::array<uint8_t, nearby::MAC_BYTES>& lhs, const uint8_t* rhs) {
   return rhs && memcmp(lhs.data(), rhs, nearby::MAC_BYTES) == 0;
@@ -111,7 +102,6 @@ void NearbyBookTransferActivity::onEnter() {
   destinationFolder_ = SETTINGS.nearbyReceiveFolder[0] ? SETTINGS.nearbyReceiveFolder : "/";
   uiReady_ = false;
   applySharedUiTheme(app_, uiTarget_);
-  app_.on(ACTION_ROW, &NearbyBookTransferActivity::onRowEvent, this);
   app_.setScreen(&NearbyBookTransferActivity::menuScreen, this);
 
   if (mode_ == Mode::Receive) {
@@ -622,8 +612,7 @@ void NearbyBookTransferActivity::maybeRefreshProgress() {
 }
 
 bool NearbyBookTransferActivity::isMenuState() const {
-  return state_ == State::ChooseReceiveAction || state_ == State::DeviceList ||
-         (state_ == State::CollisionPrompt && !mappedInput.hasTouch());
+  return state_ == State::ChooseReceiveAction || state_ == State::DeviceList || (state_ == State::CollisionPrompt);
 }
 
 int NearbyBookTransferActivity::menuItemCount() const {
@@ -675,14 +664,6 @@ void NearbyBookTransferActivity::activateSelected() {
 
 void NearbyBookTransferActivity::menuScreen(UiApp::ScreenType& screen, void* user) {
   static_cast<NearbyBookTransferActivity*>(user)->buildMenuScreen(screen);
-}
-
-void NearbyBookTransferActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<NearbyBookTransferActivity*>(user);
-  if (!self->isMenuState() || event.value < 0 || event.value >= self->menuItemCount()) return;
-  self->selectedIndex_ = event.value;
-  self->app_.clearTapFlash();
-  self->activateSelected();
 }
 
 void NearbyBookTransferActivity::buildMenuScreen(UiApp::ScreenType& screen) {
@@ -738,8 +719,7 @@ void NearbyBookTransferActivity::loop() {
   processPackets();
   updateTimers();
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (state_ == State::OfferPrompt || state_ == State::CollisionPrompt) {
       const uint8_t reason = REJECT_USER;
       sendPacket(nearby::PacketType::Reject, peerMac_.data(), 0, &reason, 1);
@@ -748,47 +728,6 @@ void NearbyBookTransferActivity::loop() {
       exitAfterRadio();
     }
     return;
-  }
-
-  int tx = 0;
-  int ty = 0;
-  if (mappedInput.hasTouch() &&
-      (state_ == State::OfferPrompt || state_ == State::CollisionPrompt || state_ == State::Success) &&
-      mappedInput.wasScreenTouchDown(tx, ty)) {
-    const Rect safeArea = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    if (state_ == State::CollisionPrompt) {
-      const auto actions = touchActionLayout(safeArea, 3);
-      const int index = TouchActionButtons::indexAt(actions, tx, ty);
-      if (index >= 0) {
-        selectedIndex_ = index;
-        activateSelected();
-      }
-      return;
-    }
-    const uint8_t actionCount = state_ == State::Success && mode_ != Mode::Receive ? 1 : 2;
-    const auto actions = touchActionLayout(safeArea, actionCount);
-    const int action = TouchActionButtons::indexAt(actions, tx, ty);
-    if (action >= 0) {
-      if (actionCount == 2 && action == 1) {
-        if (state_ == State::Success) {
-          exitAfterRadio();
-        } else {
-          rejectOffer();
-        }
-      } else {
-        activateSelected();
-      }
-      return;
-    }
-  }
-
-  if (isMenuState() && uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app_.route(snap);
-      if (app_.invalidated()) requestUpdate();
-      if (event) return;
-    }
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
@@ -807,11 +746,7 @@ void NearbyBookTransferActivity::render(RenderLock&&) {
   const int height = safe.height;
   const int centerY = safe.y + safe.height / 2;
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_NEARBY_BOOK_TRANSFER), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_NEARBY_BOOK_TRANSFER));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_NEARBY_BOOK_TRANSFER));
 
   const Rect textArea{safe.x + metrics.contentSidePadding, safe.y, width - metrics.contentSidePadding * 2, height};
   auto centered = [this, centerY, textArea](const char* text, const int offset = 0, const int font = UI_10_FONT_ID) {
@@ -882,26 +817,10 @@ void NearbyBookTransferActivity::render(RenderLock&&) {
     confirm = tr(STR_OK);
   } else if (state_ == State::Error)
     confirm = tr(STR_OK);
-  const bool showNavigation = !mappedInput.hasTouch() && menuItemCount() > 1;
-  const bool showTouchCollisionActions = mappedInput.hasTouch() && state_ == State::CollisionPrompt;
-  const bool showTouchActions = mappedInput.hasTouch() && (state_ == State::OfferPrompt || state_ == State::Success);
-  if (showTouchCollisionActions) {
-    const Rect safeArea = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const auto actions = touchActionLayout(safeArea, 3);
-    const char* actionLabels[] = {tr(STR_REPLACE), tr(STR_KEEP_BOTH), tr(STR_CANCEL)};
-    TouchActionButtons::draw(renderer, actions, actionLabels, 0, -1, UI_10_FONT_ID);
-  } else if (showTouchActions) {
-    const Rect safeArea = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const bool hasBack = state_ == State::OfferPrompt || mode_ == Mode::Receive;
-    const uint8_t actionCount = hasBack ? 2 : 1;
-    const auto actions = touchActionLayout(safeArea, actionCount);
-    const char* actionLabels[] = {confirm, hasBack ? back : nullptr};
-    TouchActionButtons::draw(renderer, actions, actionLabels, 0, -1, UI_10_FONT_ID);
-  } else {
-    const auto labels = mappedInput.mapLabels(back, confirm, showNavigation ? tr(STR_DIR_UP) : "",
-                                              showNavigation ? tr(STR_DIR_DOWN) : "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  }
+  const bool showNavigation = menuItemCount() > 1;
+  const auto labels = mappedInput.mapLabels(back, confirm, showNavigation ? tr(STR_DIR_UP) : "",
+                                            showNavigation ? tr(STR_DIR_DOWN) : "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer(screenTransitionRefresh_.modeFor(static_cast<uint8_t>(state_)));
   if (drewReceivingScreen) receivingScreenDrawn_.store(true, std::memory_order_release);
 }

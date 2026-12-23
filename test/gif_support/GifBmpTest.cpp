@@ -73,7 +73,7 @@ class GifBmpTest : public ::testing::Test {
 };
 
 TEST_F(GifBmpTest, WritesCroppedAndFitCoverHeaders) {
-  for (auto profile : {ImageToneProfile::Legacy, ImageToneProfile::Even, ImageToneProfile::PiccoCover}) {
+  for (auto profile : {ImageToneProfile::Legacy, ImageToneProfile::Even}) {
     for (const bool crop : {false, true}) {
       Output out;
       ASSERT_TRUE(GifToBmpConverter::gifFileToBmpStream(file, out, crop, profile));

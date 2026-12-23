@@ -5,10 +5,6 @@
 #include <HalGPIO.h>
 #include <Logging.h>
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_INSTANT_WAKE
-
 #ifndef SIMULATOR
 #include <BoardConfig.h>
 #include <WiFi.h>
@@ -126,5 +122,3 @@ bool LightSleep::pressQualifies(const bool shortPressWakes, const uint16_t longH
   }
   return true;
 }
-
-#endif

@@ -44,7 +44,6 @@ class EpubReaderClippingListActivity final : public Activity {
   std::array<std::string, CLIPPING_WINDOW_SIZE> uiLabels;
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
   int getDetailTextWidth() const;
   int getDetailLinesPerPage() const;

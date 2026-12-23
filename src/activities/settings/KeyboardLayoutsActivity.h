@@ -36,6 +36,5 @@ class KeyboardLayoutsActivity final : public Activity {
   bool isLocked(uint8_t index) const;
   void toggleSelected();
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
 };

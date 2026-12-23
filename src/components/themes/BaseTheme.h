@@ -279,8 +279,6 @@ class BaseTheme {
   virtual void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                const char* btn4, bool allowInvertedText = false) const = 0;
   virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const = 0;
-  virtual int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const = 0;
-  virtual int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const = 0;
   // totalItemCount sizes the scroll indicator when the list is a loaded prefix of
   // a longer server-side listing (itemCount rows exist, totalItemCount are known
   // to exist). Rows are still drawn from the first itemCount entries only; -1
@@ -297,10 +295,6 @@ class BaseTheme {
                           bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const = 0;
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                              const char* rightLabel = nullptr) const = 0;
-  virtual void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                          bool selected) const = 0;
-  virtual bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                                 int& index) const = 0;
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<const char*(int index)>& buttonLabel,
                               const std::function<UIIcon(int index)>& rowIcon) const = 0;

@@ -1,17 +1,9 @@
 #pragma once
 
-#include <AppCapabilities.h>
 #include <I18n.h>
 
 #include <cstddef>
 #include <memory>
-
-#if CROSSINK_APP_CAP_TOUCH
-#include <FreeInkApp.h>
-#include <FreeInkUIGfxRenderer.h>
-
-#include <atomic>
-#endif
 
 #include "IntervalSelectionLayout.h"
 #include "MappedInputManager.h"
@@ -43,9 +35,8 @@ class IntervalSelectionActivity final : public Activity {
                                      bool readerActivity = false, bool allowPowerAsConfirm = false,
                                      bool ignoreInitialConfirmRelease = false, bool showPercentValue = false,
                                      StrId maxBoundaryLabelId = StrId::STR_NONE_OPT,
-                                     bool overrideDisabledReaderTouchscreen = false,
                                      bool showTouchHeaderBackButton = false, ValueFormatter valueFormatter = nullptr,
-                                     int tapStep = 0, bool useReaderSlider = false,
+                                     bool useReaderSlider = false,
                                      ReaderPreviewSetting readerPreviewSetting = ReaderPreviewSetting::None);
 
   void onEnter() override;
@@ -70,10 +61,8 @@ class IntervalSelectionActivity final : public Activity {
   bool ignoreBackRelease = false;
   bool ignorePowerRelease = false;
   bool showPercentValue;
-  bool overrideDisabledReaderTouchscreen;
   bool showTouchHeaderBackButton;
   ValueFormatter valueFormatter;
-  int tapStep;
   bool useReaderSlider;
   ReaderPreviewSetting readerPreviewSetting;
   std::unique_ptr<SampleReaderPreviewModel> previewModel;
@@ -81,33 +70,13 @@ class IntervalSelectionActivity final : public Activity {
   bool draggingBar = false;
   ButtonNavigator buttonNavigator;
 
-#if CROSSINK_APP_CAP_TOUCH
-  using UiApp = freeink::ui::FreeInkApp<8, 3>;
-  freeink::ui::GfxRendererTarget uiTarget;
-  UiApp app;
-  std::atomic<bool> uiReady{false};
-  bool sliderTapPending = false;
-  bool draggingSlider = false;
-
-  static constexpr freeink::ui::ActionId ACTION_SLIDER = 1;
-  static constexpr freeink::ui::ActionId ACTION_STEP = 2;
-
-  static void sliderScreen(UiApp::ScreenType& screen, void* user);
-  static void onSliderEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onStepEvent(const freeink::ui::ActionEvent& event, void* user);
-  void buildSliderScreen(UiApp::ScreenType& screen);
-  void formatEndpoint(int endpoint, char* buf, size_t len) const;
-#endif
   Rect pickerHeaderRect() const;
   Rect legacyBarRect() const;
   IntervalSelectionLayout legacyLayout() const;
-  bool usesReaderSlider() const;
   void formatValue(char* buf, size_t len) const;
 
   void adjustValue(int delta);
   int clampedValue(int candidate) const;
-  int tappedValue(int candidate) const;
-  bool usesTextTouchStepControls() const;
   void drawStepHintLine(int y, StrId labelId, int step);
   void renderReaderPreview(const Rect& area);
 };

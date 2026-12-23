@@ -87,8 +87,6 @@ class LyraTheme : public BaseTheme {
   // Component drawing methods
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                      const char* rightLabel = nullptr) const override;
-  int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const override;
-  int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const override;
   void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                 const std::function<std::string(int index)>& rowTitle,
                 const std::function<std::string(int index)>& rowSubtitle,

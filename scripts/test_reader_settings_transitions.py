@@ -89,6 +89,7 @@ struct Settings {
   bool shouldTrackReadingStats() const { return enabled; }
   uint32_t getReadingIdleTimeThresholdSeconds() const { return 300; }
 } SETTINGS;
+namespace ReadingDailyMinutes { inline void recordSession(uint32_t) {} }
 struct Stats {
   uint32_t totalReadingSeconds = 100, sessionCount = 1, totalSessions = 1;
   uint32_t spanSeconds = 0, savedSeconds = 0, completedBooks = 0, estimatedTimeLeftSeconds = 0;
@@ -215,7 +216,6 @@ struct ReaderState {
   uint32_t sessionReadingSeconds = 111;
   DailySession dailyReadingSession;
   Stats stats, globalStats;
-  uint32_t globalStatsResetRevisionAtPanelOpen = 0;
   int updates = 0;
   ReaderState() {
     stats.disk = &Stats::diskBook;
@@ -225,13 +225,9 @@ struct ReaderState {
   void requestUpdate() { ++updates; }
 };
 struct EpubReaderActivity : ReaderState {
-  uint32_t ttfRenderGenerationAtPanelOpen = 0;
-  bool pendingTtfRenderRelayout = false;
   void syncStatsTrackingState();
   void commitReadingStatsSession();
   void finalizeReadingStatsOnExit();
-  void onFrontlightPanelOpened();
-  void onFrontlightPanelClosed();
   bool currentPageReadingSecondsForStats(uint32_t&, const char*) const;
   void recordCurrentPageReadingTime(const char*, bool=false);
   void flushDeferredReadingStats(bool = true);
@@ -248,7 +244,6 @@ struct XtcReaderActivity : ReaderState {
   void commitReadingStats();
   void finalizeReadingStatsOnExit();
   void applyBookStatsEditsFromDisk();
-  void onFrontlightPanelClosed();
   bool currentPageReadingSecondsForStats(uint32_t&, const char*) const;
   void recordCurrentPageReadingTime(const char*, bool=false);
   void flushDeferredReadingStats(bool = true);
@@ -408,58 +403,6 @@ template <typename Reader> void checkExitAfterToggle() {
   assert(Stats::diskBook.totalReadingSeconds == 220 && Stats::diskGlobal.totalReadingSeconds == 220);
 }
 
-// The drawer stats screen saves a preview that already includes the pending
-// session. Closing the drawer must import edits only and keep live counters
-// unless drawer Settings reset global stats, then still commit the session once.
-template <typename Reader> void checkPanelReload(bool globalReset) {
-  SETTINGS.enabled = true;
-  resetDisk();
-  Reader reader;
-  reader.sessionReadingSeconds = 120;
-  reader.pageShownAtMs = 0;  // Opening the drawer paused the page timer.
-  reader.globalStats.totalReadingSeconds = 500;  // Unsaved live counter.
-  reader.globalStatsResetRevisionAtPanelOpen = Stats::localResetRevision();
-  Stats::diskBook = reader.stats;
-  Stats::diskBook.totalReadingSeconds = 220;  // Preview copy saved by BookStatsActivity.
-  Stats::diskBook.startDate.value = 5;
-  Stats::diskBook.isCompleted = true;
-  Stats::diskGlobal.totalReadingSeconds = 400;  // Older on-disk copy.
-  Stats::diskGlobal.completedBooks = 4;
-  if (globalReset) {
-    Stats::diskGlobal = Stats{};
-    Stats::diskGlobal.totalReadingSeconds = 0;
-    Stats::resetRevision++;
-  }
-  reader.onFrontlightPanelClosed();
-  assert(reader.stats.totalReadingSeconds == 100);
-  assert(reader.stats.startDate.value == 5 && reader.stats.isCompleted);
-  assert(reader.globalStats.totalReadingSeconds == (globalReset ? 0 : 500));
-  assert(reader.globalStats.completedBooks == (globalReset ? 0 : 4));
-  reader.finalizeReadingStatsOnExit();
-  assert(Stats::diskBook.totalReadingSeconds == 220 && Stats::diskBook.startDate.value == 5);
-  assert(Stats::diskGlobal.totalReadingSeconds == (globalReset ? 120 : 620));
-}
-
-// A failed toggle-off save must not lose the committed session when the drawer
-// later closes.
-template <typename Reader> void checkFailedSaveSurvivesReload(bool globalFailure) {
-  SETTINGS.enabled = true;
-  resetDisk();
-  Reader reader;
-  reader.stats.saveFails = !globalFailure;
-  reader.globalStats.saveFails = globalFailure;
-  reader.bookStatsEnabled = false;
-  reader.syncStatsTrackingState();
-  assert(reader.pendingStatsCommit && reader.stats.totalReadingSeconds == 220);
-  reader.globalStatsResetRevisionAtPanelOpen = Stats::localResetRevision();
-  reader.onFrontlightPanelClosed();
-  assert(reader.stats.totalReadingSeconds == 220 && reader.globalStats.totalReadingSeconds == 220);
-  reader.stats.saveFails = false;
-  reader.globalStats.saveFails = false;
-  reader.finalizeReadingStatsOnExit();
-  assert(Stats::diskBook.totalReadingSeconds == 220 && Stats::diskGlobal.totalReadingSeconds == 220);
-}
-
 void checkXtcStatsScreenReturn() {
   SETTINGS.enabled = true;
   resetDisk();
@@ -494,35 +437,6 @@ void checkTtfOptionsExit() {
   }
 }
 
-void checkTtfReloadDetection() {
-  EpubReaderActivity reader;
-  sdFontSystem.generation = 7;
-  reader.onFrontlightPanelOpened();
-  reader.onFrontlightPanelClosed();
-  assert(!reader.pendingTtfRenderRelayout);
-  reader.onFrontlightPanelOpened();
-  sdFontSystem.generation++;  // Reloaded while the drawer was open, result lost.
-  reader.onFrontlightPanelClosed();
-  assert(reader.pendingTtfRenderRelayout);
-}
-
-// The panel-open snapshot must track earlier resets so a later drawer session
-// without a reset keeps live counters.
-void checkEpubResetSnapshot() {
-  resetDisk();
-  Stats::resetRevision = 3;  // A reset happened earlier this boot.
-  EpubReaderActivity reader;
-  reader.globalStats.totalReadingSeconds = 500;
-  Stats::diskGlobal.totalReadingSeconds = 400;
-  reader.onFrontlightPanelOpened();
-  reader.onFrontlightPanelClosed();
-  assert(reader.globalStats.totalReadingSeconds == 500);
-  reader.onFrontlightPanelOpened();
-  Stats::resetRevision++;
-  reader.onFrontlightPanelClosed();
-  assert(reader.globalStats.totalReadingSeconds == 400);
-}
-
 int main(int argc, char**) {
   if (argc > 1) {
     for (bool changed : {false, true}) {
@@ -533,7 +447,6 @@ int main(int argc, char**) {
       assert(settings.finished && result.activeFamilyChanged == changed);
     }
     checkTtfOptionsExit();
-    checkTtfReloadDetection();
   } else {
     for (bool global : {false, true}) {
       checkStats<EpubReaderActivity>(global);
@@ -547,17 +460,8 @@ int main(int argc, char**) {
     checkDailyRecordFailure<XtcReaderActivity>();
     checkExitAfterToggle<EpubReaderActivity>();
     checkExitAfterToggle<XtcReaderActivity>();
-    for (bool reset : {false, true}) {
-      checkPanelReload<EpubReaderActivity>(reset);
-      checkPanelReload<XtcReaderActivity>(reset);
-    }
-    for (bool globalFailure : {false, true}) {
-      checkFailedSaveSurvivesReload<EpubReaderActivity>(globalFailure);
-      checkFailedSaveSurvivesReload<XtcReaderActivity>(globalFailure);
-    }
     checkXtcStatsScreenReturn();
     checkXtcChapterFailureStats();
-    checkEpubResetSnapshot();
   }
 }
 '''
@@ -572,7 +476,6 @@ def main():
     session = "src/activities/reader/ReadingSessionStats.cpp"
     methods += method(session, "void commitReadingSession(")
     methods += method(session, "void importBookStatsEdits(")
-    methods += method(session, "void refreshGlobalStatsAfterOverlay(")
     methods += method("src/activities/reader/ReadingStatsUtils.cpp", "bool readingStatsIntervalSeconds(")
     for reader in ("EpubReaderActivity", "XtcReaderActivity"):
         path = f"src/activities/reader/{reader}.cpp"
@@ -581,8 +484,7 @@ def main():
                              ("recordCurrentPageReadingTime", "void"),
                              ("flushDeferredReadingStats", "void"),
                              ("startDailyReadingInterval", "void"),
-                             ("finalizeReadingStatsOnExit", "void"),
-                             ("onFrontlightPanelClosed", "void")):
+                             ("finalizeReadingStatsOnExit", "void")):
             methods += method(path, f"{result} {reader}::{name}(")
         if reader == "XtcReaderActivity":
             for name in ("openChapterSelection", "pauseReadingStatsTimer", "resumeReadingStatsTimer"):
@@ -591,7 +493,6 @@ def main():
             methods += method(path, f"void {reader}::applyBookStatsEditsFromDisk()")
         else:
             methods += method(path, "void EpubReaderActivity::commitReadingStatsSession()")
-            methods += method(path, "void EpubReaderActivity::onFrontlightPanelOpened()")
     with tempfile.TemporaryDirectory(prefix="crossink-reader-transitions-") as directory:
         source = Path(directory) / "transitions.cpp"
         binary = Path(directory) / "transitions"
@@ -600,7 +501,7 @@ def main():
                         str(source), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
         subprocess.run([str(binary), "fonts"], check=True)
-    print("PASS: font results and reload detection; stats toggles, daily intervals, exit ordering, drawer reloads, and failed saves")
+    print("PASS: font results and reload detection; stats toggles, daily intervals, exit ordering, and failed saves")
 
 
 if __name__ == "__main__":

@@ -3,11 +3,12 @@
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <KOReaderDocumentId.h>
+#include <Logging.h>
 
 #include <algorithm>
 #include <iterator>
 
-#include "AppCapabilities.h"
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
 #include "ReaderUtils.h"
@@ -19,11 +20,6 @@
 #include "util/ButtonNavigator.h"
 #include "util/NextBookFinder.h"
 #include "util/SeriesNextFinder.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
-#include <KOReaderDocumentId.h>
-#include <Logging.h>
-#endif
 
 namespace fui = freeink::ui;
 
@@ -100,7 +96,6 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
       seriesRow = SeriesRow::Download;
     }
   }
-#if CROSSINK_APP_BOOK_RATINGS
   // A book BookOrbit can know: its rating follows its content hash, wherever the file goes.
   if (FsHelpers::hasEpubExtension(currentBookPath) && BOOKORBIT_STORE.hasCredentials()) {
     bookHash = KOReaderDocumentId::calculate(currentBookPath);
@@ -117,7 +112,6 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
       LOG_INF("EOB", "Rate this book: %s stars on the card", BookRatings::formatStars(saved, text, sizeof(text)));
     }
   }
-#endif
   selector.store(0, std::memory_order_relaxed);
   if (!names.empty() || seriesRow != SeriesRow::None || ratingShown) {
     rowLabels.reserve(names.size() + 2);
@@ -140,7 +134,6 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
 
     // One-time app setup on the render task, before the first render/route.
     applySharedUiTheme(app, uiTarget);
-    app.on(ACTION_ROW, &EndOfBookOptions::onRowEvent, this);
     app.setScreen(&EndOfBookOptions::listScreen, this);
   }
   // Release-publish so the main task, which gates all access on isLoaded, never
@@ -197,7 +190,6 @@ bool EndOfBookOptions::keepingRating() const {
 }
 
 void EndOfBookOptions::saveStars() {
-#if CROSSINK_APP_BOOK_RATINGS
   askKeep.store(false, std::memory_order_relaxed);
   if (keepingRating()) {
     // The rating it already had: kept as it is, nothing to send.
@@ -214,7 +206,6 @@ void EndOfBookOptions::saveStars() {
     savedValue.store(picked, std::memory_order_relaxed);
     ratingKept.store(false, std::memory_order_relaxed);
   }
-#endif
 }
 
 void EndOfBookOptions::drawStarRow(GfxRenderer& renderer, const Layout& at) const {
@@ -290,49 +281,7 @@ EndOfBookOptions::Action EndOfBookOptions::rowAction(const size_t row, std::stri
   return Action::GoHome;  // the "Home" row
 }
 
-void EndOfBookOptions::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<EndOfBookOptions*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->rowCount)) return;
-  self->selector.store(event.value, std::memory_order_relaxed);
-  // The tapped row leaves this screen (open book or home); a lingering flash
-  // would gray an unrelated element on the next render.
-  self->app.clearTapFlash();
-}
-
 EndOfBookOptions::Action EndOfBookOptions::handleMenuInput(const MappedInputManager& input, std::string* openPath) {
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and consume the dispatched row from the returned event.
-  if (uiReady.load(std::memory_order_acquire)) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(input);
-    if (ratingShown && snap.touchReleased) {
-      // A tap on a star rates the book at once: its left half gives half that star.
-      const Layout at = layout();
-      const int size = starSize();
-      const int gap = size / 3;
-      const int left = starsLeft();
-      if (snap.touchY >= at.starsY && snap.touchY < at.starsY + size && snap.touchX >= left) {
-        const int star = (snap.touchX - left) / (size + gap);
-        const int within = (snap.touchX - left) % (size + gap);
-        if (star < STAR_COUNT && within < size) {
-          selector.store(-1, std::memory_order_relaxed);
-          const int part = within * 2 < size ? BookRatings::STEP_QUARTERS : QUARTERS_PER_STAR;
-          quarters.store(static_cast<uint8_t>(star * QUARTERS_PER_STAR + part), std::memory_order_relaxed);
-          saveStars();
-          return Action::Redraw;
-        }
-      }
-    }
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (event.action == ACTION_ROW && event.value >= 0 && event.value < static_cast<int16_t>(rowCount)) {
-        return rowAction(static_cast<size_t>(event.value), openPath);
-      }
-      if (app.invalidated()) {
-        return Action::Redraw;
-      }
-    }
-  }
-
   const int selectedIndex = selector.load(std::memory_order_relaxed);
   if (ratingShown && selectedIndex < 0) {
     // The star row: Left and Right pick half a star at a time (held, a whole star), Confirm

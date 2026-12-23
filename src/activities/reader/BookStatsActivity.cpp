@@ -402,20 +402,6 @@ bool BookStatsActivity::showPreviousStatsPage() {
   return false;
 }
 
-bool BookStatsActivity::selectEditFieldFromTouchTarget(const int touchTarget) {
-  if (touchTarget < BookStatsTouchTarget::DateFieldBase ||
-      touchTarget >= BookStatsTouchTarget::DateFieldBase + BookStatsTouchTarget::DateFieldCount) {
-    return false;
-  }
-
-  const int newEditField = touchTarget - BookStatsTouchTarget::DateFieldBase;
-  if (selectedEditField != newEditField) {
-    selectedEditField = newEditField;
-    requestUpdate();
-  }
-  return true;
-}
-
 bool BookStatsActivity::canSyncReadingStats() const { return ReadingSyncUpload::canSyncReadingStats(); }
 
 void BookStatsActivity::startSyncReadingStats() {
@@ -460,22 +446,6 @@ void BookStatsActivity::loop() {
     return;
   }
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::compactHeaderRect(renderer))) {
-    if (page == Page::EditDates) {
-      finishDateEditing(true);
-    } else {
-      exitStatsActivity();
-    }
-    return;
-  }
-  int syncTarget = -1;
-  const bool syncPage = (usesNoRtcSingleScreenLayout() && page != Page::Year) || page == Page::ThisDevice;
-  if (syncPage && canSyncReadingStats() && mappedInput.wasItemTapped(syncTarget) &&
-      syncTarget == BookStatsTouchTarget::SyncAll) {
-    startSyncReadingStats();
-    return;
-  }
-
   if (usesNoRtcSingleScreenLayout()) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       mappedInput.suppressNextBackRelease();
@@ -512,32 +482,6 @@ void BookStatsActivity::loop() {
                                   mappedInput.wasPressed(MappedInputManager::Button::Right);
 
   if (page == Page::EditDates) {
-    int touchedTarget = -1;
-    if (mappedInput.wasItemTouchedDown(touchedTarget) && selectEditFieldFromTouchTarget(touchedTarget)) {
-      return;
-    }
-    int tappedTarget = -1;
-    if (mappedInput.wasItemTapped(tappedTarget)) {
-      if (selectEditFieldFromTouchTarget(tappedTarget)) {
-        return;
-      }
-      if (tappedTarget == BookStatsTouchTarget::DateAdjustUp) {
-        adjustSelectedDateField(1);
-        return;
-      }
-      if (tappedTarget == BookStatsTouchTarget::DateAdjustDown) {
-        adjustSelectedDateField(-1);
-        return;
-      }
-      if (tappedTarget == BookStatsTouchTarget::DateSave) {
-        finishDateEditing(true);
-        return;
-      }
-      if (tappedTarget == BookStatsTouchTarget::DateCancel) {
-        finishDateEditing(false);
-        return;
-      }
-    }
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       finishDateEditing(true);
       return;
@@ -580,24 +524,7 @@ void BookStatsActivity::loop() {
     return;
   }
 
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Left && showNextStatsPage()) {
-    return;
-  }
-  if (swipe == MappedInputManager::SwipeDir::Right) {
-    if (!showPreviousStatsPage()) {
-      exitStatsActivity();
-    }
-    return;
-  }
-
   if (page == Page::PerBook) {
-    int touchedTarget = -1;
-    if (hasEditableBook() && mappedInput.wasItemTapped(touchedTarget) &&
-        touchedTarget == BookStatsTouchTarget::StartedDaysStat) {
-      beginDateEditing();
-      return;
-    }
     if (hasEditableBook() && upOrLeftPressed) {
       beginDateEditing();
       return;

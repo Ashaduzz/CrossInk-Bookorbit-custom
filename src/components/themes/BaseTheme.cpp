@@ -1,9 +1,5 @@
 #include "BaseTheme.h"
 
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-#include "util/BatteryDiagnosticLog.h"
-#endif
-
 #include <Bitmap.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
@@ -22,15 +18,12 @@
 #include <cstdio>
 #include <string>
 
-#include "AppCapabilities.h"
 #include "CrossPointSettings.h"
-#include "DeviceCapabilities.h"
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
 #include "components/HeaderDate.h"
 #include "components/TouchActionButtons.h"
-#include "components/TouchRegistry.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -86,7 +79,6 @@ void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t
   }
 }
 
-#if CROSSINK_APP_HOME_WIFI
 namespace {
 // Wi-Fi at Home's status-bar icon: two arcs over a dot, one row per entry, bit 14 leftmost.
 constexpr int WIFI_ICON_WIDTH = 15;
@@ -103,7 +95,6 @@ void drawWifiIcon(const GfxRenderer& renderer, const int x, const int y, const b
   }
 }
 }  // namespace
-#endif
 
 void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const uint16_t percentage,
                                 const bool showPercentage, const bool foregroundBlack, const int fontId) const {
@@ -384,10 +375,6 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
       snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(batteryPercentage));
       const bool showPercent = batteryPercent && allowedWidth >= metrics.batteryWidth + batteryPercentSpacing +
                                                                      renderer.getTextWidth(fontId, percent);
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      if (showPercent && !content.previewClock)
-        BatteryDiagnosticLog::noteDisplayPercent(batteryPercentage, textY + renderer.getLineHeight(fontId));
-#endif
       if (top && alignRight) {
         drawBatteryRight(
             renderer, Rect{x + allowedWidth - metrics.batteryWidth, textY, metrics.batteryWidth, metrics.batteryHeight},
@@ -409,13 +396,8 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
       width = renderer.getTextWidth(fontId, value);
     }
     renderer.drawText(fontId, x + (alignRight ? allowedWidth - width : 0), textY, value, foregroundBlack);
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-    if (item == ReaderStatusBarItem::Battery && clipped.empty() && !content.previewClock)
-      BatteryDiagnosticLog::noteDisplayPercent(batteryPercentage, textY + renderer.getLineHeight(fontId));
-#endif
   };
 
-#if CROSSINK_APP_HOME_WIFI
   // Wi-Fi at Home's icon rides just left of the battery on the screens outside a book.
   const bool wifiIcon = content.outsideReader && HomeWifi::isConnected();
   constexpr int wifiSlotWidth = WIFI_ICON_WIDTH + WIFI_ICON_GAP;
@@ -438,10 +420,6 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     drawWifiIcon(renderer, groupX, iconY, foregroundBlack);
     drawPlainItem(item, groupX + wifiSlotWidth, batteryWidth, alignRight);
   };
-#else
-  const auto& measureItem = measurePlainItem;
-  const auto& drawItem = drawPlainItem;
-#endif
 
   constexpr int itemGap = 8;
   int leftEdge =
@@ -598,12 +576,7 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   const EpdFontFamily::Style optionStyle =
       metrics.optionPopupOptionFontBold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
 
-#if CROSSINK_APP_CAP_TOUCH
-  const bool touchActionStyle = gpio.hasTouch() && primaryOptionIndex >= 0 && options.size() == 2;
-  const int itemSpacing = touchActionStyle ? TouchActionButtons::kDefaultGap : metrics.optionPopupItemSpacing;
-#else
   const int itemSpacing = metrics.optionPopupItemSpacing;
-#endif
   const int innerPadding = metrics.optionPopupInnerPadding;
   const int selectionHPadding = metrics.optionPopupSelectionHPadding;
   const int selectionVPadding = metrics.optionPopupSelectionVPadding;
@@ -613,12 +586,7 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   const bool hasNote = noteLabel && noteBody;
   const int noteLineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const int noteHeight = hasNote ? noteLineHeight * 2 + metrics.optionPopupTitleGap : 0;
-#if CROSSINK_APP_CAP_TOUCH
-  const int rowHeight =
-      touchActionStyle ? TouchActionButtons::kDefaultHeight : optionLineHeight + selectionVPadding * 2;
-#else
   const int rowHeight = optionLineHeight + selectionVPadding * 2;
-#endif
 
   int maxTextWidth = renderer.getTextWidth(UI_12_FONT_ID, title, EpdFontFamily::BOLD);
   for (size_t i = 0; i < options.size(); ++i) {
@@ -775,17 +743,6 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
     renderer.fillRect(scrollBarX - metrics.scrollBarWidth, scrollBarY, metrics.scrollBarWidth, scrollBarHeight, true);
   }
 
-#if CROSSINK_APP_CAP_TOUCH
-  if (touchActionStyle && visibleCount == 2) {
-    const auto actionLayout = TouchActionButtons::vertical(Rect{itemRectX, y, itemRectW, listHeight},
-                                                           static_cast<uint8_t>(visibleCount), rowHeight, itemSpacing);
-    const int primaryOffset = primaryOptionIndex - visibleStart;
-    const int secondaryOffset = primaryOffset == 0 ? 1 : 0;
-    const char* labels[] = {options[visibleStart + primaryOffset], options[visibleStart + secondaryOffset]};
-    const int selectedVisualIndex = safeSelectedIndex == primaryOptionIndex ? 0 : 1;
-    TouchActionButtons::draw(renderer, actionLayout, labels, 0, saveFocused ? -1 : selectedVisualIndex, optionFontId);
-  } else
-#endif
   {
     for (int visibleIndex = 0; visibleIndex < visibleCount; visibleIndex++) {
       const int optionIndex = visibleStart + visibleIndex;
@@ -833,31 +790,14 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
 
   if (showConfirmationFooter) {
     const int footerY = dialogY + dialogH - footerHeight;
-#if CROSSINK_APP_CAP_TOUCH
-    const char* leftLabel = cancelLabel ? cancelLabel : "";
-#endif
     const char* rightLabel = saveLabel ? saveLabel : "";
     // Button devices already map Back to cancel, so the on-screen action can
     // use the full footer width for Save.
     renderer.drawLine(dialogX, footerY, dialogX + dialogW, footerY, true);
     const int labelY = footerY + (footerHeight - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
-#if CROSSINK_APP_CAP_TOUCH
-    if (gpio.hasTouch()) {
-      const int dividerX = dialogX + dialogW / 2;
-      renderer.drawLine(dividerX, footerY, dividerX, dialogY + dialogH, true);
-      if (saveFocused) renderer.fillRect(dividerX, footerY + 1, dialogX + dialogW - dividerX, footerHeight - 1, true);
-      renderer.drawText(UI_12_FONT_ID, dialogX + (dialogW / 2 - renderer.getTextWidth(UI_12_FONT_ID, leftLabel)) / 2,
-                        labelY, leftLabel, true, EpdFontFamily::REGULAR);
-      renderer.drawText(UI_12_FONT_ID, dividerX + (dialogW / 2 - renderer.getTextWidth(UI_12_FONT_ID, rightLabel)) / 2,
-                        labelY, rightLabel, !saveFocused, EpdFontFamily::BOLD);
-    } else {
-#endif
-      if (saveFocused) renderer.fillRect(dialogX, footerY + 1, dialogW, footerHeight - 1, true);
-      renderer.drawText(UI_12_FONT_ID, dialogX + (dialogW - renderer.getTextWidth(UI_12_FONT_ID, rightLabel)) / 2,
-                        labelY, rightLabel, !saveFocused, EpdFontFamily::BOLD);
-#if CROSSINK_APP_CAP_TOUCH
-    }
-#endif
+    if (saveFocused) renderer.fillRect(dialogX, footerY + 1, dialogW, footerHeight - 1, true);
+    renderer.drawText(UI_12_FONT_ID, dialogX + (dialogW - renderer.getTextWidth(UI_12_FONT_ID, rightLabel)) / 2, labelY,
+                      rightLabel, !saveFocused, EpdFontFamily::BOLD);
   }
 }
 

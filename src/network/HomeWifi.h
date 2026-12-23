@@ -1,9 +1,5 @@
 #pragma once
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_HOME_WIFI
-
 #include <string>
 
 class Activity;
@@ -48,5 +44,3 @@ bool isConnected();
 bool keepsDeviceAwake();
 
 }  // namespace HomeWifi
-
-#endif

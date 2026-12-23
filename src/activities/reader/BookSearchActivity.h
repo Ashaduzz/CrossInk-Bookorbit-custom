@@ -72,6 +72,5 @@ class BookSearchActivity final : public Activity {
 
   static void provideRow(void* user, uint16_t index, freeink::ui::ListItem& item);
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
 };

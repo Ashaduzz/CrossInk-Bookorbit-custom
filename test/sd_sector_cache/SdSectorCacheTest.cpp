@@ -12,7 +12,7 @@ namespace {
 constexpr size_t SECTOR = SdSectorCache::SECTOR_BYTES;
 constexpr uint32_t LINE = SdSectorCache::LINE_SECTORS;
 
-// A card in memory, used through the cache the way the patched SdSpiCard uses it.
+// A card in memory, used through the cache the way the block device in SdSectorCacheHooks.cpp uses it.
 class CachedCard {
  public:
   explicit CachedCard(const uint32_t sectors, const uint32_t lines = 16)

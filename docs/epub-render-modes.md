@@ -46,8 +46,7 @@ start it in a lighter mode.
 
 Before opening the book:
 
-1. Long-press the EPUB in **Browse Files** or **Library** (touch and hold on a
-   touchscreen).
+1. Long-press the EPUB in **Browse Files** or **Library**.
 2. Choose **EPUB Render Mode**.
 3. Pick a mode.
 

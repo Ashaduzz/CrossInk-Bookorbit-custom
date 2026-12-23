@@ -42,7 +42,6 @@ bool BookReadingStats::save(const std::string&)const {
 bool GlobalReadingStats::save()const {storage();savedGlobal=*this;return true;}
 bool GlobalReadingStats::loadForUpload(GlobalReadingStats& s){s=savedGlobal;return true;}
 GlobalReadingStats GlobalReadingStats::load(){return savedGlobal;}
-uint32_t GlobalReadingStats::localResetRevision(){return 0;}
 struct IntervalSink {
   ReadingStatsDateTime begin, lastEnd;
   uint8_t offset=255,lastOffset=255;
@@ -208,19 +207,16 @@ INPUT_FIXTURE = r'''
 #include <cassert>
 #include <cstddef>
 struct Gpio {
-  bool pending=false,pressed=false,released=false,touchEdge=false,touchHeld=false;
+  bool pending=false,pressed=false,released=false;
   bool hasPendingButtonInput()const{return pending;}
   bool wasAnyPressed()const{return pressed;}
   bool wasAnyReleased()const{return released;}
-  bool wasTouchActivity()const{return touchEdge;}
-  bool isTouchHeldAt(float&,float&)const{return touchHeld;}
 };
 struct MappedInputManager {
   static constexpr size_t BUTTON_COUNT=9;
   enum class Button {Back};
   Gpio gpio;
   std::array<bool,BUTTON_COUNT> held{},injectedReleases{},simulatorPressed{},simulatorReleased{};
-  struct {bool pressed=false,pressedThisFrame=false,releasedThisFrame=false,longPressFired=false;} simulatorTouch;
   bool isPhysicalPressed(Button b)const{return held[size_t(b)];}
   bool wasAnyPressed()const{assert(false && "peek must not route mapped input");return false;}
   bool wasAnyReleased()const{assert(false && "peek must not consume tap suppression");return false;}
@@ -237,16 +233,6 @@ int main(){
   m.gpio.pending=true;assert(m.hasPendingActivity());m.gpio.pending=false;
 #else
   m.simulatorReleased[2]=true;assert(m.hasPendingActivity());m.simulatorReleased[2]=false;
-#if CROSSINK_APP_CAP_TOUCH
-  m.simulatorTouch.releasedThisFrame=true;m.simulatorTouch.longPressFired=true;
-  assert(m.hasPendingActivity());assert(m.hasPendingActivity());
-  assert(m.simulatorTouch.releasedThisFrame && m.simulatorTouch.longPressFired);
-  m.simulatorTouch.releasedThisFrame=false;
-#endif
-#endif
-#if CROSSINK_APP_CAP_TOUCH
-  m.gpio.touchEdge=true;assert(m.hasPendingActivity());m.gpio.touchEdge=false;
-  m.gpio.touchHeld=true;assert(m.hasPendingActivity());m.gpio.touchHeld=false;
 #endif
   assert(!m.hasPendingActivity());
 }
@@ -256,10 +242,8 @@ peek = method((ROOT / 'src/MappedInputManager.cpp').read_text(),
 with tempfile.TemporaryDirectory(prefix='reader-input-peek-') as tmp:
     cpp = Path(tmp) / 'test.cpp'
     cpp.write_text(INPUT_FIXTURE + peek + INPUT_TEST)
-    for touch in (0, 1):
-        for sim in (False, True):
-            exe = Path(tmp) / f'test-{touch}-{sim}'
-            subprocess.run(['c++', '-std=c++20', f'-DCROSSINK_APP_CAP_TOUCH={touch}',
-                            *(['-DSIMULATOR'] if sim else []), str(cpp), '-o', str(exe)], check=True)
-            subprocess.run([str(exe)], check=True)
-print('Input readiness peek: four non-consuming configurations passed')
+    for sim in (False, True):
+        exe = Path(tmp) / f'test-{sim}'
+        subprocess.run(['c++', '-std=c++20', *(['-DSIMULATOR'] if sim else []), str(cpp), '-o', str(exe)], check=True)
+        subprocess.run([str(exe)], check=True)
+print('Input readiness peek: two non-consuming configurations passed')

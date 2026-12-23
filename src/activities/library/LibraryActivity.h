@@ -8,19 +8,14 @@
 #include <memory>
 #include <string>
 
-#include "AppCapabilities.h"
 #include "LibraryInputBuffer.h"
 #include "RecentBadgeWork.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "activities/home/FinishedBookCache.h"
 #include "components/OptionPopup.h"
-#include "components/SwipeDeleteRow.h"
-#include "util/ButtonNavigator.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
 #include "network/BookRatings.h"
-#endif
+#include "util/ButtonNavigator.h"
 
 class LibraryActivity final : public Activity {
  public:
@@ -31,7 +26,6 @@ class LibraryActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  void onFrontlightPanelClosed() override;
   bool blocksGlobalInput() const override { return actionPopup.isActive(); }
 
 #ifdef SIMULATOR
@@ -39,14 +33,6 @@ class LibraryActivity final : public Activity {
   int simulatorSelection() const { return selection; }
   int simulatorRowCount() const { return rowCount(); }
   int simulatorTopIndex() const { return topIndex; }
-  const std::string& simulatorQuery() const { return query; }
-  uint8_t simulatorSort() const { return static_cast<uint8_t>(sort); }
-  bool simulatorDescending() const { return descending; }
-  void simulatorSelectRow(int row) {
-    selection = CONTROL_COUNT + row;
-    reloadAfterBookAction();
-  }
-  void simulatorOpenContextMenu() { showBookActionMenu(selection - CONTROL_COUNT); }
   bool simulatorReadBook(int row, RecentBook& book) { return readBook(row, book); }
   void simulatorSetView(uint8_t method, bool reverse, const std::string& search = "") {
     sort = static_cast<Sort>(method);
@@ -65,7 +51,6 @@ class LibraryActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<32, 4>;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
-  SwipeDeleteRow swipeDelete;
   ButtonNavigator buttonNavigator;
   freeink::ui::ListNav listNav;
   OptionPopup actionPopup;
@@ -98,11 +83,6 @@ class LibraryActivity final : public Activity {
   // These fields belong only to the input task, including during rendering.
   LibraryInputBuffer pendingInput;
   bool inputOverflow = false;
-  bool touchTracking = false;
-  int touchStartX = 0;
-  int touchStartY = 0;
-  int touchLastX = 0;
-  int touchLastY = 0;
   bool scanFailed = false;
   StrId scanFailureText = StrId::STR_LIBRARY_SCAN_FAILED;
   bool filterFailed = false;
@@ -139,14 +119,12 @@ class LibraryActivity final : public Activity {
   std::string subtitleScratch;
   // Finished state for recently drawn rows, keyed by a path hash so sort,
   // filter and search changes cannot mislabel a row. Index rows use the stored
-  // path hash, so cache hits do not read the full path. Any dialog or the
-  // frontlight panel clears it because they can change a book's status.
+  // path hash, so cache hits do not read the full path. Any dialog
+  // clears it because it can change a book's status.
   FinishedBookCache finishedCache;
-#if CROSSINK_APP_BOOK_RATINGS
   // Every rated book's stars, read once on entry and after Rate Book: drawn in the rows'
   // value slot.
   BookRatings::ListStars listStars;
-#endif
   // The row's five stars, filled to its rating (empty when it is not rated yet), or nullptr
   // for a book that cannot be rated (not an EPUB) or a build without ratings.
   const freeink::ui::BitmapRef* starsForRow(int row);
@@ -156,9 +134,6 @@ class LibraryActivity final : public Activity {
   void resolveRecentBadgeWhileIdle();
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onDeleteEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onControlEvent(const freeink::ui::ActionEvent& event, void* user);
   static void provideRow(void* user, uint16_t row, freeink::ui::ListItem& item);
   void buildListScreen(UiApp::ScreenType& screen);
   void buildGrid(UiApp::ScreenType& screen);
@@ -178,12 +153,11 @@ class LibraryActivity final : public Activity {
   bool metadataGroupForRow(int row, std::string& out);
   bool hasActiveFilter() const;
   void latchInput();
-  void queueInput(LibraryInputBuffer::Type type, int x = -1, int y = -1);
+  void queueInput(LibraryInputBuffer::Type type);
   void handleInput(const LibraryInputBuffer::Event& input);
   void refreshIndexIfNeeded(bool showScanning = false);
   bool rebuildIndex(bool showScanning);
   void drawScanScreen(const char* message) const;
-  bool scanTouchEnabled() const;
   static bool scanCancelRequested(void* context);
   static void onScanProgress(void* context, const library::BuildProgress& progress);
   void readRecentBook(size_t historyRow, RecentBook& book) const;

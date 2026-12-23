@@ -53,15 +53,6 @@ void importBookStatsEdits(BookReadingStats& live, const BookReadingStats& disk) 
   live.finishedDate = disk.finishedDate;
 }
 
-void refreshGlobalStatsAfterOverlay(GlobalReadingStats& live, const uint32_t resetRevisionAtOpen) {
-  GlobalReadingStats disk = GlobalReadingStats::load();
-  if (GlobalReadingStats::localResetRevision() != resetRevisionAtOpen) {
-    live = disk;
-  } else {
-    live.completedBooks = disk.completedBooks;
-  }
-}
-
 bool saveReadingSessionCheckpoint(const BookReadingStats& book, const GlobalReadingStats& global, uint32_t seconds,
                                   const ReadingSessionDates* dates, const std::string& cachePath) {
   // These two snapshots exceed the small task-stack budget. Allocate only at

@@ -100,10 +100,6 @@ void OpdsBookBrowserActivity::onEnter() {
   uiReady = false;
   visibleRows = 1;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &OpdsBookBrowserActivity::onRowEvent, this);
-  app.on(ACTION_SEARCH, &OpdsBookBrowserActivity::onSearchEvent, this);
-  app.on(ACTION_CANCEL, &OpdsBookBrowserActivity::onCancelEvent, this);
-  app.on(ACTION_DESCRIPTION, &OpdsBookBrowserActivity::onDescriptionEvent, this);
   app.setScreen(&OpdsBookBrowserActivity::rootScreen, this);
   requestUpdate();
 
@@ -157,24 +153,6 @@ void OpdsBookBrowserActivity::activateSelected() {
   navigateToEntry(entry, pageLink);
 }
 
-void OpdsBookBrowserActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<OpdsBookBrowserActivity*>(user);
-  if (self->state != BrowserState::BROWSING) return;
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->entryCount)) return;
-  self->selectorIndex = event.value;
-  // The tapped row leaves the screen either way (new feed or download view);
-  // a lingering tap flash would gray an unrelated row on the next list.
-  self->app.clearTapFlash();
-  self->activateSelected();
-}
-
-void OpdsBookBrowserActivity::onSearchEvent(const fui::ActionEvent&, void* user) {
-  auto* self = static_cast<OpdsBookBrowserActivity*>(user);
-  if (self->state != BrowserState::BROWSING) return;
-  self->app.clearTapFlash();
-  self->launchSearch();
-}
-
 void OpdsBookBrowserActivity::onCancelEvent(const fui::ActionEvent&, void* user) {
   auto* self = static_cast<OpdsBookBrowserActivity*>(user);
   if (self->state != BrowserState::DOWNLOADING) return;
@@ -192,24 +170,13 @@ void OpdsBookBrowserActivity::scrollDescription(const int direction) {
   }
 }
 
-void OpdsBookBrowserActivity::onDescriptionEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<OpdsBookBrowserActivity*>(user);
-  if (self->state != BrowserState::DESCRIPTION) return;
-  self->app.clearTapFlash();
-  if (event.value == 0)
-    self->requestDownload(self->entries[self->selectorIndex]);
-  else
-    self->scrollDescription(event.value);
-}
-
 void OpdsBookBrowserActivity::loop() {
   if (state == BrowserState::WIFI_SELECTION || state == BrowserState::SEARCH_INPUT) {
     return;
   }
 
   if (state == BrowserState::DESCRIPTION) {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       RenderLock lock;
       state = BrowserState::BROWSING;
       uiReady = false;
@@ -221,24 +188,14 @@ void OpdsBookBrowserActivity::loop() {
       requestDownload(entries[selectorIndex]);
       return;
     }
-    if (uiReady) {
-      const auto snap = touchSnapshotFrom(mappedInput);
-      if ((snap.touchPressed || snap.touchReleased) && app.route(snap)) return;
-    }
-    const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up)
-      scrollDescription(1);
-    else if (swipe == MappedInputManager::SwipeDir::Down)
-      scrollDescription(-1);
+
     buttonNavigator.onNext([this] { scrollDescription(1); });
     buttonNavigator.onPrevious([this] { scrollDescription(-1); });
     return;
   }
 
   if (state == BrowserState::ERROR) {
-    int tx = 0;
-    int ty = 0;
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(tx, ty)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
         if (catalogReleasedForDownload) {
           restoreCatalogAfterDownload();
@@ -264,10 +221,6 @@ void OpdsBookBrowserActivity::loop() {
 
   if (state == BrowserState::DOWNLOADING) {
 #ifdef SIMULATOR
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) app.route(snap);
-    }
     if (cancelDownload || mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       cancelDownload = false;
       finishDownload({}, HttpDownloader::ABORTED, "");
@@ -277,10 +230,6 @@ void OpdsBookBrowserActivity::loop() {
   }
 
   if (state == BrowserState::BROWSING) {
-    if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-      navigateBack();
-      return;
-    }
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       activateSelected();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -289,35 +238,9 @@ void OpdsBookBrowserActivity::loop() {
       if (!searchTemplate.empty() && selectorIndex == 0) launchSearch();
     }
 
-    // Touch goes through the FreeInkApp: render() registered every tap target
-    // (rows, header search button); route the snapshot and let the registered
-    // handlers dispatch.
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) {
-        const auto event = app.route(snap);
-        // No pressed-state repaint: the render it triggers would drop a slow
-        // tap's release inside the uiReady window (tap-to-activate needed two
-        // taps), and it costs a second e-ink refresh per tap.
-        if (app.invalidated()) requestUpdate();
-        if (event) return;  // dispatched to onRowEvent/onSearchEvent
-        if (state != BrowserState::BROWSING) return;
-      }
-    }
-
     if (entryCount > 0) {
       // Swipes scroll the viewport; the selection stays put (it may scroll
       // off-screen) and button navigation pulls the view back to it.
-      const auto swipe = mappedInput.wasSwipe();
-      if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-        const int next = scrollListBy(topIndex, delta, visibleRows, static_cast<int>(entryCount));
-        if (next != topIndex) {
-          topIndex = next;
-          requestUpdate();
-        }
-        return;
-      }
 
       const auto moveSelection = [this](const int index) {
         selectorIndex = index;
@@ -376,53 +299,19 @@ void OpdsBookBrowserActivity::rootScreen(UiApp::ScreenType& screen, void* user) 
 // draw the themed header (padding, centering, and rule come from the theme).
 void OpdsBookBrowserActivity::screenHeader(UiApp::ScreenType& screen, const bool withSearch) {
   screen.takeBottom(static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)));
-  const bool useTouchBackHeader =
-      (state == BrowserState::BROWSING || state == BrowserState::DESCRIPTION) && mappedInput.hasTouchHardware();
-  if (useTouchBackHeader) {
-    const Rect headerRect = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-    const auto backLayout = TouchHeaderBackButton::layout(headerRect);
-    const bool showSearch = withSearch && !searchTemplate.empty();
-    TouchHeaderBackButton::draw(renderer, uiTarget, headerRect,
-                                server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name.c_str(), false,
-                                showSearch ? static_cast<int>(backLayout.iconRect.width + 8) : 0);
-    screen.takeTop(static_cast<int16_t>(headerRect.height));
-
-    if (showSearch) {
-      fui::ButtonProps search;
-      search.action = ACTION_SEARCH;
-      search.styles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
-      search.minTouchSize = screen.theme().minTouchSize;
-      search.radius = 8;
-      const fui::Rect searchRect{static_cast<int16_t>(headerRect.x + headerRect.width - backLayout.iconRect.width),
-                                 static_cast<int16_t>(backLayout.iconRect.y),
-                                 static_cast<int16_t>(backLayout.iconRect.width),
-                                 static_cast<int16_t>(backLayout.iconRect.height)};
-      screen.button(search, searchRect);
-      // Keep the touch target clear of the divider, but draw the glyph on the
-      // shared Back/title baseline instead of at the top of its action lane.
-      const int16_t iconX =
-          static_cast<int16_t>(searchRect.x + (searchRect.width - TouchHeaderBackButton::ICON_SIZE) / 2);
-      const int16_t iconY = static_cast<int16_t>(backLayout.iconRect.y + TouchHeaderBackButton::TITLE_VERTICAL_OFFSET +
-                                                 (backLayout.iconRect.height - TouchHeaderBackButton::ICON_SIZE) / 2);
-      screen.target().bitmap(
-          fui::Rect{iconX, iconY, TouchHeaderBackButton::ICON_SIZE, TouchHeaderBackButton::ICON_SIZE},
-          fui::bitmapFromIcon(icon_search_32), fui::BitmapMode::Center, fui::Paint::solid(fui::Color::Black));
-    }
-  } else {
-    fui::HeaderProps header;
-    header.title = server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name.c_str();
-    header.borderEdges = fui::EdgeBottom;
-    if (withSearch && !searchTemplate.empty()) {
-      header.trailingIcon = fui::bitmapFromIcon(icon_search_32);
-      header.trailingAction = ACTION_SEARCH;
-      // Optically align the icon with the title glyphs: text hangs low in its
-      // line cell by the font's internal leading; drop the button to match.
-      const int titleFontId = uiScaleSpec().titleFontId;
-      header.actionOffsetY =
-          static_cast<int16_t>((renderer.getLineHeight(titleFontId) - renderer.getTextHeight(titleFontId)) / 2);
-    }
-    screen.header(header);
+  fui::HeaderProps header;
+  header.title = server.name.empty() ? tr(STR_OPDS_BROWSER) : server.name.c_str();
+  header.borderEdges = fui::EdgeBottom;
+  if (withSearch && !searchTemplate.empty()) {
+    header.trailingIcon = fui::bitmapFromIcon(icon_search_32);
+    header.trailingAction = ACTION_SEARCH;
+    // Optically align the icon with the title glyphs: text hangs low in its
+    // line cell by the font's internal leading; drop the button to match.
+    const int titleFontId = uiScaleSpec().titleFontId;
+    header.actionOffsetY =
+        static_cast<int16_t>((renderer.getLineHeight(titleFontId) - renderer.getTextHeight(titleFontId)) / 2);
   }
+  screen.header(header);
   // Same breathing room between header and content as the legacy screens.
   screen.spacer(static_cast<int16_t>(UITheme::getInstance().getMetrics().verticalSpacing));
 }
@@ -552,13 +441,11 @@ void OpdsBookBrowserActivity::buildStatusScreen(UiApp::ScreenType& screen) {
   if (state == BrowserState::ERROR) {
     const int16_t lh = screen.target().lineHeight(centered.font);
     const int16_t gap = screen.theme().spaceMd;
-    const bool showTapHint = mappedInput.hasTouch();
-    const int16_t blockH = static_cast<int16_t>(lh * (showTapHint ? 3 : 2) + gap * (showTapHint ? 2 : 1));
+    const int16_t blockH = static_cast<int16_t>(lh * (2) + gap * (1));
     const fui::Rect body = screen.body();
     if (body.height > blockH) screen.spacer(static_cast<int16_t>((body.height - blockH) / 2));
     screen.target().text(screen.takeTop(lh, gap), tr(STR_ERROR_MSG), centered);
     screen.target().text(screen.takeTop(lh, gap), errorMessage.c_str(), centered);
-    if (showTapHint) screen.target().text(screen.takeTop(lh), tr(STR_TAP_TO_RETRY), centered);
     return;
   }
   // CHECK_WIFI / LOADING (and the brief child-activity handoff states).
@@ -1050,18 +937,10 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
       return true;
     }
     mappedInput.update();
-    if (mappedInput.wasHomeGesture()) {
-      goHomeAfterCancel = true;
-      cancelRequested = true;
-    }
     if (mappedInput.isPressed(MappedInputManager::Button::Back) ||
         mappedInput.wasPressed(MappedInputManager::Button::Back) ||
         mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       cancelRequested = true;
-    }
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) app.route(snap);
     }
     // app.route() can set cancelDownload through onCancelEvent() during this poll.
     // cppcheck-suppress knownConditionTrueFalse

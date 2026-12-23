@@ -173,34 +173,7 @@ void ClockOffsetActivity::adjustActiveField(int delta) {
   }
 }
 
-bool ClockOffsetActivity::fieldFromPoint(const int x, const int y, Field& field) const {
-  const PickerLayout layout = getPickerLayout(renderer, mappedInput.hasTouch());
-  if (contains(layout.signRect, x, y)) {
-    field = FIELD_SIGN;
-    return true;
-  }
-  if (contains(layout.hoursRect, x, y)) {
-    field = FIELD_HOURS;
-    return true;
-  }
-  if (contains(layout.minutesRect, x, y)) {
-    field = FIELD_MINUTES;
-    return true;
-  }
-  return false;
-}
-
-void ClockOffsetActivity::getTouchControlRects(Rect& upRect, Rect& downRect) const {
-  const PickerLayout layout = getPickerLayout(renderer, true);
-  upRect = layout.upRect;
-  downRect = layout.downRect;
-}
-
 void ClockOffsetActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    finish();
-    return;
-  }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     finish();
     return;
@@ -210,48 +183,6 @@ void ClockOffsetActivity::loop() {
     activeField = static_cast<Field>((activeField + 1) % FIELD_COUNT);
     requestUpdate();
     return;
-  }
-
-  if (mappedInput.hasTouch()) {
-    int tx = 0;
-    int ty = 0;
-    Rect upRect;
-    Rect downRect;
-    getTouchControlRects(upRect, downRect);
-
-    if (mappedInput.wasScreenTouchDown(tx, ty)) {
-      if (contains(downRect, tx, ty) || contains(upRect, tx, ty)) {
-        return;
-      }
-      Field touchedField = FIELD_HOURS;
-      if (fieldFromPoint(tx, ty, touchedField)) {
-        if (activeField != touchedField) {
-          activeField = touchedField;
-          requestUpdate();
-        }
-        return;
-      }
-    }
-
-    if (mappedInput.wasScreenTapped(tx, ty)) {
-      if (contains(downRect, tx, ty)) {
-        adjustActiveField(-1);
-        requestUpdate();
-        return;
-      }
-      if (contains(upRect, tx, ty)) {
-        adjustActiveField(+1);
-        requestUpdate();
-        return;
-      }
-
-      Field touchedField = FIELD_HOURS;
-      if (fieldFromPoint(tx, ty, touchedField)) {
-        activeField = touchedField;
-        requestUpdate();
-        return;
-      }
-    }
   }
 
   buttonNavigator.onNextRelease([this] {
@@ -275,17 +206,10 @@ void ClockOffsetActivity::loop() {
 void ClockOffsetActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_CLOCK_UTC_OFFSET), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_CLOCK_UTC_OFFSET));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_CLOCK_UTC_OFFSET));
 
-  const PickerLayout layout = getPickerLayout(renderer, mappedInput.hasTouch());
+  const PickerLayout layout = getPickerLayout(renderer, false);
   auto widthOf = [&](const char* s) { return renderer.getTextWidth(UI_12_FONT_ID, s, EpdFontFamily::BOLD); };
 
   char signStr[2] = {sign == 1 ? '-' : '+', '\0'};
@@ -311,24 +235,6 @@ void ClockOffsetActivity::render(RenderLock&&) {
   drawField(hoursStr, layout.hoursRect, FIELD_HOURS);
   renderer.drawText(UI_12_FONT_ID, layout.colonX, layout.textY, ":", true, EpdFontFamily::BOLD);
   drawField(minutesStr, layout.minutesRect, FIELD_MINUTES);
-
-  if (mappedInput.hasTouch()) {
-    Rect upRect;
-    Rect downRect;
-    getTouchControlRects(upRect, downRect);
-    auto drawTouchButton = [&](const Rect& rect, const freeink::Icon& icon) {
-      renderer.fillRectDither(rect.x, rect.y, rect.width, rect.height, Color::White);
-      renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
-      const freeink::ui::BitmapRef bitmap{icon.bits, icon.w, icon.h, freeink::ui::BitmapFormat::Mask1, true};
-      freeink::ui::forEachBitmapPixel(
-          freeink::ui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y),
-                            static_cast<int16_t>(rect.width), static_cast<int16_t>(rect.height)},
-          bitmap, freeink::ui::BitmapMode::Center,
-          [this](const int16_t px, const int16_t py) { renderer.drawPixel(px, py, true); });
-    };
-    drawTouchButton(upRect, icon_chevron_up_32);
-    drawTouchButton(downRect, icon_chevron_down_32);
-  }
 
   // Live preview of the resulting wall-clock time, so users can verify against a watch.
   if (halClock.isAvailable()) {

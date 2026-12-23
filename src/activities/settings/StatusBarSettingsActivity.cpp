@@ -146,19 +146,14 @@ void StatusBarSettingsActivity::onEnter() {
   uiReady = false;
   refreshItemCount();
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &StatusBarSettingsActivity::onRowEvent, this);
   app.setScreen(&StatusBarSettingsActivity::settingsScreen, this);
   requestUpdate();
 }
 
 void StatusBarSettingsActivity::onExit() { Activity::onExit(); }
 
-bool StatusBarSettingsActivity::handleHomeGesture() {
-  if (mappedInput.wasBottomEdgeUpSwipe()) {
-    onGoHome();
-  } else {
-    goBack();
-  }
+bool StatusBarSettingsActivity::handleBackHome() {
+  goBack();
   return true;
 }
 
@@ -207,30 +202,6 @@ Rect StatusBarSettingsActivity::settingsHeaderRect() const {
 
 void StatusBarSettingsActivity::loop() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-  if (TouchHeaderBackButton::wasTapped(mappedInput, settingsHeaderRect())) {
-    goBack();
-    return;
-  }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-  if (mappedInput.hasTouch()) {
-    const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-      const int next = scrollListBy(topIndex, delta, visibleRows, visibleItemCount);
-      if (next != topIndex) {
-        topIndex = next;
-        requestUpdate();
-      }
-      return;
-    }
-  }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     goBack();
     return;
@@ -432,14 +403,6 @@ void StatusBarSettingsActivity::settingsScreen(UiApp::ScreenType& screen, void* 
   static_cast<StatusBarSettingsActivity*>(user)->buildSettingsScreen(screen);
 }
 
-void StatusBarSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<StatusBarSettingsActivity*>(user);
-  if (self->optionPopup.isActive() || event.value < 0 || event.value >= self->visibleItemCount) return;
-  self->selectedIndex = event.value;
-  self->app.clearTapFlash();
-  self->handleSelection();
-}
-
 void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int pageWidth = renderer.getScreenWidth();
@@ -574,12 +537,7 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
   // including the last Hide row on compact or translated screens.
   for (int pass = 0; pass < 8; ++pass) {
     renderer.clearScreen();
-    if (mappedInput.hasTouchHardware()) {
-      TouchHeaderBackButton::draw(renderer, uiTarget, header, headerTitle, readerContext, 0, nullptr,
-                                  TouchHeaderBackButton::TITLE_VERTICAL_OFFSET, showHeaderStatus);
-    } else {
-      GUI.drawHeader(renderer, header, headerTitle, nullptr, readerContext, showHeaderStatus);
-    }
+    GUI.drawHeader(renderer, header, headerTitle, nullptr, readerContext, showHeaderStatus);
     renderUiApp(app, uiTarget);
     if (!listNav.consumeRebuildNeeded()) break;
     if (pass == 7) LOG_DBG("SBS", "Status bar list did not settle after 8 passes");

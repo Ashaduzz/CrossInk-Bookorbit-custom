@@ -14,21 +14,7 @@
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 
-namespace {
-
-TouchActionButtons::Layout touchActionLayout(const GfxRenderer& renderer) {
-  auto& theme = UITheme::getInstance();
-  const auto& metrics = theme.getMetrics();
-  const Rect screen = theme.getScreenSafeArea(renderer, true, false);
-  constexpr int buttonCount = 2;
-  const int totalHeight = TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap;
-  const Rect container{screen.x + metrics.contentSidePadding,
-                       screen.y + screen.height - metrics.verticalSpacing - totalHeight,
-                       std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
-  return TouchActionButtons::vertical(container, buttonCount);
-}
-
-}  // namespace
+namespace {}  // namespace
 
 void ClearCacheActivity::onEnter() {
   Activity::onEnter();
@@ -40,18 +26,12 @@ void ClearCacheActivity::onEnter() {
 void ClearCacheActivity::onExit() { Activity::onExit(); }
 
 void ClearCacheActivity::render(RenderLock&&) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_CLEAR_READING_CACHE), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_CLEAR_READING_CACHE));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_CLEAR_READING_CACHE));
 
   if (state == WARNING) {
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 60, tr(STR_CLEAR_CACHE_WARNING_1), true);
@@ -60,14 +40,8 @@ void ClearCacheActivity::render(RenderLock&&) {
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, tr(STR_CLEAR_CACHE_WARNING_3), true);
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 30, tr(STR_CLEAR_CACHE_WARNING_4), true);
 
-    if (mappedInput.hasTouch()) {
-      const auto actions = touchActionLayout(renderer);
-      const char* labels[] = {tr(STR_CLEAR_BUTTON), tr(STR_CANCEL)};
-      TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);
-    } else {
-      const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_CLEAR_BUTTON), "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    }
+    const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_CLEAR_BUTTON), "", "");
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
   }
@@ -168,27 +142,7 @@ void ClearCacheActivity::startClearing() {
 }
 
 void ClearCacheActivity::loop() {
-  if (state != CLEARING && TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    goBack();
-    return;
-  }
   if (state == WARNING) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.hasTouch() && mappedInput.wasScreenTouchDown(x, y)) {
-      const int action = TouchActionButtons::indexAt(touchActionLayout(renderer), x, y);
-      if (action == 0) {
-        mappedInput.suppressNextTouchTap();
-        startClearing();
-        return;
-      }
-      if (action == 1) {
-        mappedInput.suppressNextTouchTap();
-        goBack();
-        return;
-      }
-    }
-
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       startClearing();
       return;
@@ -201,9 +155,7 @@ void ClearCacheActivity::loop() {
   }
 
   if (state == SUCCESS || state == FAILED) {
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasScreenTapped(x, y)) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
       goBack();
     }
     return;

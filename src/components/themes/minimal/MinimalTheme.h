@@ -30,7 +30,6 @@ class MinimalTheme : public LyraTheme {
   // Image bounds inside the cover frame, used before thumbnail dithering.
   static Rect getSleepCoverRect(const GfxRenderer& renderer, bool statsSleep = false);
 
-  static Rect buttonMenuPanelRect(const GfxRenderer& renderer, int buttonCount);
   static int compactFileBrowserRowHeightFor(const GfxRenderer& renderer);
   static void drawCompactFileBrowserList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                                          const std::function<std::string(int index)>& rowTitle,
@@ -43,10 +42,6 @@ class MinimalTheme : public LyraTheme {
 
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const override;
-  void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                  bool selected) const override;
-  bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                         int& index) const override;
   void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                 const std::function<std::string(int index)>& rowTitle,
                 const std::function<std::string(int index)>& rowSubtitle,

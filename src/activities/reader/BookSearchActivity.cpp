@@ -43,7 +43,6 @@ void BookSearchActivity::onEnter() {
   }
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &BookSearchActivity::onRowEvent, this);
   app.setScreen(&BookSearchActivity::listScreen, this);
   if (state.needleLen > 0 && state.matches) {
     // The last search: back on the match last opened (row 0 is New Search).
@@ -191,20 +190,9 @@ void BookSearchActivity::cancel() {
   finish();
 }
 
-void BookSearchActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<BookSearchActivity*>(user);
-  if (self->phase != Phase::Results || event.value < 0 || event.value > self->state.count) return;
-  self->selectedIndex = event.value;
-  self->app.clearTapFlash();
-  self->chooseRow(event.value);
-}
-
 void BookSearchActivity::loop() {
   if (phase == Phase::Typing) return;
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  const bool back = TouchHeaderBackButton::wasTapped(mappedInput, header) ||
-                    mappedInput.wasReleased(MappedInputManager::Button::Back);
+  const bool back = mappedInput.wasReleased(MappedInputManager::Button::Back);
 
   if (phase == Phase::Searching) {
     if (back) {
@@ -232,26 +220,8 @@ void BookSearchActivity::loop() {
     return;
   }
   const int total = state.count + 1;
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     chooseRow(selectedIndex);
-    return;
-  }
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int next = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
-                                  visibleRows, total);
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
     return;
   }
   const auto move = [this, total](const int next) {
@@ -341,11 +311,7 @@ void BookSearchActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, state.query, true);
-  } else {
-    GUI.drawHeader(renderer, header, state.query, nullptr, true);
-  }
+  GUI.drawHeader(renderer, header, state.query, nullptr, true);
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;

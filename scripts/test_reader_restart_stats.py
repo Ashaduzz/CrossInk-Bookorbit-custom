@@ -40,7 +40,6 @@ bool saveToFile(const GlobalReadingStats& stats,const char*,const char*) {
 }
 bool GlobalReadingStats::loadForUpload(GlobalReadingStats& out){out=savedGlobal;return true;}
 GlobalReadingStats GlobalReadingStats::load(){return savedGlobal;}
-uint32_t GlobalReadingStats::localResetRevision(){return 0;}
 struct RenderLock {
   template<class T> explicit RenderLock(T&){assert(!lockHeld);lockHeld=true;}
   ~RenderLock(){lockHeld=false;}

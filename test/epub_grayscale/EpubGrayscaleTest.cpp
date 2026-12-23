@@ -383,7 +383,7 @@ TEST_F(EpubGrayscaleTest, ScratchAllocationKeepsFullPlanesInPsramAndFallsBackToS
   }
 }
 
-TEST_F(EpubGrayscaleTest, RetainedEegoPlaneReusesStorageAndPreservesPixelsWithoutAllocations) {
+TEST_F(EpubGrayscaleTest, RetainedPlaneReusesStorageAndPreservesPixelsWithoutAllocations) {
   fakeheap::reset(true);
   size_t size = 0;
   bool inPsram = false;

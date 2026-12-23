@@ -20,7 +20,6 @@ void UiListActivity::onEnter() {
   Activity::onEnter();
   activeNav().reset();
   Host::reset();
-  app.on(ACTION_ROW, &UiListActivity::rowActionTrampoline, this);
   app.setScreen(&UiListActivity::screenTrampoline, this);
   requestUpdate();
 }
@@ -29,24 +28,8 @@ void UiListActivity::screenTrampoline(UiScreen& screen, void* user) {
   static_cast<UiListActivity*>(user)->buildScreen(screen);
 }
 
-void UiListActivity::rowActionTrampoline(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<UiListActivity*>(user);
-  if (event.value < 0 || event.value >= self->listCount()) return;
-  self->onRowAction(event);
-}
-
-void UiListActivity::onRowAction(const fui::ActionEvent& event) {
-  activeNav().selected = event.value;
-  if (event.longPress) {
-    onRowLongPress(event.value);
-    return;
-  }
-  activateIndex(event.value);
-}
-
 bool UiListActivity::handleButtons() {
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onBackButton();
     return true;
   }
@@ -57,15 +40,6 @@ bool UiListActivity::handleButtons() {
   }
   return false;
 }
-
-bool UiListActivity::routeTouch(const MappedInputManager& input) {
-  freeink::ui::ActionEvent event;
-  const bool routed = Host::routeTouch(input, event);
-  if (routed && app.invalidated()) requestUpdate();
-  return static_cast<bool>(event);
-}
-
-bool UiListActivity::routeListTouch() { return routeTouch(mappedInput); }
 
 void UiListActivity::moveSelectionTo(const int index) {
   activeNav().requestSelection(index);
@@ -80,19 +54,6 @@ void UiListActivity::requestUpdate(const bool immediate) {
 void UiListActivity::loop() {
   if (handleCustomInput()) return;
   if (handleButtons()) return;
-  if (routeListTouch()) return;
-
-  // Swipes scroll the viewport; the selection stays put (it may scroll
-  // off-screen) and button navigation pulls the view back to it.
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    auto& n = activeNav();
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? n.inputPageRows() : -n.inputPageRows();
-    LOG_DBG("LIST", "%s swipe delta=%d count=%d", name.c_str(), delta, listCount());
-    n.requestScroll(delta);
-    requestUpdate();
-    return;
-  }
 
   navigateButtons();
 }

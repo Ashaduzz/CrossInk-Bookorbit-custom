@@ -17,11 +17,8 @@ void QrDisplayActivity::onEnter() {
 void QrDisplayActivity::onExit() { Activity::onExit(); }
 
 void QrDisplayActivity::loop() {
-  int x = 0;
-  int y = 0;
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     finish();
     return;
   }
@@ -33,11 +30,7 @@ void QrDisplayActivity::render(RenderLock&&) {
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_DISPLAY_QR), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_DISPLAY_QR), nullptr);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_DISPLAY_QR), nullptr);
 
   const int availableWidth = safe.width - 40;
   const int startY = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;

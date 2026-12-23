@@ -8,7 +8,6 @@
 #include <algorithm>
 #include <string>
 
-#include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "UITheme.h"
 
@@ -34,8 +33,6 @@ enum class UiListRowType : uint8_t {
 };
 
 inline int16_t uiListRowHeight(const freeink::ui::ThemeTokens& tokens, const UiListRowType rowType) {
-  if (gpio.hasTouch()) return tokens.rowHeight;
-
   const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
   switch (rowType) {
     case UiListRowType::SingleLine:
@@ -50,11 +47,7 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
                                 const freeink::ui::Rect rect, const UiListRowType rowType = UiListRowType::SingleLine) {
   // Button-only menus used compact, single-line rows before their FreeInkUI
   // migration. Keep that layout unless the caller explicitly needs a subtitle.
-#if CROSSINK_APP_CAP_TOUCH
-  if (!gpio.hasTouch() && rowType == UiListRowType::SingleLine) props.labelText.maxLines = 1;
-#else
   if (rowType == UiListRowType::SingleLine) props.labelText.maxLines = 1;
-#endif
   if (props.rowHeight <= 0) props.rowHeight = uiListRowHeight(tokens, rowType);
   // Subtitle rows may wrap their labels, so retain FreeInkUI's font-derived
   // two-line height and avoid overlapping the following item.
@@ -78,10 +71,10 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.listSelectionStyle = static_cast<fui::SelectionStyle>(metrics.listSelectionStyle);
   tokens.listScrollWidth = static_cast<int16_t>(metrics.listScrollWidth);
   tokens.listScrollSide = static_cast<uint8_t>(metrics.listScrollSide);
-  // The X4 Pro panel sits recessed behind the bezel, so an edge-hugging scroll
+  // The panel sits recessed behind the bezel, so an edge-hugging scroll
   // indicator disappears under it. Push it inward far enough to clear the bezel.
 #ifndef SIMULATOR
-  tokens.listScrollInset = (BoardConfig::isX4Pro() || CROSSINK_APP_DEVICE_X4CLASSIC) ? 7 : 0;
+  tokens.listScrollInset = 7;
 #endif
   tokens.headerSidePadding = static_cast<int16_t>(metrics.headerSidePadding);
   tokens.headerUnderline = static_cast<uint8_t>(metrics.headerUnderlineSize);

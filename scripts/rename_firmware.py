@@ -2,25 +2,12 @@
 PlatformIO post-build script: copy firmware.bin to convenient artifact names
 in the same build directory.
 
-Default outputs:
-  .pio/build/default/firmware-x3-x4.bin
-  .pio/build/x4-pro/firmware-x4-pro.bin
+Outputs:
   .pio/build/x4-classic/firmware-x4-classic.bin
-  .pio/build/sticky/firmware-sticky.bin
-  .pio/build/x4-pro/firmware-x4-pro.bin
+  .pio/build/x4-classic/firmware-x4-classic-<branch>-<hash>-RC.bin  (CROSSINK_RC_ARTIFACTS=1)
+  .pio/build/x4-classic/firmware-x4-classic-v<version>.bin          (CROSSINK_RELEASE_VERSION set)
 
-Release-candidate outputs when CROSSINK_RC_ARTIFACTS=1:
-  .pio/build/default/firmware-x3-x4-<branch>-<hash>-RC.bin
-  .pio/build/sticky/firmware-sticky-<branch>-<hash>-RC.bin
-  .pio/build/x4-pro/firmware-x4-pro-<branch>-<hash>-RC.bin
-  .pio/build/x4-classic/firmware-x4-classic-<branch>-<hash>-RC.bin
-
-Release outputs when CROSSINK_RELEASE_VERSION is set:
-  .pio/build/default/firmware-x3-x4-v<version>.bin
-  .pio/build/x4-pro/firmware-x4-pro-v<version>.bin
-  .pio/build/x4-classic/firmware-x4-classic-v<version>.bin
-  .pio/build/sticky/firmware-sticky-v<version>.bin
-  .pio/build/x4-pro/firmware-x4-pro-v<version>.bin
+The reader finds an update by the last name (src/network/OtaUpdater.cpp).
 """
 
 import os

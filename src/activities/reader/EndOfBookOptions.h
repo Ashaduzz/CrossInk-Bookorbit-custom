@@ -66,7 +66,6 @@ class EndOfBookOptions {
   using UiApp = freeink::ui::FreeInkApp<7, 2>;
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
 
   GfxRenderer& renderer;

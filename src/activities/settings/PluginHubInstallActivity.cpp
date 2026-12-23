@@ -147,9 +147,8 @@ bool PluginHubInstallActivity::handleCustomInput() {
   if (CatalogActivity::handleCustomInput()) return true;
   if (state != State::DONE) return false;
 
-  int x = 0, y = 0;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+      mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     finish();
   }
   return true;

@@ -52,16 +52,15 @@ std::string confirmationHeading(const StrId actionLabelId) {
 void drawToast(const GfxRenderer& renderer, const char* msg) {
   constexpr int toastPadX = 20;
   constexpr int toastPadY = 12;
-  const bool toastBackgroundBlack = ReaderUtils::readerForegroundBlack();
   const int msgW = renderer.getTextWidth(UI_10_FONT_ID, msg);
   const int msgH = renderer.getLineHeight(UI_10_FONT_ID);
   const int toastW = msgW + toastPadX * 2;
   const int toastH = msgH + toastPadY * 2;
   const int toastX = (renderer.getScreenWidth() - toastW) / 2;
   const int toastY = (renderer.getScreenHeight() - toastH) / 2;
-  renderer.fillRect(toastX, toastY, toastW, toastH, toastBackgroundBlack);
-  renderer.drawRect(toastX, toastY, toastW, toastH, !toastBackgroundBlack);
-  renderer.drawText(UI_10_FONT_ID, toastX + toastPadX, toastY + toastPadY, msg, !toastBackgroundBlack);
+  renderer.fillRect(toastX, toastY, toastW, toastH, true);
+  renderer.drawRect(toastX, toastY, toastW, toastH, false);
+  renderer.drawText(UI_10_FONT_ID, toastX + toastPadX, toastY + toastPadY, msg, false);
   renderer.displayBuffer();
 }
 
@@ -161,7 +160,6 @@ void XtcReaderActivity::onEnter() {
 }
 
 void XtcReaderActivity::onExit() {
-  mappedInput.setReaderTouchscreenOverride(false);
   Activity::onExit();
 
   mappedInput.setReaderMode(false);
@@ -223,26 +221,6 @@ void XtcReaderActivity::loop() {
   bool shortcutPreviousPageFromSide = shortcutPreviousPagePendingFromSide;
   shortcutPreviousPagePending = false;
   shortcutPreviousPagePendingFromSide = false;
-
-  const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput);
-  const int bottomHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
-  const auto topConfig = xtcStatusBarConfigForDisplay(ReaderStatusBarPosition::Top, SETTINGS.legacyXtcTopUsesBottom,
-                                                      SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top),
-                                                      SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom));
-  const int topHeight = UITheme::getReaderStatusBarHeight(
-      xtcStatusBarConfigPosition(ReaderStatusBarPosition::Top, SETTINGS.legacyXtcTopUsesBottom), renderer, &topConfig);
-  const auto statusBarMode = static_cast<CrossPointSettings::XTC_STATUS_BAR_MODE>(SETTINGS.xtcStatusBarMode);
-  const bool tappedStatusBar = touch.tapped && (((statusBarMode == CrossPointSettings::XTC_STATUS_BAR_TOP ||
-                                                  statusBarMode == CrossPointSettings::XTC_STATUS_BAR_BOTH) &&
-                                                 ReaderUtils::isTopStatusBarTap(renderer, touch.y, topHeight)) ||
-                                                ((statusBarMode == CrossPointSettings::XTC_STATUS_BAR_BOTTOM ||
-                                                  statusBarMode == CrossPointSettings::XTC_STATUS_BAR_BOTH) &&
-                                                 ReaderUtils::isBottomStatusBarTap(renderer, touch.y, bottomHeight)));
-  if (SETTINGS.tapToHideStatusBar && tappedStatusBar) {
-    statusBarVisible = !statusBarVisible;
-    requestUpdate();
-    return;
-  }
 
   // Paged back into the book: release the end screen app and its theme tokens.
   {
@@ -330,7 +308,7 @@ void XtcReaderActivity::loop() {
     return;
   }
 
-  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || ReaderUtils::isTouchMenuGesture(mappedInput)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     openReaderMenu();
     return;
   }
@@ -352,7 +330,7 @@ void XtcReaderActivity::loop() {
   }
 
   // Short press BACK goes directly to home
-  if (!touch.prev && !touch.next && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) &&
       mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
     onGoHome();
     return;
@@ -463,8 +441,8 @@ void XtcReaderActivity::loop() {
   const bool powerPageTurn = shortPowerTurn || longPowerTurn || timedLongPowerTurn;
   const bool frontNext = mappedInput.wasReleased(MappedInputManager::Button::Right) || powerPageTurn;
 
-  const bool prevTriggered = tilt.prev || frontPrev || touch.prev || shortcutPreviousPage;
-  const bool nextTriggered = tilt.next || frontNext || touch.next || shortcutPageTurn;
+  const bool prevTriggered = tilt.prev || frontPrev || shortcutPreviousPage;
+  const bool nextTriggered = tilt.next || frontNext || shortcutPageTurn;
   if (!prevTriggered && !nextTriggered) {
     checkpointReadingStatsWhenIdle();
     return;
@@ -534,33 +512,6 @@ void XtcReaderActivity::loop() {
   } else if (needsUpdate) {
     requestUpdate();
   }
-}
-
-#if CROSSINK_APP_CAP_TOUCH
-// Virtual overrides pin their bodies through the vtable even when
-// supportsMultiTouch() folds to false, so non-touch builds gate them out.
-bool XtcReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) {
-  if (action == CrossPointSettings::TWO_FINGER_SWIPE_SELECT_CHAPTER) {
-    openChapterSelection();
-    return true;
-  }
-  // XTC pages are pre-rendered images: they cannot be reflowed for font-size
-  // changes, and the reader does not expose stable chapter jumps. Consume the
-  // configured command without letting it turn into a regular page swipe.
-  return true;
-}
-#endif
-
-void XtcReaderActivity::toggleHomeButtonInReader() {
-  if (!mappedInput.hasHomeKey()) return;
-  SETTINGS.homeButtonInReaderEnabled = SETTINGS.homeButtonInReaderEnabled ? 0 : 1;
-  if (!SETTINGS.saveToFile()) {
-    LOG_ERR("XTR", "Failed to save Home button reader setting");
-  }
-  mappedInput.clearDeferredHomeGesture();
-  drawToast(renderer, SETTINGS.homeButtonInReaderEnabled ? tr(STR_HOME_BUTTON_ENABLED) : tr(STR_HOME_BUTTON_DISABLED));
-  delay(1000);
-  requestUpdate();
 }
 
 void XtcReaderActivity::pauseReadingStatsTimer(const char* source) {
@@ -849,22 +800,7 @@ float XtcReaderActivity::getCurrentBookProgressPercent() const {
   return static_cast<float>(xtc->calculateProgress(clampedPage));
 }
 
-bool XtcReaderActivity::getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) {
-  RenderLock lock(*this);
-  if (!xtc || xtc->getPageCount() == 0) return false;
-
-  const uint32_t pageCount = xtc->getPageCount();
-  const uint32_t page = std::min(currentPage, pageCount - 1);
-  details.title = xtc->getTitle();
-  details.author = xtc->getAuthor();
-  details.chapter.clear();
-  xtc::ChapterInfo chapter{};
-  if (xtc->getChapterForPage(page, chapter)) details.chapter = chapter.name;
-  details.progressPercent = xtc->calculateProgress(page);
-  return true;
-}
-
-std::unique_ptr<Activity> XtcReaderActivity::createFrontlightReadingStatsActivity() {
+std::unique_ptr<Activity> XtcReaderActivity::createReadingStatsActivity() {
   if (!xtc || !statsTrackingActive) return {};
 
   BookReadingStats displayStats = stats;
@@ -888,15 +824,6 @@ std::unique_ptr<Activity> XtcReaderActivity::createFrontlightReadingStatsActivit
                                                  displayStats, getCurrentBookProgressPercent(), false, 0, globalStats);
   if (statsActivity) statsActivity->setSyncBookPath(xtc->getPath());
   return statsActivity;
-}
-
-void XtcReaderActivity::onFrontlightPanelClosed() {
-  // Keep live counters: the drawer stats screen may have saved a preview that
-  // already includes the pending session.
-  if (xtc) importBookStatsEdits(stats, BookReadingStats::load(xtc->getCachePath()));
-  refreshGlobalStatsAfterOverlay(globalStats, globalStatsResetRevisionAtPanelOpen);
-  resumeReadingStatsTimer("frontlight_panel_return");
-  requestUpdate();
 }
 
 void XtcReaderActivity::openChapterSelection() {
@@ -976,7 +903,7 @@ void XtcReaderActivity::openPercentSelection() {
 
 void XtcReaderActivity::openReadingStats() {
   if (!statsTrackingActive) return;
-  auto bookStats = createFrontlightReadingStatsActivity();
+  auto bookStats = createReadingStatsActivity();
   if (!bookStats) {
     resumeReadingStatsTimer("book_stats_no_book");
     requestUpdate();
@@ -1018,7 +945,7 @@ void XtcReaderActivity::deleteBookStats() {
 void XtcReaderActivity::deleteBookCache() {
   startActivityForResult(
       std::make_unique<ConfirmationActivity>(renderer, mappedInput, confirmationHeading(StrId::STR_DELETE_CACHE),
-                                             xtc ? xtc->getTitle() : std::string{}, false, true),
+                                             xtc ? xtc->getTitle() : std::string{}),
       [this](const ActivityResult& result) {
         if (!result.isCancelled && xtc) {
           bool cacheDeleted = false;
@@ -1080,15 +1007,7 @@ void XtcReaderActivity::onReaderMenuConfirm(const int action) {
       saveProgress(currentPage);
       activityManager.goToNearbyBookSend(xtc ? xtc->getPath() : std::string{}, true);
       return;
-    case XtcReaderMenuActivity::MenuAction::DISABLE_TOUCHSCREEN:
-      break;
   }
-}
-
-bool XtcReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult& result) {
-  if (result.action != FrontlightPanelAction::SendNearbyBook || !xtc) return false;
-  saveProgress(currentPage);
-  return activityManager.goToNearbyBookSend(xtc->getPath(), true);
 }
 
 bool XtcReaderActivity::supportsQuickAction(const CrossPointSettings::SHORT_PWRBTN action) {
@@ -1103,9 +1022,6 @@ bool XtcReaderActivity::supportsQuickAction(const CrossPointSettings::SHORT_PWRB
     case CrossPointSettings::SHORT_PWRBTN::CREATE_HOTSPOT:
     case CrossPointSettings::SHORT_PWRBTN::FILE_BROWSER:
     case CrossPointSettings::SHORT_PWRBTN::LIBRARY:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_PAGE_TURN_GESTURES:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_TOUCHSCREEN:
     case CrossPointSettings::SHORT_PWRBTN::BACK_HOME:
     case CrossPointSettings::SHORT_PWRBTN::HOME_READER:
       return true;
@@ -1158,13 +1074,6 @@ bool XtcReaderActivity::executeReaderShortcutAction(const CrossPointSettings::SH
     case CrossPointSettings::SHORT_PWRBTN::LIBRARY:
       activityManager.goToLibrary();
       return true;
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_HOME_BUTTON_IN_READER:
-      toggleHomeButtonInReader();
-      return true;
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_PAGE_TURN_GESTURES:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_TOUCHSCREEN:
-      return handleGlobalPowerButtonAction(action);
     default:
       return false;
   }
@@ -1231,14 +1140,10 @@ bool XtcReaderActivity::handleShortcutAction(const CrossPointSettings::SHORT_PWR
   if (action == CrossPointSettings::SHORT_PWRBTN::QUICK_ACTIONS) {
     QuickActions::showConfiguredPopup(
         quickActionsPopup, [this] { requestUpdate(); },
-        [this](const auto quickAction) {
-          mappedInput.setReaderTouchscreenOverride(false);
-          dispatchShortcutAction(quickAction);
-        },
+        [this](const auto quickAction) { dispatchShortcutAction(quickAction); },
         [](const auto quickAction) { return supportsQuickAction(quickAction); });
     if (quickActionsPopup.isActive()) {
-      mappedInput.setReaderTouchscreenOverride(true);
-      quickActionsPopup.setCancelCallback([this] { mappedInput.setReaderTouchscreenOverride(false); });
+      quickActionsPopup.setCancelCallback([this] {});
     }
     return true;
   }
@@ -1362,7 +1267,7 @@ void XtcReaderActivity::renderStatusBarOverlay(const StatusBarOverlayPosition po
 
   // XTC pages already contain a status strip in their bitmap. Clear that same
   // overlay area before returning so hiding it does not leave stale pixels.
-  if (hidden || !statusBarVisible || !drawContent) {
+  if (hidden || !drawContent) {
     return;
   }
 
@@ -1399,7 +1304,7 @@ void XtcReaderActivity::renderPage(const uint32_t pageToRender) {
   const uint8_t bitDepth = xtc->getBitDepth();
   const auto renderOverlays = [this, pageToRender](const bool drawContent) {
     int batteryPercentage = -1;
-    if (drawContent && statusBarVisible &&
+    if (drawContent &&
         (SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top).contains(ReaderStatusBarItem::Battery) ||
          SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom).contains(ReaderStatusBarItem::Battery))) {
       batteryPercentage = powerManager.getBatteryPercentage();

@@ -2,17 +2,15 @@
 latest release and leaves the answer in /.crosspoint/update_notice.txt ("tag\\n0|1\\n"), and
 the next time Home shows, a small popup offers a newer build once. The simulator has no
 GitHub: CROSSINK_SIM_LATEST_RELEASE stands in for the latest release (a tag, "none" or
-"fail"), both for the sleep sync's check and for the updater Download restarts into. The
-check is built for the PSRAM boards only, so these scenarios skip on the C3 profiles."""
+"fail"), both for the sleep sync's check and for the updater Download restarts into."""
 
 from __future__ import annotations
 
 import json
 
 from server import load_seed
-from sim import POWER_PRESS, SimFs, needs, run_simulator, sd_card
+from sim import POWER_PRESS, SimFs, run_simulator, sd_card
 
-UPDATE_SIM_ENVS = ("x4-classic-simulator", "sticky-simulator", "x4-pro-simulator")
 NOTICE = "update_notice.txt"
 # Build numbers far above any the simulator names itself with (a hand build is build 0).
 NEWER = "v2.0.0+bookorbit.1.build.999"
@@ -49,7 +47,6 @@ def update_sleep_sync(fs: SimFs, release: str) -> str:
     return output
 
 
-@needs(*UPDATE_SIM_ENVS)
 def scenario_sleep_sync_update_check() -> None:
     """The sleep sync notes a newer release after the Home refresh and device scan, before
     the downloads, and replaces an older notice whose popup was already shown. A failed check
@@ -77,7 +74,6 @@ def scenario_sleep_sync_update_check() -> None:
         assert read_notice(fs) is None, "a check without a newer release kept the notice"
 
 
-@needs(*UPDATE_SIM_ENVS)
 def scenario_update_popup_download() -> None:
     """Home offers the noted build in a popup; Download restarts into the updater, which
     installs it without asking again, and the popup is recorded as shown."""
@@ -96,7 +92,6 @@ def scenario_update_popup_download() -> None:
         assert read_notice(fs) == f"{NEWER}\n1\n", f"the popup was not recorded as shown: {read_notice(fs)!r}"
 
 
-@needs(*UPDATE_SIM_ENVS)
 def scenario_update_popup_later() -> None:
     """The popup never covers a book: a wake into one leaves it waiting until Home. Later
     closes it without a restart, and it does not come back for the same build."""

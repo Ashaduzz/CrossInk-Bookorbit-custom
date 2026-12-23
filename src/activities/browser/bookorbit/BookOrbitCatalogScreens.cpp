@@ -19,16 +19,7 @@ void drawFirstHint(GfxRenderer& renderer, const MappedInputManager& input, const
 }  // namespace
 
 void drawHeader(GfxRenderer& renderer, const MappedInputManager& input, const char* title, const bool listControls) {
-  if (input.hasTouchHardware() && listControls) {
-    // The title stops short of the sort and filter controls.
-    TouchHeaderBackButton::draw(
-        renderer, TouchHeaderBackButton::compactHeaderRect(renderer), title, /*readerContext=*/false,
-        2 * HEADER_CONTROL_SIZE + HEADER_CONTROL_GAP + TouchHeaderBackButton::controlRightInset() + 10);
-  } else if (input.hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, title);
-  } else {
-    CompactHeader::drawTitle(renderer, title);
-  }
+  CompactHeader::drawTitle(renderer, title);
 }
 
 void drawStatus(GfxRenderer& renderer, const MappedInputManager& input, const char* message) {

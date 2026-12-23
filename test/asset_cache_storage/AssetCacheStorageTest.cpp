@@ -22,7 +22,6 @@ int main() {
   const std::string factory(0x14000, '\x5a');
   std::ofstream(flashPath, std::ios::binary).write(factory.data(), factory.size());
   AssetCacheStorage storage;
-#ifdef CROSSINK_ASSET_CACHE_TEST_PSRAM
   assert(storage.begin(false) && storage.usesSd());
   assert(!std::filesystem::exists(sdPath));
   uint8_t data[128];
@@ -119,23 +118,17 @@ int main() {
   assert(snapshot.data[0] == 0x42);
   AssetCacheStorage::unmap(snapshot);
   assert(!snapshot.data && !snapshot.psram);
-#else
-  // A C3-like device must not substitute scarce internal RAM for PSRAM.
-  assert(!storage.begin(true) && !storage.usesSd());
-  assert(!std::filesystem::exists(sdPath));
-#endif
   std::ifstream file(flashPath, std::ios::binary);
   const std::string actual((std::istreambuf_iterator<char>(file)), {});
   file.close();
   assert(actual == factory);
-#ifdef CROSSINK_ASSET_CACHE_TEST_PSRAM
-  // Stock Picco. Both old banks and the two language slots contain distinct data.
+  // A stock device. Both old banks and the two language slots contain distinct data.
   constexpr size_t slot = 65536, oldBank = (0x80000 - 2 * slot) / 2;
-  std::string picco(0x80000, 'A');
-  std::fill(picco.begin() + oldBank, picco.begin() + 2 * oldBank, 'B');
-  std::fill(picco.begin() + 2 * oldBank, picco.end() - slot, 'L');
-  std::fill(picco.end() - slot, picco.end(), 'M');
-  std::ofstream(flashPath, std::ios::binary).write(picco.data(), picco.size());
+  std::string stock(0x80000, 'A');
+  std::fill(stock.begin() + oldBank, stock.begin() + 2 * oldBank, 'B');
+  std::fill(stock.begin() + 2 * oldBank, stock.end() - slot, 'L');
+  std::fill(stock.end() - slot, stock.end(), 'M');
+  std::ofstream(flashPath, std::ios::binary).write(stock.data(), stock.size());
   AssetCacheStorage compact;
   assert(compact.begin() && compact.usesSd() && !std::filesystem::exists(sdPath));
   const size_t bank = (compact.size() - 2 * slot) / 2;
@@ -158,7 +151,6 @@ int main() {
   AssetCacheStorage reboot;
   assert(reboot.begin() && reboot.verify(bank, german.data(), german.size()));
   std::ifstream preserved(flashPath, std::ios::binary);
-  assert(std::string(std::istreambuf_iterator<char>(preserved), {}) == picco);
-#endif
+  assert(std::string(std::istreambuf_iterator<char>(preserved), {}) == stock);
   std::filesystem::remove_all(root);
 }

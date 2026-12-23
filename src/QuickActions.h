@@ -1,6 +1,5 @@
 #pragma once
 
-#include <CrossInkHalFrontlight.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
 #include <I18n.h>
@@ -24,9 +23,9 @@ enum class Trigger : uint8_t {
   LongBack,
   LongMenu,
   PowerUp,
-  TapHome,
-  LongPressHome,
-  DoubleTapHome,
+  RemovedHomeTap,  // The three Removed values keep the later ones where saved files expect them.
+  RemovedHomeLongPress,
+  RemovedHomeDoubleTap,
   UpDown,
   SideUpShort,
   SideUpLong,
@@ -63,7 +62,7 @@ inline constexpr std::array<StrId, CrossPointSettings::QUICK_ACTION_SLOT_ACTION_
 
 // Shared display order for shortcut pickers. The values remain the persisted
 // SHORT_PWRBTN IDs; only their presentation order is centralized here.
-inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 38> shortcutActionOrder = {
+inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 34> shortcutActionOrder = {
     CrossPointSettings::IGNORE,
     CrossPointSettings::SLEEP,
     CrossPointSettings::PAGE_TURN,
@@ -94,12 +93,8 @@ inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 38> shortcutAction
     CrossPointSettings::FILE_BROWSER,
     CrossPointSettings::CREATE_CLIPPING,
     CrossPointSettings::LOOKUP_WORD,
-    CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER,
     CrossPointSettings::QUICK_ACTIONS,
     CrossPointSettings::QUICK_LOCK,
-    CrossPointSettings::TOGGLE_FRONTLIGHT,
-    CrossPointSettings::TOGGLE_TOUCHSCREEN,
-    CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES,
     CrossPointSettings::BACK_HOME,
     CrossPointSettings::HOME_READER,
 };
@@ -107,13 +102,9 @@ inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 38> shortcutAction
 inline bool supportsTiltPageTurn() { return halTiltSensor.isAvailable(); }
 
 inline bool isActionAvailable(const uint8_t action) {
-#if !CROSSINK_APP_CAP_KOREADER_SYNC
-  // The X3/X4 builds of this fork ship without the KOReader sync screens, so no
-  // picker may offer the action. Its persisted number is untouched: a settings
-  // file still holding it simply finds it unavailable, exactly as a frontlight
-  // toggle is unavailable on a board with no frontlight.
+  // This fork ships without the KOReader sync screens, so no picker may offer the action.
+  // Its persisted number is untouched: a settings file still holding it finds it unavailable.
   if (action == CrossPointSettings::SYNC_PROGRESS) return false;
-#endif
   if (action == CrossPointSettings::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
   if (action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::NEARBY_POSITION_SYNC ||
       action == CrossPointSettings::LIBRARY || action == CrossPointSettings::SELECT_CHAPTER ||
@@ -121,14 +112,11 @@ inline bool isActionAvailable(const uint8_t action) {
     return true;
   if (action == CrossPointSettings::QUICK_ACTIONS || action == CrossPointSettings::QUICK_LOCK) return true;
   if (action == CrossPointSettings::BOOKORBIT_SYNC || action == CrossPointSettings::PEEK_PAGE) return true;
-  if (action == CrossPointSettings::TOGGLE_FRONTLIGHT) return Frontlight.present();
-  if (action == CrossPointSettings::TOGGLE_TOUCHSCREEN || action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES)
-    return gpio.hasTouch();
   if (action == CrossPointSettings::HOME_READER || action == CrossPointSettings::BACK_HOME) return true;
   if (action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT) {
     return action != CrossPointSettings::TOGGLE_TILT_PAGE_TURN || supportsTiltPageTurn();
   }
-  return action == CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER && gpio.hasHomeKey();
+  return false;
 }
 
 // Quick Lock needs a single physical shortcut to unlock. Quick Actions opens
@@ -143,9 +131,6 @@ inline StrId actionLabel(const uint8_t action) {
   if (action == CrossPointSettings::PAGE_TURN) return StrId::STR_NEXT_PAGE;
   if (action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT) return actionLabels[action];
   if (action == CrossPointSettings::QUICK_ACTIONS) return StrId::STR_QUICK_ACTIONS;
-  if (action == CrossPointSettings::TOGGLE_FRONTLIGHT) return StrId::STR_TOGGLE_FRONTLIGHT;
-  if (action == CrossPointSettings::TOGGLE_TOUCHSCREEN) return StrId::STR_TOGGLE_TOUCHSCREEN;
-  if (action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES) return StrId::STR_DISABLE_PAGE_TURN_GESTURES;
   if (action == CrossPointSettings::QUICK_LOCK) return StrId::STR_QUICK_LOCK;
   if (action == CrossPointSettings::BOOKORBIT_SYNC) return StrId::STR_BOOKORBIT_SYNC;
   if (action == CrossPointSettings::PEEK_PAGE) return StrId::STR_PEEK_PAGE;
@@ -156,7 +141,7 @@ inline StrId actionLabel(const uint8_t action) {
   if (action == CrossPointSettings::BACK_HOME) return StrId::STR_BACK_HOME;
   if (action == CrossPointSettings::SELECT_CHAPTER) return StrId::STR_SELECT_CHAPTER;
   if (action == CrossPointSettings::ROTATE_FLIP) return StrId::STR_ROTATE_FLIP;
-  return StrId::STR_HOME_BUTTON_LOCK;
+  return StrId::STR_NONE_OPT;
 }
 
 inline void synchronize(CrossPointSettings& settings, Trigger preferred = Trigger::None) {
@@ -166,9 +151,6 @@ inline void synchronize(CrossPointSettings& settings, Trigger preferred = Trigge
   const bool longMenu = settings.longPressMenuAction == CrossPointSettings::LONG_MENU_QUICK_ACTIONS;
   const bool powerUp = settings.powerChordAction == CrossPointSettings::CHORD_QUICK_ACTIONS;
   const bool upDown = settings.sideButtonChordAction == CrossPointSettings::CHORD_QUICK_ACTIONS;
-  const bool tapHome = settings.homeButtonTapAction == CrossPointSettings::QUICK_ACTIONS;
-  const bool longPressHome = settings.homeButtonLongPressAction == CrossPointSettings::QUICK_ACTIONS;
-  const bool doubleTapHome = settings.homeButtonDoubleTapAction == CrossPointSettings::QUICK_ACTIONS;
   const bool sideUpShort = settings.sideButtonUpShort == CrossPointSettings::QUICK_ACTIONS;
   const bool sideUpLong = settings.sideButtonUpLong == CrossPointSettings::QUICK_ACTIONS;
   const bool sideDownShort = settings.sideButtonDownShort == CrossPointSettings::QUICK_ACTIONS;
@@ -190,12 +172,6 @@ inline void synchronize(CrossPointSettings& settings, Trigger preferred = Trigge
       owner = Trigger::PowerUp;
     else if (upDown)
       owner = Trigger::UpDown;
-    else if (tapHome)
-      owner = Trigger::TapHome;
-    else if (longPressHome)
-      owner = Trigger::LongPressHome;
-    else if (doubleTapHome)
-      owner = Trigger::DoubleTapHome;
     else if (sideUpShort)
       owner = Trigger::SideUpShort;
     else if (sideUpLong)
@@ -216,13 +192,6 @@ inline void synchronize(CrossPointSettings& settings, Trigger preferred = Trigge
   if (owner != Trigger::LongMenu && longMenu) settings.longPressMenuAction = CrossPointSettings::LONG_MENU_OFF;
   if (owner != Trigger::PowerUp && powerUp) settings.powerChordAction = CrossPointSettings::CHORD_DISABLED;
   if (owner != Trigger::UpDown && upDown) settings.sideButtonChordAction = CrossPointSettings::CHORD_DISABLED;
-  if (owner != Trigger::TapHome && tapHome) settings.homeButtonTapAction = CrossPointSettings::HOME_BUTTON_BACK_HOME;
-  if (owner != Trigger::LongPressHome && longPressHome) {
-    settings.homeButtonLongPressAction = CrossPointSettings::HOME_BUTTON_READER_MENU;
-  }
-  if (owner != Trigger::DoubleTapHome && doubleTapHome) {
-    settings.homeButtonDoubleTapAction = CrossPointSettings::HOME_BUTTON_TOGGLE_FRONTLIGHT;
-  }
   if (owner != Trigger::SideUpShort && sideUpShort) settings.sideButtonUpShort = CrossPointSettings::IGNORE;
   if (owner != Trigger::SideUpLong && sideUpLong) settings.sideButtonUpLong = CrossPointSettings::IGNORE;
   if (owner != Trigger::SideDownShort && sideDownShort) settings.sideButtonDownShort = CrossPointSettings::IGNORE;
@@ -251,15 +220,6 @@ inline void applyTrigger(CrossPointSettings& settings, const Trigger trigger) {
   if (settings.sideButtonChordAction == CrossPointSettings::CHORD_QUICK_ACTIONS) {
     settings.sideButtonChordAction = CrossPointSettings::CHORD_DISABLED;
   }
-  if (settings.homeButtonTapAction == CrossPointSettings::QUICK_ACTIONS) {
-    settings.homeButtonTapAction = CrossPointSettings::HOME_BUTTON_BACK_HOME;
-  }
-  if (settings.homeButtonLongPressAction == CrossPointSettings::QUICK_ACTIONS) {
-    settings.homeButtonLongPressAction = CrossPointSettings::HOME_BUTTON_READER_MENU;
-  }
-  if (settings.homeButtonDoubleTapAction == CrossPointSettings::QUICK_ACTIONS) {
-    settings.homeButtonDoubleTapAction = CrossPointSettings::HOME_BUTTON_TOGGLE_FRONTLIGHT;
-  }
   if (settings.sideButtonUpShort == CrossPointSettings::QUICK_ACTIONS)
     settings.sideButtonUpShort = CrossPointSettings::IGNORE;
   if (settings.sideButtonUpLong == CrossPointSettings::QUICK_ACTIONS)
@@ -275,9 +235,6 @@ inline void applyTrigger(CrossPointSettings& settings, const Trigger trigger) {
   if (trigger == Trigger::LongMenu) settings.longPressMenuAction = CrossPointSettings::LONG_MENU_QUICK_ACTIONS;
   if (trigger == Trigger::PowerUp) settings.powerChordAction = CrossPointSettings::CHORD_QUICK_ACTIONS;
   if (trigger == Trigger::UpDown) settings.sideButtonChordAction = CrossPointSettings::CHORD_QUICK_ACTIONS;
-  if (trigger == Trigger::TapHome) settings.homeButtonTapAction = CrossPointSettings::QUICK_ACTIONS;
-  if (trigger == Trigger::LongPressHome) settings.homeButtonLongPressAction = CrossPointSettings::QUICK_ACTIONS;
-  if (trigger == Trigger::DoubleTapHome) settings.homeButtonDoubleTapAction = CrossPointSettings::QUICK_ACTIONS;
   if (trigger == Trigger::SideUpShort) settings.sideButtonUpShort = CrossPointSettings::QUICK_ACTIONS;
   if (trigger == Trigger::SideUpLong) settings.sideButtonUpLong = CrossPointSettings::QUICK_ACTIONS;
   if (trigger == Trigger::SideDownShort) settings.sideButtonDownShort = CrossPointSettings::QUICK_ACTIONS;
@@ -294,9 +251,6 @@ inline Trigger triggerForSetting(uint8_t CrossPointSettings::* member) {
   if (member == &CrossPointSettings::longPressMenuAction) return Trigger::LongMenu;
   if (member == &CrossPointSettings::powerChordAction) return Trigger::PowerUp;
   if (member == &CrossPointSettings::sideButtonChordAction) return Trigger::UpDown;
-  if (member == &CrossPointSettings::homeButtonTapAction) return Trigger::TapHome;
-  if (member == &CrossPointSettings::homeButtonLongPressAction) return Trigger::LongPressHome;
-  if (member == &CrossPointSettings::homeButtonDoubleTapAction) return Trigger::DoubleTapHome;
   if (member == &CrossPointSettings::sideButtonUpShort) return Trigger::SideUpShort;
   if (member == &CrossPointSettings::sideButtonUpLong) return Trigger::SideUpLong;
   if (member == &CrossPointSettings::sideButtonDownShort) return Trigger::SideDownShort;

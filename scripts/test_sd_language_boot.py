@@ -153,7 +153,7 @@ def run_ui(program, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/simulator/program")
+    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/x4-classic-simulator/program")
     parser.add_argument("--installer", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=ROOT / ".cache/language-boot-tests")
     parser.add_argument("--ui", action="store_true", help="Also drive apply/reapply/English/failure through the real picker")

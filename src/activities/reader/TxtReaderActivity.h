@@ -13,9 +13,6 @@
 #include "ReaderProgressSaveDebouncer.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
-#if CROSSINK_APP_CAP_TOUCH
-#include "activities/reader/ReaderPinchGesture.h"
-#endif
 
 class TxtReaderActivity final : public Activity {
   PluginReaderEvents pluginEvents;
@@ -32,16 +29,12 @@ class TxtReaderActivity final : public Activity {
   int totalPages = 1;
   int pagesUntilFullRefresh = 0;
   // Session-only display toggle; cached page layout remains unchanged.
-  bool statusBarVisible = true;
   ReaderButtonShortcuts readerButtonShortcuts;
   bool longPowerButtonHandled = false;
   bool longPressBackHandled = false;
   bool longPressMenuHandled = false;
   bool skipRecentBookUpdateOnEntry = false;
   ReaderProgressSaveDebouncer progressSaveDebouncer;
-#if CROSSINK_APP_CAP_TOUCH
-  ReaderPinchGesture pinchFontGesture;
-#endif
 
   // Streaming text reader - stores file offsets for each page
   std::vector<size_t> pageOffsets;  // File offset for start of each page
@@ -92,7 +85,6 @@ class TxtReaderActivity final : public Activity {
   void saveProgressBeforeRestart();
   void loadProgress();
   void toggleDarkMode();
-  void toggleHomeButtonInReader();
   bool consumeLongPowerButtonRelease();
   bool consumeLongPowerButtonHold();
   static bool supportsQuickAction(CrossPointSettings::SHORT_PWRBTN action);
@@ -104,10 +96,6 @@ class TxtReaderActivity final : public Activity {
   // Font changes and layout invalidation share the caller's RenderLock.
   void rebuildTextLayout();
   bool applyReaderOrientation(uint8_t orientation);
-#if CROSSINK_APP_CAP_TOUCH
-  bool handlePinchFontResize();
-  void resetPinchFontGesture();
-#endif
 
   BookLoadingFeedback openingFeedback;
   bool showOpeningFeedback() {
@@ -134,10 +122,6 @@ class TxtReaderActivity final : public Activity {
   }
   void loop() override;
   void render(RenderLock&&) override;
-#if CROSSINK_APP_CAP_TOUCH
-  bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
-  bool handleTwoFingerRotation(bool clockwise) override;
-#endif
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     return true;
@@ -145,19 +129,12 @@ class TxtReaderActivity final : public Activity {
   bool isReaderActivity() const override { return true; }
   bool isBookReaderActivity() const override { return true; }
   bool usesMenuButtonOrientation() const override { return quickActionsPopup.isActive(); }
-  bool usesFullScreenReaderVerticalSwipes() const override {
-    return mappedInput.hasTouchHardware() && !mappedInput.hasHomeKey();
-  }
   bool canSnapshotForSleepOverlay() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool handleShortcutAction(uint8_t action) override;
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   std::string getCurrentBookPath() const override { return txt ? txt->getPath() : std::string{}; }
-  std::string getCurrentBookTitle() const override { return txt ? txt->getTitle() : std::string{}; }
-  bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;
-  void onFrontlightPanelOpened() override { saveProgressBeforeRestart(); }
-  bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
 
   // Renders the last saved page to the frame buffer without flushing to display.
   // Used by SleepActivity to prepare the background for the overlay sleep mode.

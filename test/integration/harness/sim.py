@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import functools
 import os
 import shutil
 import socket
@@ -30,37 +29,9 @@ from kosync import BASE_URL, partial_md5
 ROOT = Path(__file__).resolve().parents[3]
 INTEGRATION = ROOT / "test" / "integration"
 LIBRARY = INTEGRATION / "library"
-# CROSSINK_SIM_PROGRAM runs the scenarios on another simulator build, such as
-# x4-classic-simulator built into its own PLATFORMIO_BUILD_DIR.
-PROGRAM = Path(os.environ.get("CROSSINK_SIM_PROGRAM", ROOT / ".pio" / "build" / "simulator" / "program")).resolve()
-
-# The simulator profile the scenarios run on, as its PlatformIO env name. CI runs
-# x4-classic-simulator, Joy's device; set CROSSINK_SIM_ENV with CROSSINK_SIM_PROGRAM.
-SIM_ENV = os.environ.get("CROSSINK_SIM_ENV", "simulator")
-# The ESP32-C3 profiles restart into a network boot of their own for a catalog download
-# (BookOrbitCatalogBrowserActivity::restartForDownload, FREEINK_MCU_C3 only). The S3
-# profiles, x4-classic-simulator among them, download in place.
-C3_SIM_ENVS = ("simulator", "simulator-X3")
-# The S3 profiles queue a catalog download in the background instead and stay on the
-# listing (BookOrbitBackgroundDownloads, CROSSINK_APP_BACKGROUND_DOWNLOADS).
-RESTARTS_FOR_DOWNLOAD = SIM_ENV in C3_SIM_ENVS
-
-
-class Skip(Exception):
-    """A scenario that does not apply to this simulator profile."""
-
-
-def needs(*envs: str):
-    """Runs the scenario only on the given simulator profiles (SIM_ENV), else skips it."""
-    def decorate(function):
-        @functools.wraps(function)
-        def run(*args, **kwargs):
-            if SIM_ENV not in envs:
-                raise Skip(f"needs {', '.join(envs)}, running {SIM_ENV}")
-            return function(*args, **kwargs)
-        return run
-    return decorate
-
+# CROSSINK_SIM_PROGRAM runs the scenarios on another build of the simulator, such as one in
+# its own PLATFORMIO_BUILD_DIR.
+PROGRAM = Path(os.environ.get("CROSSINK_SIM_PROGRAM", ROOT / ".pio" / "build" / "x4-classic-simulator" / "program")).resolve()
 
 # The simulator's fixed fake MAC (simulator package esp_mac.h) drives both the
 # credential obfuscation and the device id the firmware reports to the server.

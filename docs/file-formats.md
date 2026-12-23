@@ -1872,8 +1872,7 @@ until it is customised, as two strings, `homeShelfTop` and `homeShelfBottom`, ea
 SmartScope or 5 Just downloaded (`bookorbit_new_books.bin`), and only a collection or
 SmartScope has an id and a name (`3:12:Science fiction`, `2::`). The name runs to the end
 of the string, so it may hold colons. A missing or unreadable value falls back to Discover
-over Recently Added. On the PSRAM boards, which fill Just downloaded, a saved 1 reads as 5;
-the X3 and X4 read a saved 5 as 1. The same holds for the shelves of
+over Recently Added. A saved 1 reads as 5. The same holds for the shelves of
 `bookorbit_home_pages.bin`. The BookOrbit settings chose these two before each slot had its
 own source; no screen changes them now.
 
@@ -2001,7 +2000,7 @@ through cache cleanup, so measurement and drawing use the same glyph substitutio
 The new identity rebuilds existing full and partial layouts for these families;
 body-only and built-in font identities stay unchanged. No binary payload changes.
 
-On X3 and X4, larger EPUB text uses the loaded bitmap. A larger SD font no
+With bitmap fonts, larger EPUB text uses the loaded bitmap. A larger SD font no
 longer participates in the reader font identity, so cached layouts that used
 one rebuild automatically.
 
@@ -2704,14 +2703,14 @@ Hardware acceptance: clear only the test book's cache, open legacy/PXC2 variants
 with SD font and AA, visit/revisit image pages and sleep, compare portrait and
 landscape output, and record internal free/largest heap blocks and low-water
 marks. Repeat corrupt sidecars, full/read-only SD, interrupted writes and book
-replacement at the same path on X3/X4, Sticky (SPI SD) and X4 Pro (SDMMC).
+replacement at the same path.
 
 ### CSS rules cache revision 18
 
 Revision 18 adds the serialized `list-style-type` property used to number
 ordered lists and suppress list markers. It also includes the PSRAM streamed
 stylesheet path introduced in revision 16, which admits sources up to 512 KiB
-on PSRAM readers while C3 retains its 128 KiB limit. Existing rule-count and
+on PSRAM readers. Existing rule-count and
 internal-memory guards still apply. Rebuilding an invalid CSS cache also
 invalidates section caches through the existing EPUB-load path, so books that
 previously cached zero rules can restore hidden content and layout rules.
@@ -2989,7 +2988,6 @@ Section cache version 96 (partial version `0xD1`) adds breakable, space-free tok
 
 Section cache version 97 (partial version `0xD2`) prevents justification from stretching boundaries inside hyphenated words. Complete and suspended layouts from earlier versions rebuild automatically; the binary payload is unchanged.
 
-
 ## Reading session outbox
 
 New measured sessions supplement the existing book/global counters and daily
@@ -3054,46 +3052,6 @@ Writes use `.tmp` staging and `.old` recovery. The device secret is not stored o
 the SD card. Existing EPUB cache formats are unchanged; those caches may contain
 decoded content and are usable by the reader only after its book-open access check.
 
-## Optional battery diagnostic log (CSV v3)
-
-`/battery_log.csv` is enabled only with `CROSSINK_BATTERY_DIAG_LOG=1` and appends
-one row on wake and sleep. Picco also appends a `charge_complete` row when a
-USB poll first observes charger completion during a boot. It checks once a minute
-while awake and every 30 seconds on the USB sleep screen. A confirmed return to
-charging or a disconnect allows a later completion to be logged again. On the
-sleep screen, this row’s `display_soc` is the last percentage the overlay
-successfully painted. While awake it comes from the status bar in the last
-completed foreground render. The field is empty when that source has no
-numeric battery readout.
-The v3 header is:
-
-```text
-timestamp,uptime_ms,soc,mv,charging,event,version,git_sha,git_dirty,device,wake_route,display_soc,usb,charge_done,charger_status,estimate_state,settle_ms,sample_age_ms,resumed
-```
-
-`soc` is a fresh backend estimate; `display_soc` is the most recent displayed
-estimate and may be empty before the first UI sample. Picco `mv` is the median
-of three immediate ADC conversions. `usb` and `charge_done` report charger
-observations, and `charger_status` is its raw status register in decimal.
-`estimate_state` is 0 unknown, 1 battery, 2 charging, 3 external idle, or 4 full.
-The percentage is an estimate: 100% can appear while the charger is topping
-off. Only `charge_done=1` / `estimate_state=4` indicates observed charger completion.
-`settle_ms` is the remaining transition settling interval. `sample_age_ms` is
-the age of the UI sample, including sleep on Picco; `resumed` marks successful
-restoration of its estimator from RTC memory. Unsupported/failed readings are
-empty, not zero. Logging does not advance or force-refresh the UI estimate.
-
-Existing v1/v2 files are preserved as `/battery_log_v1.csv` or
-`/battery_log_v2.csv`, adding a numbered suffix if needed. Unknown headers are
-left untouched. Appending stops at the existing 128 KiB cap. RTC estimate state
-is versioned and validated in retained RAM; it adds no SD/NVS file format.
-
-### Temporary bulk-sync preparation
-
-`/.crosspoint/sync-prepared/` holds disposable version-1 records for one explicit Sync Books/Folder run. It is cleared before preparation and when the activity finishes. A path-CRC filename is checked against the full stored book path. Each record uses the SyncFiles trailing CRC, starts with a version byte and path string16, then the saved spine/page/page-count (u16), visible offset (u32), offset-present byte, document/XPath strings16, percentage (float), device string16, and optional metadata. Metadata has a presence byte, filename/title/authors/ISBN/ASIN/series strings16, and optional series index (presence byte plus float). Reading validates the saved-position fields against current progress; these files never replace pending flags or acknowledge an upload.
-
-Clipping uploads use `/.crosspoint/clipping-sync/upload.tmp` as a disposable JSON body. It is fully written and closed before TLS, read in bounded chunks, and removed on every exit. Existing persistent progress and clipping formats are unchanged.
-
 ## Sync diagnostic logs
 
 `/.crossink/sync.log` on the SD card records foreground sync request outcomes. Each line contains Unix UTC seconds, uptime in milliseconds, the HTTP method, a redacted API route, the HTTP status (0 before a response; negative for transport errors), and a fixed outcome label. UTC may be unset before the reader synchronizes its clock; uptime still orders the events within that boot. Credentials, server addresses, request/response bodies, book names, document IDs, and reading content are excluded.
@@ -3112,7 +3070,6 @@ Save writes all six values together; Reset and Cancel only affect the working
 copy until Save. Eight-byte version 1 records retain their four edges and inherit
 the device's default corner clearances; the next saved adjustment writes version 2.
 Older firmware does not understand version 2 and falls back to its defaults.
-
 
 ## Reading-stat backup recovery
 
@@ -3136,7 +3093,6 @@ is written before archiving originals and removed only after the replacement
 has been saved and read back. An interrupted recovery remains protected on the
 next boot. A confirmed restore advances the same live-reader refresh revision
 as an explicit statistics reset, so an open reader imports the recovered totals.
-
 
 ### CSS rules cache revision 23
 

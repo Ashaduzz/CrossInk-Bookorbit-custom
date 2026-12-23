@@ -16,9 +16,9 @@ from pathlib import Path
 
 from formats import write_progress_bin
 from server import FRESH_BOOK, admin_book, load_seed, request_json
-from sim import LIBRARY, file_transfer_portal, needs, presses, run_simulator, sd_card
+from sim import LIBRARY, file_transfer_portal, presses, run_simulator, sd_card
 
-from .downloads import PSRAM_SIM_ENVS, opened_book, series_copy
+from .downloads import opened_book, series_copy
 from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
 from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
 
@@ -63,7 +63,6 @@ def scenario_home_device_widgets() -> None:
         assert "Battery Use: asleep" in output, "Confirm on the Battery tile did not open Battery Use"
 
 
-@needs("x4-classic-simulator")
 def scenario_home_book_widgets() -> None:
     """Peek page, Dog-ears, Words looked up, Book stats and Next in series read the current
     book: a page dog-eared in the reader shows on Home's Dog-ears tile, and Confirm on that
@@ -137,7 +136,6 @@ def scenario_home_reading_widgets() -> None:
         assert state.get("openEpubPath") == most, f"Confirm on Most read did not open {most}: {state}"
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_home_ratings_widgets() -> None:
     """Rate these, Your favourites and Ratings summary (PSRAM boards, which keep ratings): the
     portal lists them by name; Home counts the rated books and finds the best ones in the
@@ -237,7 +235,6 @@ def scenario_home_library_widgets() -> None:
 HOME_SERIES = "Home Saga"
 
 
-@needs("x4-classic-simulator")
 def scenario_home_series_widgets() -> None:
     """Next in series and Series progress find the series in the card's own books, never in
     BookOrbit's list of it: with books 1 and 2 on the card (book 1's series written in lower
@@ -323,7 +320,6 @@ def write_saved_words(fs, records: list[tuple[str, str, str]]) -> None:
     (fs.crosspoint / SAVED_WORDS).write_text("".join(lines))
 
 
-@needs("x4-classic-simulator")
 def scenario_dictionary_saves_definition() -> None:
     """A word looked up while reading is saved for My Words with the start of its definition
     and the book's title, beside the book's own Lookup History."""

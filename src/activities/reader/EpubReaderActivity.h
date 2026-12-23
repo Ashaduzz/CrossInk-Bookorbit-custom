@@ -46,9 +46,6 @@
 #include "components/OptionPopup.h"
 #include "sync/KeptPosition.h"
 #include "sync/SyncPending.h"
-#if CROSSINK_APP_CAP_TOUCH
-#include "activities/reader/ReaderPinchGesture.h"
-#endif
 
 struct ToastRect {
   int x = 0;
@@ -73,7 +70,6 @@ class EpubReaderActivity final : public Activity {
     Activity::requestUpdate(immediate);
   }
 #endif
-  bool usesFullScreenReaderVerticalSwipes() const override { return true; }
 
   struct ReaderSettingsSnapshot {
     uint8_t fontFamily = 0;
@@ -118,7 +114,6 @@ class EpubReaderActivity final : public Activity {
     char dictionarySdFontFamilyName[64] = "";
     // Zero follows the reader's current physical point size.
     uint8_t dictionaryFontPointSize = 0;
-    uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
     ReaderSettingsSnapshot readerSettings;
   };
 
@@ -312,10 +307,6 @@ class EpubReaderActivity final : public Activity {
   void syncStatsTrackingState();
   void commitReadingStatsSession();
   void finalizeReadingStatsOnExit();
-  uint32_t globalStatsResetRevisionAtPanelOpen = 0;
-  uint32_t ttfRenderGenerationAtPanelOpen = 0;
-  bool pendingTtfRenderRelayout = false;
-  void relayoutAfterTtfRenderChange();
   // Signals that the next render should reposition within the newly loaded section
   // based on a cross-book percentage jump.
   bool pendingPercentJump = false;
@@ -333,24 +324,18 @@ class EpubReaderActivity final : public Activity {
   uint32_t pendingSearchOffset = UINT32_MAX;
   int searchBoxSpine = -1;
   int searchBoxPage = -1;
-  ReaderDrawerState touchReaderDrawerState{};
-#if CROSSINK_APP_CAP_TOUCH
-  std::unique_ptr<TouchReaderPreviewModel> touchReaderPreviewModel;
-  bool touchReaderPreviewAllocationAttempted = false;
-#endif
+  ReaderDrawerState readerDrawerState{};
   uint16_t pendingClippingIndex = UINT16_MAX;
   bool pendingScreenshot = false;
   bool pendingSyncSaveError = false;
   bool automaticPageTurnActive = false;
   // Session-only display toggle. Layout continues to reserve the same status
   // lane, so switching it never changes the EPUB's page breaks.
-  bool statusBarVisible = true;
   bool longPressMenuHandled = false;
   bool longPressBackHandled = false;
   bool longPowerButtonHandled = false;
   OptionPopup quickActionsPopup;
   ReaderButtonShortcuts readerButtonShortcuts;
-  bool touchDictionaryLookupHandled = false;
   int pageLoadRetryCount = 0;
   enum class BookmarkFeedbackType : uint8_t {
     Added,
@@ -366,7 +351,6 @@ class EpubReaderActivity final : public Activity {
   unsigned long completedFeedbackShowTime = 0UL;
   bool pendingTiltPageTurnFeedback = false;
   bool tiltPageTurnFeedbackEnabled = false;
-  bool homeButtonInReaderFeedback = false;
   unsigned long tiltPageTurnFeedbackShowTime = 0UL;
   bool pendingRenderModeToast = false;
   bool renderModeToastShown = false;
@@ -399,10 +383,6 @@ class EpubReaderActivity final : public Activity {
 
   // Footnote support
   std::vector<FootnoteEntry> currentPageFootnotes;
-#if CROSSINK_APP_CAP_TOUCH
-  ReaderPinchGesture pinchFontGesture;
-  FootnoteLinkTargets currentPageFootnoteTouchTargets{};
-#endif
   using SavedPosition = EpubLinkReturnState::Position;
   static constexpr int MAX_FOOTNOTE_DEPTH = EpubLinkReturnState::MAX_DEPTH;
   SavedPosition savedPositions[MAX_FOOTNOTE_DEPTH] = {};
@@ -638,21 +618,13 @@ class EpubReaderActivity final : public Activity {
   void openQuickActionsPopup();
   void executeFootnoteQuickAction(bool suppressInitialPowerRelease = false);
   void openFootnoteSelect(bool returnToReaderMenu);
-#if CROSSINK_APP_CAP_TOUCH
-  bool handlePinchFontResize();
-  void resetPinchFontGesture();
-  void buildFootnoteTouchTargets(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft);
-  bool handleTouchFootnoteLink(int touchX, int touchY);
-#endif
   void suppressPowerShortcutRelease();
   bool consumeLongPowerButtonRelease();
   bool consumeLongPowerButtonHold();
   bool executeShortPowerButtonAction();
   bool executeLongPowerButtonAction();
   void handleClippingJump(const ClippingJumpResult& clipping);
-  bool handleTouchDictionaryLookup();
-  void openWordSelect(bool framebufferContainsPage, int initialTouchX = -1, int initialTouchY = -1,
-                      bool autoLookupInitialWord = false);
+  void openWordSelect(bool framebufferContainsPage);
   std::unique_ptr<Page> reloadDictionaryLookupPage(int pageOffset = 0);
   static std::unique_ptr<Page> reloadDictionaryLookupPageCallback(void* context, int pageOffset);
   void onReaderMenuConfirm(EpubReaderMenuAction action, bool returnToReaderMenu = false,
@@ -680,7 +652,6 @@ class EpubReaderActivity final : public Activity {
   void showTiltPageTurnFeedback(bool enabled);
   // Shared dismissal rule for the transient bookmark/completed/tilt confirmations.
   bool transientFeedbackDismissed(unsigned long showTimeMs) const;
-  void toggleHomeButtonInReader();
   void showRenderModeToast(uint8_t renderMode);
   void showSafeModeToast();
   bool storeRenderModeToastRegion(const char* msg);
@@ -719,10 +690,6 @@ class EpubReaderActivity final : public Activity {
   }
   void loop() override;
   void render(RenderLock&& lock) override;
-#if CROSSINK_APP_CAP_TOUCH
-  bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
-  bool handleTwoFingerRotation(bool clockwise) override;
-#endif
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     cleanImageBasePending = true;
@@ -823,25 +790,10 @@ class EpubReaderActivity final : public Activity {
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
-  bool openReaderSettingsMenu() override {
-    if (!epub) {
-      return false;
-    }
-    openReaderMenu();
-    return true;
-  }
   bool handleShortcutAction(uint8_t action) override;
   std::string getCurrentBookPath() const override { return epub ? epub->getPath() : std::string{}; }
-  std::string getCurrentBookTitle() const override { return epub ? epub->getTitle() : std::string{}; }
-  bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;
-  std::unique_ptr<Activity> createFrontlightReadingStatsActivity() override;
-  void onFrontlightPanelOpened() override;
-  void onFrontlightPanelClosed() override;
   void onBackdropRenderedForOverlay() override { pageShownAtMs = 0UL; }
   void persistGlobalSettings() override { saveGlobalSettingsPreservingBookOverrides(); }
-  bool onFrontlightGlobalSettingsOpened() override { return beginGlobalSettingsEdit(); }
-  void onFrontlightGlobalSettingsClosed() override { endGlobalSettingsEdit(); }
-  bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
   bool handleExternalReaderMenuAction(uint8_t action) override;
   bool restorePendingOverlay(const PendingOverlayResume& resume) override;
   void setAutoPageTurnIntervalSeconds(uint16_t seconds);

@@ -1,9 +1,5 @@
 #include "BookRatings.h"
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
-
 #include <Arduino.h>
 #include <BookOrbitSyncClient.h>
 #include <FsHelpers.h>
@@ -677,5 +673,3 @@ void syncWithBookOrbit(const std::string& openBookPath, bool (*stop)()) {
 }
 
 }  // namespace BookRatings
-
-#endif

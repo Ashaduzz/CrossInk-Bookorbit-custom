@@ -13,10 +13,8 @@
 #include <string>
 #include <vector>
 
-#include "DeviceCapabilities.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/readingStatsIcons.h"
@@ -107,19 +105,6 @@ void LyraTheme::drawSubHeader(const GfxRenderer& renderer, Rect rect, const char
   renderer.drawText(UI_10_FONT_ID, currentX, rect.y + 6, truncatedLabel.c_str(), true, EpdFontFamily::REGULAR);
 
   renderer.drawLine(rect.x, rect.y + rect.height - 1, rect.x + rect.width - 1, rect.y + rect.height - 1, true);
-}
-
-int LyraTheme::getListRowStep(bool hasSubtitle, const int rowHeightScale) const {
-  const int rowScale = std::max(1, rowHeightScale);
-  int rowHeight =
-      ((hasSubtitle) ? LyraMetrics::values.listWithSubtitleRowHeight : LyraMetrics::values.listRowHeight) * rowScale;
-  return rowHeight;
-}
-
-int LyraTheme::getListPageItems(int contentHeight, bool hasSubtitle, const int rowHeightScale) const {
-  const int rowStep = getListRowStep(hasSubtitle, rowHeightScale);
-  if (rowStep <= 0) return 1;
-  return std::max(1, contentHeight / rowStep);
 }
 
 void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
@@ -227,7 +212,6 @@ void LyraTheme::drawListWithMetrics(const GfxRenderer& renderer, Rect rect, int 
                         true);
       continue;
     }
-    TouchRegistry::getInstance().add(Rect{rect.x, itemY, contentWidth, currentRowHeight}, i, TouchRegistry::Item);
 
     int rowTextWidth = textWidth;
 
@@ -296,55 +280,26 @@ void LyraTheme::drawListWithMetrics(const GfxRenderer& renderer, Rect rect, int 
 }
 
 void LyraTheme::drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const {
-  if (gpio.hasTouch()) return;
-
   const int screenWidth = renderer.getScreenWidth();
   constexpr int buttonWidth = LyraMetrics::values.sideButtonHintsWidth;  // Width on screen (height when rotated)
   constexpr int buttonHeight = 78;                                       // Height on screen (width when rotated)
   const int buttonMargin = UITheme::getHintSafeX(renderer, 0, buttonWidth);
 
-  if (deviceHasEdgeSideButtons(gpio)) {
-    // Edge-button layout (X3, X4 Pro): Up on left side, Down on right side, positioned higher
-    constexpr int x3ButtonY = 155;
+  // Edge buttons: Up on left side, Down on right side, positioned higher
+  constexpr int buttonY = 155;
 
-    if (topBtn != nullptr && topBtn[0] != '\0') {
-      renderer.drawRoundedRect(buttonMargin, x3ButtonY, buttonWidth, buttonHeight, 1, cornerRadius, false, true, false,
-                               true, true);
-      const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, topBtn);
-      renderer.drawTextRotated90CW(SMALL_FONT_ID, buttonMargin, x3ButtonY + (buttonHeight + textWidth) / 2, topBtn);
-    }
+  if (topBtn != nullptr && topBtn[0] != '\0') {
+    renderer.drawRoundedRect(buttonMargin, buttonY, buttonWidth, buttonHeight, 1, cornerRadius, false, true, false,
+                             true, true);
+    const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, topBtn);
+    renderer.drawTextRotated90CW(SMALL_FONT_ID, buttonMargin, buttonY + (buttonHeight + textWidth) / 2, topBtn);
+  }
 
-    if (bottomBtn != nullptr && bottomBtn[0] != '\0') {
-      const int rightX = UITheme::getHintSafeX(renderer, screenWidth - buttonWidth, buttonWidth);
-      renderer.drawRoundedRect(rightX, x3ButtonY, buttonWidth, buttonHeight, 1, cornerRadius, true, false, true, false,
-                               true);
-      const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, bottomBtn);
-      renderer.drawTextRotated90CW(SMALL_FONT_ID, rightX, x3ButtonY + (buttonHeight + textWidth) / 2, bottomBtn);
-    }
-  } else {
-    // X4 layout: Both buttons stacked on right side
-    const auto insets = renderer.getViewableInsets().rotated(static_cast<unsigned>(renderer.getOrientation()));
-    const int stackTop = std::clamp(topHintButtonY, static_cast<int>(insets.edges[0]),
-                                    std::max(static_cast<int>(insets.edges[0]),
-                                             renderer.getScreenHeight() - insets.edges[2] - 2 * buttonHeight - 5));
-    const char* labels[] = {topBtn, bottomBtn};
-    const int x = UITheme::getHintSafeX(renderer, screenWidth - buttonWidth, buttonWidth);
-
-    if (topBtn != nullptr && topBtn[0] != '\0') {
-      renderer.drawRoundedRect(x, stackTop, buttonWidth, buttonHeight, 1, cornerRadius, true, false, true, false, true);
-    }
-
-    if (bottomBtn != nullptr && bottomBtn[0] != '\0') {
-      renderer.drawRoundedRect(x, stackTop + buttonHeight + 5, buttonWidth, buttonHeight, 1, cornerRadius, true, false,
-                               true, false, true);
-    }
-
-    for (int i = 0; i < 2; i++) {
-      if (labels[i] != nullptr && labels[i][0] != '\0') {
-        const int y = stackTop + (i * buttonHeight) + 5;
-        const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, labels[i]);
-        renderer.drawTextRotated90CW(SMALL_FONT_ID, x, y + (buttonHeight + textWidth) / 2, labels[i]);
-      }
-    }
+  if (bottomBtn != nullptr && bottomBtn[0] != '\0') {
+    const int rightX = UITheme::getHintSafeX(renderer, screenWidth - buttonWidth, buttonWidth);
+    renderer.drawRoundedRect(rightX, buttonY, buttonWidth, buttonHeight, 1, cornerRadius, true, false, true, false,
+                             true);
+    const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, bottomBtn);
+    renderer.drawTextRotated90CW(SMALL_FONT_ID, rightX, buttonY + (buttonHeight + textWidth) / 2, bottomBtn);
   }
 }

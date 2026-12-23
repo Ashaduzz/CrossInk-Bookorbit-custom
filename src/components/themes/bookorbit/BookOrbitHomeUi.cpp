@@ -9,12 +9,10 @@
 #include <cstdio>
 #include <cstring>
 
-#include "AppCapabilities.h"
 #include "BookOrbitHomeCovers.h"
 #include "BookOrbitHomeText.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIcons.h"
@@ -74,7 +72,7 @@ void BookOrbitHomeUi::drawPreview(const Source& source, const BookOrbitHomePages
 }
 
 void BookOrbitHomeUi::layOut(const Source& source, const int firstPage) {
-  showRing = !mappedInput.hasTouch();
+  showRing = true;
   coverCache.begin();
   // SETTINGS is read here and in render(), never in the model: GCC inlines a store's
   // getInstance(), static constructor and all, into a file that calls it only once,
@@ -687,7 +685,7 @@ std::string BookOrbitHomeUi::coverPath(const RecentBook& book, const int width, 
 uint32_t BookOrbitHomeUi::framebufferHash() const {
   // FNV-1a over 32-bit words: well under a millisecond for 48 KB. It lets render() trust
   // the framebuffer without tracking everything else that can draw into it (popups,
-  // child activities, the frontlight panel).
+  // child activities).
   const uint8_t* buffer = renderer.getFrameBuffer();
   if (buffer == nullptr) return 0;
   const size_t size = renderer.getBufferSize();
@@ -705,14 +703,9 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
   const int page = stops.pageAt(pageIndexNow);
   const int stop = showRing ? stops.selectedStopIndex(pageIndexNow) : -1;
 
-#if CROSSINK_APP_HOME_WIFI
   const bool wifi = HomeWifi::isConnected();
-#else
-  constexpr bool wifi = false;
-#endif
   const bool samePage = painted && !repaintRequested && paintedPage == pageIndexNow;
   if (samePage && refreshMode == HalDisplay::FAST_REFRESH && framebufferHash() == paintedHash) {
-    registerTouchTargets();
     if (stop == paintedStop && wifi == paintedWifi) return;
     if (stop != paintedStop) {
       drawRing(paintedStop, false);
@@ -738,7 +731,6 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
     }
     paintPage(page);
     drawRing(stop, true);
-    registerTouchTargets();
     renderer.displayBuffer(mode);
     // The big numbers come from a compressed reader font, whose decompressed glyph group
     // takes about 10 KB. Home has no use for it until the next paint.
@@ -751,28 +743,6 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
   paintedStop = stop;
   paintedWifi = wifi;
   paintedHash = framebufferHash();
-}
-
-void BookOrbitHomeUi::registerTouchTargets() const {
-  const int currentPage = stops.currentPageIndex();
-  const int first = stops.pageFirstStopIndex(currentPage);
-  const int count = stops.pageStopCount(currentPage);
-  for (int i = first; i < first + count; i++) {
-    const Stop& stop = *stops.stopAt(i);
-    TouchRegistry::getInstance().add(Rect{stop.x, stop.y, stop.width, stop.height}, i, TouchRegistry::Item);
-  }
-  if (showRing) return;
-  const int footerY = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 40;
-  const int footerWidth = renderer.getScreenWidth() / 3;
-  if (!drawing()) {
-    TouchRegistry::getInstance().add(Rect{0, footerY, footerWidth, 40}, TAP_PREVIOUS_PAGE, TouchRegistry::Item);
-    TouchRegistry::getInstance().add(Rect{renderer.getScreenWidth() - footerWidth, footerY, footerWidth, 40},
-                                     TAP_NEXT_PAGE, TouchRegistry::Item);
-  }
-  if (editing() || drawing()) {
-    TouchRegistry::getInstance().add(Rect{footerWidth, footerY, renderer.getScreenWidth() - 2 * footerWidth, 40},
-                                     TAP_DONE, TouchRegistry::Item);
-  }
 }
 
 void BookOrbitHomeUi::drawRing(const int stopIndex, const bool state) const {

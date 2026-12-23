@@ -1,10 +1,8 @@
-# Scalable fonts on X4 Classic, X4 Pro, and Sticky
+# Scalable fonts
 
-On the X4 Classic, X4 Pro, and Sticky, CrossInk's built-in fonts (Bitter and
+The built-in fonts (Bitter and
 Lexend Deca) are scalable, so you can pick any size from 8 to 22 pt. You can also
-add your own static TrueType (`.ttf`) and OpenType (`.otf`) fonts. These
-readers have extra memory that makes this possible. The original X3 and X4 use
-fixed-size fonts and `.cpfont` font packs instead.
+add your own static TrueType (`.ttf`) and OpenType (`.otf`) fonts.
 
 ## Add your own scalable fonts
 
@@ -61,8 +59,7 @@ font, it may use a fallback font instead.
 
 ## Fonts embedded in EPUBs
 
-On a supported reader (X4 Classic, X4 Pro, or Sticky), open a book, then open
-the reader menu → Layout → Publisher fonts:
+Open a book, then open the reader menu → Layout → Publisher fonts:
 
 - **Off**: Use your selected reading font instead of the book's embedded fonts.
 - **Ignore Body Font** (default): Use your selected reading font instead of the
@@ -78,7 +75,7 @@ reader font.
 The book must include supported fonts. A publisher font may be unavailable or
 too large for the reader; in that case, your selected reading font is used.
 If a book's typography looks wrong, try **All Text** or **Off**. Compact tables
-continue to use your reading font. X3 and X4 do not use publisher fonts.
+continue to use your reading font.
 
 Changing this option can make the reader prepare the book again. Your saved
 reading position, bookmarks, and clippings are kept.

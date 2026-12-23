@@ -1,6 +1,5 @@
 #pragma once
 
-#include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
@@ -16,10 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "AppCapabilities.h"
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
-#include "DeviceCapabilities.h"
 #include "KOReaderCredentialStore.h"
 #include "QuickActions.h"
 #include "activities/settings/SettingsActivity.h"
@@ -27,7 +24,6 @@
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FontFamilyLabel.h"
-#include "util/FrontlightSchedule.h"
 #include "util/InstantWakePolicy.h"
 
 inline std::string fontSizePointLabel(const uint8_t pointSize) { return std::to_string(pointSize) + " pt"; }
@@ -87,11 +83,6 @@ inline bool settingKeyIs(const SettingInfo& setting, const char* key) {
 inline bool isTiltPageTurnSetting(const SettingInfo& setting) {
   return settingKeyIs(setting, "tiltPageTurn") || settingKeyIs(setting, "tiltPageTurnDirection") ||
          settingKeyIs(setting, "tiltNextPageOnly") || settingKeyIs(setting, "tiltSensitivity");
-}
-
-inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
-  return SETTINGS.disablePageTurnGestures && (setting.valuePtr == &CrossPointSettings::pageTurnGesture ||
-                                              setting.valuePtr == &CrossPointSettings::previousPageGesture);
 }
 
 inline bool isSideButtonActionSetting(const SettingInfo& setting) {
@@ -361,7 +352,7 @@ inline SettingInfo buildSleepScreenSetting() {
   return s;
 }
 
-enum class ShortcutOptionCatalog { PowerButton, ButtonChord, LongPress, HomeButton, SideButton };
+enum class ShortcutOptionCatalog { PowerButton, ButtonChord, LongPress, SideButton };
 
 constexpr uint8_t SHORTCUT_OPTION_UNAVAILABLE = UINT8_MAX;
 
@@ -432,16 +423,8 @@ inline uint8_t shortcutRawValue(const ShortcutOptionCatalog catalog, const Cross
           return Chord::CHORD_CREATE_CLIPPING;
         case Action::LOOKUP_WORD:
           return Chord::CHORD_LOOKUP_WORD;
-        case Action::TOGGLE_HOME_BUTTON_IN_READER:
-          return Chord::CHORD_TOGGLE_HOME_BUTTON;
         case Action::QUICK_ACTIONS:
           return Chord::CHORD_QUICK_ACTIONS;
-        case Action::TOGGLE_FRONTLIGHT:
-          return Chord::CHORD_TOGGLE_FRONTLIGHT;
-        case Action::TOGGLE_TOUCHSCREEN:
-          return Chord::CHORD_TOGGLE_TOUCHSCREEN;
-        case Action::TOGGLE_PAGE_TURN_GESTURES:
-          return Chord::CHORD_TOGGLE_PAGE_TURN_GESTURES;
         case Action::QUICK_LOCK:
           return Chord::CHORD_QUICK_LOCK;
         case Action::BOOKORBIT_SYNC:
@@ -518,30 +501,14 @@ inline uint8_t shortcutRawValue(const ShortcutOptionCatalog catalog, const Cross
           return LongPress::LONG_MENU_SELECT_CHAPTER;
         case Action::ROTATE_FLIP:
           return LongPress::LONG_MENU_ROTATE_FLIP;
-        case Action::TOGGLE_PAGE_TURN_GESTURES:
-          return LongPress::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES;
         case Action::PAGE_TURN:
         case Action::PREVIOUS_PAGE:
         case Action::NEARBY_POSITION_SYNC:
-        case Action::TOGGLE_HOME_BUTTON_IN_READER:
-        case Action::TOGGLE_FRONTLIGHT:
-        case Action::TOGGLE_TOUCHSCREEN:
           return SHORTCUT_OPTION_UNAVAILABLE;
         default:
           return SHORTCUT_OPTION_UNAVAILABLE;
       }
       break;
-    case ShortcutOptionCatalog::HomeButton:
-      switch (action) {
-        case Action::BACK_HOME:
-          return CrossPointSettings::HOME_BUTTON_BACK_HOME;
-        case Action::TOGGLE_TILT_PAGE_TURN:
-        case Action::TOGGLE_HOME_BUTTON_IN_READER:
-        case Action::TOGGLE_FRONTLIGHT:
-          return SHORTCUT_OPTION_UNAVAILABLE;
-        default:
-          return static_cast<uint8_t>(action);
-      }
   }
 
   return SHORTCUT_OPTION_UNAVAILABLE;
@@ -552,23 +519,7 @@ inline void appendShortcutOptions(SettingInfo& setting, const ShortcutOptionCata
   setting.enumValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
   setting.enumRawValues.reserve(QuickActions::shortcutActionOrder.size() + 3 + extraOptions);
 
-  if (catalog == ShortcutOptionCatalog::HomeButton) {
-    setting.enumValues.push_back(StrId::STR_BACK_HOME);
-    setting.enumRawValues.push_back(CrossPointSettings::HOME_BUTTON_BACK_HOME);
-    setting.enumValues.push_back(StrId::STR_HOME_READER);
-    setting.enumRawValues.push_back(CrossPointSettings::HOME_READER);
-    if (Frontlight.present()) {
-      setting.enumValues.push_back(StrId::STR_TOGGLE_FRONTLIGHT);
-      setting.enumRawValues.push_back(CrossPointSettings::HOME_BUTTON_TOGGLE_FRONTLIGHT);
-    }
-    setting.enumValues.push_back(StrId::STR_READER_MENU);
-    setting.enumRawValues.push_back(CrossPointSettings::HOME_BUTTON_READER_MENU);
-  }
-
   for (const auto action : QuickActions::shortcutActionOrder) {
-    if (catalog == ShortcutOptionCatalog::HomeButton &&
-        (action == CrossPointSettings::HOME_READER || action == CrossPointSettings::BACK_HOME))
-      continue;
     // Persist a saved stats shortcut even while tracking is disabled. The UI
     // removes it in getSettingsList(); availability must not invalidate storage.
     if (action != CrossPointSettings::READING_STATS && !QuickActions::isActionAvailable(static_cast<uint8_t>(action)))
@@ -591,11 +542,6 @@ inline SettingInfo buildShortcutSetting(const StrId nameId, uint8_t CrossPointSe
   SettingInfo setting = SettingInfo::Enum(nameId, valuePtr, std::vector<StrId>{}, key, StrId::STR_CAT_CONTROLS);
   appendShortcutOptions(setting, catalog);
   return setting;
-}
-
-inline SettingInfo buildHomeButtonActionSetting(const StrId nameId, uint8_t CrossPointSettings::* const valuePtr,
-                                                const char* const key) {
-  return buildShortcutSetting(nameId, valuePtr, key, ShortcutOptionCatalog::HomeButton);
 }
 
 inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t CrossPointSettings::* const valuePtr,
@@ -621,48 +567,14 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // ACTION-type entries and entries without a key are device-only.
 //
 // UI consumers own their descriptors; persistence visits and releases each entry.
-// The count is this fork's: upstream's 112 common entries less its five two-finger and
-// eight Sync Server account entries, plus the seven BookOrbit ones, the clock latch
-// toggle, Recap After Time Away and Performance Mode, less Include Release Candidates,
-// UI Theme and Swap Library/File Browser (BookOrbit Home is the only Home).
-// Publisher Fonts is compiled only on
-// scalable-font builds; Wi-Fi at Home only on the PSRAM boards; ten entries (nine two-finger and edge gestures, and
-// Word Hold Action) only for touch devices; the eight Sync Server account entries only with its build switch; Two-tone
-// Text AA only on the EEGO A4; Instant Wake only on the X4 Classic. getBaseSettingsCapacity() adds the four persisted
-// IMU entries and the slide switch.
-#if CROSSINK_APP_CAP_KOREADER_SYNC
-inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
-#else
-inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 0;
-#endif
+// The count covers every entry forEachBaseSetting() visits, the four tilt entries included:
+// they are listed whether or not the sensor answered, so saved tilt preferences survive a
+// failed probe. Publisher Fonts is compiled only on scalable-font builds.
 #if CROSSINK_SCALABLE_FONTS
-inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 97;
 #else
-inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 0;
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 96;
 #endif
-#if FREEINK_DEVICE_EEGO_A4
-inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
-#else
-inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
-#endif
-inline constexpr size_t BASE_SETTINGS_HOME_WIFI_ENTRIES = CROSSINK_APP_HOME_WIFI ? 1 : 0;
-inline constexpr size_t BASE_SETTINGS_INSTANT_WAKE_ENTRIES = CROSSINK_APP_INSTANT_WAKE ? 1 : 0;
-inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    107 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
-    BASE_SETTINGS_EEGO_ENTRIES + BASE_SETTINGS_HOME_WIFI_ENTRIES + BASE_SETTINGS_INSTANT_WAKE_ENTRIES;
-
-#if FREEINK_DEVICE_PICCO
-inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 1;
-#else
-inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
-#endif
-
-inline size_t getBaseSettingsCapacity() {
-  // The four tilt entries are inserted on every board, sensor or not, so saved tilt
-  // preferences survive a failed probe; counting them only with a sensor made the list
-  // outgrow its reserve and double its capacity for the life of the process.
-  return BASE_SETTINGS_CAPACITY + 4 + SLIDE_SWITCH_SETTINGS_COUNT;
-}
 
 using SettingVisitor = void (*)(SettingInfo&&, void*);
 // Inspect or move each descriptor during the callback; borrowed references expire on return.
@@ -700,11 +612,8 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
         removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::READING_STATS_SLEEP));
         removeEnumRawValue(setting, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
       } else if (setting.valuePtr == &CrossPointSettings::shortPwrBtn ||
-                 setting.valuePtr == &CrossPointSettings::longPwrBtn ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonTapAction ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonDoubleTapAction ||
-                 setting.valuePtr == &CrossPointSettings::homeButtonLongPressAction ||
-                 isSideButtonActionSetting(setting) || isFrontButtonActionSetting(setting)) {
+                 setting.valuePtr == &CrossPointSettings::longPwrBtn || isSideButtonActionSetting(setting) ||
+                 isFrontButtonActionSetting(setting)) {
         removeEnumRawValue(setting, CrossPointSettings::READING_STATS);
       } else if (setting.valuePtr == &CrossPointSettings::powerChordAction ||
                  setting.valuePtr == &CrossPointSettings::sideButtonChordAction) {
@@ -716,106 +625,8 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
       }
     }
   }
-  if (!deviceHasFrontButtons()) {
-    v.erase(
-        std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_MENU_NAVIGATION; }),
-        v.end());
-  }
-  const bool hasTouch = gpio.hasTouch();
-  if (!hasTouch) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_WORD_HOLD_ACTION ||
-                                    s.nameId == StrId::STR_DISABLE_TOUCHSCREEN || s.nameId == StrId::STR_NEXT_PAGE ||
-                                    s.nameId == StrId::STR_PREV_PAGE || s.nameId == StrId::STR_TAP_HIDE_STATUS_BAR ||
-                                    s.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-                                    s.nameId == StrId::STR_TWO_FINGER_ROTATION ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT ||
-                                    s.nameId == StrId::STR_LEFT_EDGE_UP || s.nameId == StrId::STR_LEFT_EDGE_DOWN ||
-                                    s.nameId == StrId::STR_RIGHT_EDGE_UP || s.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-                           }),
-            v.end());
-  }
-  if (!gpio.supportsMultiTouch()) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-                                    s.nameId == StrId::STR_TWO_FINGER_ROTATION ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
-                                    s.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT;
-                           }),
-            v.end());
-  }
   for (auto& setting : v) {
-    const bool isConfigurableSwipe =
-        setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-        setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT ||
-        setting.nameId == StrId::STR_LEFT_EDGE_UP || setting.nameId == StrId::STR_LEFT_EDGE_DOWN ||
-        setting.nameId == StrId::STR_RIGHT_EDGE_UP || setting.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-    if (!isConfigurableSwipe) continue;
-    if (!Frontlight.present()) {
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH);
-    } else if (!Frontlight.hasColorTemperature()) {
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH);
-      removeEnumRawValue(setting, CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH);
-    }
-  }
-  if (hasTouch) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_FRONT_BTN_FOLLOW_ORIENTATION ||
-                                    s.nameId == StrId::STR_SUNLIGHT_FADING_FIX;
-                           }),
-            v.end());
-  }
-  if (!gpio.hasHomeKey()) {
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [](const SettingInfo& s) {
-                             return s.nameId == StrId::STR_IN_READER || s.nameId == StrId::STR_HOME_BUTTON_TAP ||
-                                    s.nameId == StrId::STR_HOME_BUTTON_DOUBLE_TAP ||
-                                    settingKeyIs(s, "homeButtonLongPressAction");
-                           }),
-            v.end());
-    for (auto& setting : v) {
-      if (settingKeyIs(setting, "shortPwrBtn") || settingKeyIs(setting, "longPwrBtn")) {
-        removeEnumRawValue(setting, CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER);
-      } else if (settingKeyIs(setting, "powerChordAction") || settingKeyIs(setting, "sideButtonChordAction")) {
-        removeEnumRawValue(setting, shortcutRawValue(ShortcutOptionCatalog::ButtonChord,
-                                                     CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER));
-      }
-    }
-  }
-  if (!Frontlight.present() || !gpio.hasTouch()) {
-    for (auto& setting : v) {
-      if (!settingKeyIs(setting, "shortPwrBtn") && !settingKeyIs(setting, "longPwrBtn") &&
-          !settingKeyIs(setting, "powerChordAction") && !settingKeyIs(setting, "sideButtonChordAction")) {
-        continue;
-      }
-      const auto catalog = settingKeyIs(setting, "powerChordAction") || settingKeyIs(setting, "sideButtonChordAction")
-                               ? ShortcutOptionCatalog::ButtonChord
-                               : ShortcutOptionCatalog::PowerButton;
-      if (!Frontlight.present()) {
-        removeEnumRawValue(setting, shortcutRawValue(catalog, CrossPointSettings::TOGGLE_FRONTLIGHT));
-      }
-      if (!gpio.hasTouch()) {
-        removeEnumRawValue(setting, shortcutRawValue(catalog, CrossPointSettings::TOGGLE_TOUCHSCREEN));
-      }
-    }
-  }
-  if (!CrossPointSettings::isRefreshNeverAvailable()) {
-    for (auto& setting : v) {
-      if (setting.nameId == StrId::STR_REFRESH_FREQ) {
-        removeEnumRawValue(setting, CrossPointSettings::REFRESH_NEVER);
-      }
-    }
+    if (setting.nameId == StrId::STR_REFRESH_FREQ) removeEnumRawValue(setting, CrossPointSettings::REFRESH_NEVER);
   }
   if (registry && registry->getFamilyCount() > 0) {
     auto it = std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_FONT_FAMILY; });
@@ -861,7 +672,6 @@ inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_PAGE_LAYOUT, SettingAction::ReaderPageLayout));
   readerSettings.push_back(SettingInfo::Action(StrId::STR_STATUS_BARS, SettingAction::CustomiseStatusBar));
   addSettingByName(readerSettings, allSettings, StrId::STR_PUBLISHER_PAGE_NUMBERS);
-  addSettingByName(readerSettings, allSettings, StrId::STR_DISABLE_TOUCHSCREEN);
   addSettingByName(readerSettings, allSettings, StrId::STR_EMBEDDED_STYLE);
   addSettingByName(readerSettings, allSettings, StrId::STR_IMAGES);
   addSettingByName(readerSettings, allSettings, StrId::STR_DICTIONARY);
@@ -882,9 +692,6 @@ inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<Se
   addSettingByName(settings, allSettings, StrId::STR_WORD_SPACING);
   addSettingByName(settings, allSettings, StrId::STR_CHARACTER_SPACING);
   addSettingByName(settings, allSettings, StrId::STR_TEXT_AA);
-#if FREEINK_DEVICE_EEGO_A4
-  addSettingByName(settings, allSettings, StrId::STR_TWO_TONE_TEXT_AA);
-#endif
   addSettingByName(settings, allSettings, StrId::STR_TEXT_DARKNESS);
   addSettingByName(settings, allSettings, StrId::STR_FOCUS_READING);
   addSettingByName(settings, allSettings, StrId::STR_GUIDE_READING);
@@ -930,7 +737,7 @@ inline bool hasSettingByName(const std::vector<SettingInfo>& allSettings, StrId 
 }
 
 inline bool hasSideButtonChordSetting(const std::vector<SettingInfo>& allSettings) {
-  return deviceSupportsSideButtonChord(gpio) && hasSettingByName(allSettings, StrId::STR_SIDE_BUTTON_CHORD);
+  return hasSettingByName(allSettings, StrId::STR_SIDE_BUTTON_CHORD);
 }
 
 inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vector<SettingInfo>& allSettings) {
@@ -938,91 +745,19 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   const bool hasTiltPageTurnDirectionSetting = hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
   const bool hasTiltNextPageOnlySetting = hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
   const bool hasTiltSensitivitySetting = hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY);
-  const bool hasTapsGestures = hasSettingByName(allSettings, StrId::STR_NEXT_PAGE);
-  const bool hasFrontButtons = deviceHasFrontButtons();
-  const bool hasHomeKey = gpio.hasHomeKey();
 
   std::vector<SettingInfo> settings;
-  settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasFrontButtons ? 2u : 0u) +
-                   (hasTiltPageTurnSetting ? 1u : 0u) + (hasTiltPageTurnDirectionSetting ? 1u : 0u) +
-                   (hasTiltNextPageOnlySetting ? 1u : 0u) + (hasTiltSensitivitySetting ? 1u : 0u) +
-                   (hasTapsGestures ? 1u : 0u));
-  if (hasHomeKey) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_HOME_BUTTON, SettingAction::ControlsHomeButton));
-  }
+  settings.reserve(5 + (hasTiltPageTurnSetting ? 1u : 0u) + (hasTiltPageTurnDirectionSetting ? 1u : 0u) +
+                   (hasTiltNextPageOnlySetting ? 1u : 0u) + (hasTiltSensitivitySetting ? 1u : 0u));
   settings.push_back(SettingInfo::Submenu(StrId::STR_POWER_BUTTON, SettingAction::ControlsPowerButton));
-  if (hasFrontButtons) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFrontButtons));
-  }
+  settings.push_back(SettingInfo::Submenu(StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFrontButtons));
   settings.push_back(SettingInfo::Submenu(StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSideButtons));
   settings.push_back(SettingInfo::Action(StrId::STR_QUICK_ACTIONS, SettingAction::QuickActions));
-  if (hasTapsGestures) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTapsGestures));
-  }
   if (hasTiltPageTurnSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN);
   if (hasTiltPageTurnDirectionSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
   if (hasTiltSensitivitySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
   if (hasTiltNextPageOnlySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
-  if (hasFrontButtons) addSettingByKey(settings, allSettings, "menuNavigation");
-#if FREEINK_DEVICE_PICCO
-  addSettingByKey(settings, allSettings, "slideSwitchAction");
-#endif
-  return settings;
-}
-
-inline std::vector<SettingInfo> buildControlsTapsGesturesSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  const bool hasPinch = hasSettingByName(allSettings, StrId::STR_PINCH_FONT_RESIZE);
-  const bool hasRotation = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_ROTATION);
-  const bool hasTwoFingerSwipe = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_SWIPE_UP);
-  const bool hasEdgeGestures = hasSettingByName(allSettings, StrId::STR_LEFT_EDGE_UP);
-  settings.reserve(5 + (hasPinch ? 1u : 0u) + (hasRotation ? 1u : 0u) + (hasTwoFingerSwipe ? 1u : 0u) +
-                   (hasEdgeGestures ? 1u : 0u));
-  addSettingByName(settings, allSettings, StrId::STR_NEXT_PAGE);
-  addSettingByName(settings, allSettings, StrId::STR_PREV_PAGE);
-  addSettingByName(settings, allSettings, StrId::STR_WORD_HOLD_ACTION);
-  if (hasPinch) addSettingByName(settings, allSettings, StrId::STR_PINCH_FONT_RESIZE);
-  if (hasRotation) addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_ROTATION);
-  addSettingByName(settings, allSettings, StrId::STR_TAP_HIDE_STATUS_BAR);
-  if (hasTwoFingerSwipe) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_TWO_FINGER_SWIPE, SettingAction::ControlsTwoFingerSwipe));
-  }
-  if (hasEdgeGestures) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_EDGE_GESTURES, SettingAction::ControlsEdgeGestures));
-  }
-  return settings;
-}
-
-inline std::vector<SettingInfo> buildControlsTwoFingerSwipeSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(4);
-  addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_SWIPE_UP);
-  addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_SWIPE_DOWN);
-  addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_SWIPE_LEFT);
-  addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_SWIPE_RIGHT);
-  return settings;
-}
-
-inline std::vector<SettingInfo> buildControlsEdgeGestureSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  if (!hasSettingByName(allSettings, StrId::STR_LEFT_EDGE_UP)) return settings;
-  settings.reserve(6);
-  settings.push_back(SettingInfo::SectionHeader(StrId::STR_LEFT_EDGE));
-  addSettingByName(settings, allSettings, StrId::STR_LEFT_EDGE_UP);
-  addSettingByName(settings, allSettings, StrId::STR_LEFT_EDGE_DOWN);
-  settings.push_back(SettingInfo::SectionHeader(StrId::STR_RIGHT_EDGE));
-  addSettingByName(settings, allSettings, StrId::STR_RIGHT_EDGE_UP);
-  addSettingByName(settings, allSettings, StrId::STR_RIGHT_EDGE_DOWN);
-  return settings;
-}
-
-inline std::vector<SettingInfo> buildControlsHomeButtonSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(4);
-  addSettingByName(settings, allSettings, StrId::STR_IN_READER);
-  addSettingByName(settings, allSettings, StrId::STR_HOME_BUTTON_TAP);
-  addSettingByName(settings, allSettings, StrId::STR_HOME_BUTTON_DOUBLE_TAP);
-  addSettingByKey(settings, allSettings, "homeButtonLongPressAction");
+  addSettingByKey(settings, allSettings, "menuNavigation");
   return settings;
 }
 
@@ -1085,36 +820,13 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   };
 
   displaySettings.push_back(SettingInfo::Submenu(StrId::STR_SLEEP_SCREEN, SettingAction::DisplaySleepScreen));
-  if (Frontlight.present()) {
-    displaySettings.push_back(SettingInfo::Submenu(StrId::STR_FRONTLIGHT, SettingAction::DisplayFrontlight));
-  }
   displaySettings.push_back(SettingInfo::Action(StrId::STR_STATUS_BAR, SettingAction::DisplayStatusBar));
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
   addDisplaySetting(StrId::STR_UI_SCALE);
-  addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 
   return displaySettings;
-}
-
-inline std::vector<SettingInfo> buildDisplayFrontlightSettingsList(const std::vector<SettingInfo>& allSettings) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(4);
-
-  auto addDisplaySetting = [&](const StrId nameId) {
-    const auto it = std::find_if(allSettings.begin(), allSettings.end(),
-                                 [nameId](const auto& setting) { return setting.nameId == nameId; });
-    if (it != allSettings.end()) settings.push_back(*it);
-  };
-
-  addDisplaySetting(StrId::STR_RESTORE_LIGHT_ON_WAKE);
-  if (halClock.isAvailable()) {
-    addDisplaySetting(StrId::STR_FRONTLIGHT_SCHEDULE);
-    addDisplaySetting(StrId::STR_START);
-    addDisplaySetting(StrId::STR_END);
-  }
-  return settings;
 }
 
 inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<SettingInfo>& allSettings) {
@@ -1147,23 +859,13 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
-#if CROSSINK_APP_HOME_WIFI
   addSettingByName(systemSettings, allSettings, StrId::STR_WIFI_AT_HOME);
-#endif
   addSettingByName(systemSettings, allSettings, StrId::STR_PERFORMANCE_MODE);
-#if CROSSINK_APP_CAP_KOREADER_SYNC
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
-#if CROSSINK_APP_CAP_OPDS
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
-#if !FREEINK_DEVICE_PICCO
-  // Picco retains the vendor recovery slot and has no spare application slot.
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
   return systemSettings;
@@ -1180,15 +882,10 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   std::vector<SettingInfo> settings;
   settings.reserve(16);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
-#if !CROSSINK_APP_CAP_TOUCH
-  // Button boards only: the PIN prompt has no touch number pad.
   settings.push_back(SettingInfo::Action(StrId::STR_DEVICE_PIN, SettingAction::DevicePin));
-#endif
   settings.push_back(SettingInfo::Action(StrId::STR_BATTERY_USE, SettingAction::BatteryUse));
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
-#if CROSSINK_APP_INSTANT_WAKE
   addSettingByName(settings, allSettings, StrId::STR_INSTANT_WAKE);
-#endif
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_LANGUAGES, SettingAction::DownloadLanguages));

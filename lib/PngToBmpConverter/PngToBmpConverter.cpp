@@ -884,8 +884,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     ctx.currentRow = temp;
   }
 
-  if (success) {
-  }
   return success;
 }
 

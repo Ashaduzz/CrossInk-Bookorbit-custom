@@ -111,7 +111,6 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   DictionaryFont,
   Spacing,
   TextAa,
-  TwoToneTextAa,
   TextDarkness,
   Focus,
   GuideDots,
@@ -167,7 +166,6 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SyncProgress,
   NearbyPositionSync,
   SendNearbyBook,
-  BookWordHoldAction,
   BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
   // This fork's reading features: Peek Page (Location) and Sleep at Chapter End (More).
   PeekPagePin,
@@ -225,9 +223,6 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   font.add(ReaderDrawerCatalogItem::DictionaryFont);
   font.add(ReaderDrawerCatalogItem::Spacing);
   font.add(ReaderDrawerCatalogItem::TextAa);
-#if FREEINK_DEVICE_EEGO_A4
-  font.add(ReaderDrawerCatalogItem::TwoToneTextAa);
-#endif
   font.add(ReaderDrawerCatalogItem::TextDarkness);
   font.add(ReaderDrawerCatalogItem::Focus);
   font.add(ReaderDrawerCatalogItem::GuideDots);
@@ -292,9 +287,6 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   auto& settings = catalog[static_cast<size_t>(ReaderDrawerTab::Settings)];
   settings.add(ReaderDrawerCatalogItem::StatusBar);
   settings.add(ReaderDrawerCatalogItem::Controls);
-#if CROSSINK_APP_CAP_TOUCH
-  if (!available.buttonDevice) settings.add(ReaderDrawerCatalogItem::BookWordHoldAction);
-#endif
   settings.add(ReaderDrawerCatalogItem::BookDictionary);
   settings.add(ReaderDrawerCatalogItem::RenderMode);
   settings.add(ReaderDrawerCatalogItem::IndexingMethod);
@@ -335,24 +327,6 @@ constexpr bool readerDrawerSliderPreviewsText(const ReaderDrawerPane pane) {
 // so every preview pane puts the sample in a full-height column beside them.
 constexpr bool readerDrawerSamplePreviewBesideControls(const bool landscape) { return landscape; }
 
-constexpr bool shouldRenderReaderDrawerAntiAliasing(const bool previewRendered, const bool textAntiAliasing,
-                                                    const bool foregroundBlack) {
-  return previewRendered && textAntiAliasing && foregroundBlack;
-}
-
-// Panes with more vertical content than a single control row: Spacing/Margins place
-// two annotated sliders, and Percent/StablePage place a 4-row numeric keypad. Keep
-// their extra landscape height separate from the compact list panes.
-constexpr bool readerDrawerNeedsTallLandscapeSheet(const ReaderDrawerPane pane) {
-  return readerDrawerSliderPreviewsText(pane) || pane == ReaderDrawerPane::Percent ||
-         pane == ReaderDrawerPane::StablePage;
-}
-
-constexpr bool readerDrawerNeedsExternalBackdrop(const bool previewDirty, const bool previewModelValid,
-                                                 const bool activeFontChanged) {
-  return !previewDirty || (!previewModelValid && !activeFontChanged);
-}
-
 constexpr bool isReaderDrawerRowFocused(const bool buttonFocusActive, const int16_t selectedIndex,
                                         const int16_t rowIndex) {
   return buttonFocusActive && selectedIndex == rowIndex;
@@ -367,25 +341,14 @@ constexpr int readerDrawerVisibleRows(const int16_t listHeight, const int16_t ro
   return rowHeight + rowGap > 0 ? (listHeight + rowGap) / (rowHeight + rowGap) : 1;
 }
 
-constexpr int16_t readerDrawerListHeightForRows(const int rows, const int16_t rowHeight, const int16_t rowGap) {
-  if (rows <= 0) return 0;
-  return static_cast<int16_t>(rows * rowHeight + (rows - 1) * rowGap);
-}
-
 struct ReaderDrawerState {
-  ReaderDrawerTab tab = ReaderDrawerTab::Font;
+  ReaderDrawerTab tab = ReaderDrawerTab::More;
   ReaderDrawerPane pane = ReaderDrawerPane::Root;
   int16_t selectedIndex = 0;
   std::array<int16_t, READER_DRAWER_TAB_COUNT> rootTopIndex{};
   int16_t paneTopIndex = 0;
   int16_t pendingFontIndex = -1;
 };
-
-inline ReaderDrawerState initialReaderDrawerState(const bool hasTouchHardware) {
-  ReaderDrawerState state;
-  state.tab = hasTouchHardware ? ReaderDrawerTab::Font : ReaderDrawerTab::More;
-  return state;
-}
 
 inline void restoreReaderDrawerScroll(ReaderDrawerState& state, const int16_t scrollPosition) {
   if (state.pane == ReaderDrawerPane::Root) {

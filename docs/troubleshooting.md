@@ -68,7 +68,7 @@ This document shows common issues and possible solutions while using the device 
 
 ### Device Information
 
-To see details about your reader, open **Settings > System > About**. Scroll with Up/Down on button devices, or swipe up and down on touch devices. Back returns you to Settings.
+To see details about your reader, open **Settings > System > About**. Scroll with Up/Down. Back returns you to Settings.
 
 The page shows read-only details such as the device model, firmware version, screen, storage, and memory. It does not show Wi-Fi names, passwords, or other personal identifiers, and it does not need a network connection. Close and reopen the page to refresh the numbers.
 
@@ -85,7 +85,7 @@ Do not share the whole `.crosspoint` folder. It also holds saved Wi-Fi, OPDS, an
 The easiest way to give a developer what they need is a support file. It is saved on the SD card only. Nothing is uploaded or sent anywhere.
 
 1. Open **Settings > System > About**.
-2. Choose **Export** (on touch devices, tap the Export button).
+2. Choose **Export**.
 3. Pick what to include:
    - **Device and global settings**, or
    - **Also include last opened EPUB settings**, which adds the reader settings for the one book you opened most recently.

@@ -13,7 +13,6 @@
 #include "components/CompactHeader.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/syncIcons.h"
@@ -105,9 +104,6 @@ bool shouldShowRtcBasedStats() { return halClock.isAvailable(); }
 int noRtcCardBaseHeight(const StatsLayout& layout) { return layout.globalCardH; }
 
 int statsHeaderHeight(const ThemeMetrics& metrics, const StatsLayout& layout, const MappedInputManager* mappedInput) {
-  if (mappedInput && mappedInput->hasTouchHardware()) {
-    return CompactHeader::height(metrics);
-  }
   return std::min(metrics.headerHeight, layout.headerHeight + UITheme::getDisplayStatusBarHeightIncrease());
 }
 
@@ -146,22 +142,10 @@ int statsAvailableHeight(const GfxRenderer& renderer, const bool showButtonHints
 
 void drawStatsHeader(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* title,
                      const bool showButtonHints, const bool showDate = false, const bool showSyncAction = false) {
-  if (mappedInput && mappedInput->hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, title, false, showDate, TouchHeaderBackButton::TITLE_VERTICAL_OFFSET,
-                                       showSyncAction ? TouchHeaderBackButton::TRAILING_ACTION_RESERVE : 0);
-    if (showSyncAction) {
-      // Touch has no Confirm hint, so Sync Reading Stats sits opposite the back button.
-      const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
-      TouchHeaderBackButton::drawTrailingIcon(renderer, header, icon_cloud_upload_32);
-      TouchRegistry::getInstance().add(TouchHeaderBackButton::trailingTouchRect(header), BookStatsTouchTarget::SyncAll,
-                                       TouchRegistry::Item);
-    }
-  } else {
-    const auto safe = statsSafeArea(renderer, showButtonHints);
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const Rect header = UITheme::getHeaderRect(renderer, CompactHeader::height(metrics), safe);
-    CompactHeader::drawTitle(renderer, title, showDate, &header);
-  }
+  const auto safe = statsSafeArea(renderer, showButtonHints);
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const Rect header = UITheme::getHeaderRect(renderer, CompactHeader::height(metrics), safe);
+  CompactHeader::drawTitle(renderer, title, showDate, &header);
 }
 
 StatsLayout measuredStatsLayout(const GfxRenderer& renderer, StatsLayout layout, const bool showRtcStats) {
@@ -413,8 +397,6 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   formatReadingStatsShortDate(stats.startDate, dateBuf, sizeof(dateBuf));
   snprintf(startedLabel, sizeof(startedLabel), "%s %s", tr(STR_STATS_STARTED), dateBuf);
   const int startedY = y + layout.topCardTitleH + rowH * 2;
-  TouchRegistry::getInstance().add(Rect(x, startedY, halfW, rowH), BookStatsTouchTarget::StartedDaysStat,
-                                   TouchRegistry::Item);
   drawStatCell(renderer, x, halfW, startedY, rowH, buf, startedLabel);
 
   ReadingStatsDate finishDisplayDate;
@@ -522,29 +504,14 @@ void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const 
 }
 
 void drawDateField(const GfxRenderer& renderer, const int x, const int y, const int w, const char* text,
-                   const bool selected, const int touchTarget = -1) {
+                   const bool selected) {
   const int h = renderer.getLineHeight(UI_12_FONT_ID) + 10;
-  if (touchTarget >= 0) {
-    TouchRegistry::getInstance().add(Rect(x, y, w, h), touchTarget, TouchRegistry::Item);
-  }
   renderer.fillRectDither(x, y, w, h, selected ? Color::LightGray : Color::White);
   renderer.drawRect(x, y, w, h, true);
   if (selected) {
     renderer.drawRect(x + 1, y + 1, w - 2, h - 2, true);
   }
   drawCenteredLabel(renderer, UI_12_FONT_ID, x, w, y + 5, text);
-}
-
-void drawDateAdjustButton(const GfxRenderer& renderer, const int x, const int y, const int size,
-                          const freeink::Icon& icon, const int touchTarget) {
-  TouchRegistry::getInstance().add(Rect(x, y, size, size), touchTarget, TouchRegistry::Item);
-  renderer.drawRect(x, y, size, size, true);
-  const freeink::ui::BitmapRef bitmap{icon.bits, icon.w, icon.h, freeink::ui::BitmapFormat::Mask1, true};
-  freeink::ui::forEachBitmapPixel(
-      freeink::ui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(size),
-                        static_cast<int16_t>(size)},
-      bitmap, freeink::ui::BitmapMode::Center,
-      [&renderer](const int16_t px, const int16_t py) { renderer.drawPixel(px, py, true); });
 }
 
 // Home's Year in reading figures, in the stats page's own card style: two rows of three.
@@ -932,16 +899,7 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   drawStatsHeader(renderer, mappedInput, tr(STR_READING_STATS), showButtonHints);
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto safe = statsSafeArea(renderer, showButtonHints);
-#if CROSSINK_APP_CAP_TOUCH
-  const bool landscape = statsLandscape(renderer);
-  const bool showTouchControls = mappedInput && mappedInput->hasTouch();
-  const int actionTotalHeight =
-      showTouchControls ? (landscape ? TouchActionButtons::kDefaultHeight
-                                     : TouchActionButtons::kDefaultHeight * 2 + TouchActionButtons::kDefaultGap)
-                        : 0;
-#else
   const int actionTotalHeight = 0;
-#endif
   const int titleY =
       std::max(safe.y + 96 + UITheme::getDisplayStatusBarHeightIncrease(), safe.y + CompactHeader::contentTop(metrics));
   const int cardY = titleY + renderer.getLineHeight(UI_12_FONT_ID) + 12;
@@ -964,15 +922,7 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
   const int yearW = 68;
   const int gap = 14;
   const int totalFieldW = monthW + gap + dayW + gap + yearW;
-#if CROSSINK_APP_CAP_TOUCH
-  constexpr int adjustButtonSize = 60;
-  constexpr int adjustButtonRightPadding = 34;
-  constexpr int adjustButtonGap = 24;
-  const int adjustButtonX = cardX + cardW - adjustButtonRightPadding - adjustButtonSize;
-  const int fieldAreaW = showTouchControls ? adjustButtonX - cardX - adjustButtonGap : cardW;
-#else
   const int fieldAreaW = cardW;
-#endif
   const int fieldStartX = cardX + (std::max(totalFieldW, fieldAreaW) - totalFieldW) / 2;
 
   char monthBuf[8];
@@ -989,11 +939,9 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
     snprintf(dayBuf, sizeof(dayBuf), "-");
     snprintf(yearBuf, sizeof(yearBuf), "-");
   }
-  drawDateField(renderer, fieldStartX, row1Y, monthW, monthBuf, selectedField == 0, BookStatsTouchTarget::dateField(0));
-  drawDateField(renderer, fieldStartX + monthW + gap, row1Y, dayW, dayBuf, selectedField == 1,
-                BookStatsTouchTarget::dateField(1));
-  drawDateField(renderer, fieldStartX + monthW + gap + dayW + gap, row1Y, yearW, yearBuf, selectedField == 2,
-                BookStatsTouchTarget::dateField(2));
+  drawDateField(renderer, fieldStartX, row1Y, monthW, monthBuf, selectedField == 0);
+  drawDateField(renderer, fieldStartX + monthW + gap, row1Y, dayW, dayBuf, selectedField == 1);
+  drawDateField(renderer, fieldStartX + monthW + gap + dayW + gap, row1Y, yearW, yearBuf, selectedField == 2);
 
   drawCenteredLabel(renderer, UI_10_FONT_ID, cardX, cardW, cardY + 24 + sectionGap, tr(STR_STATS_FINISHED_DATE), true);
   const bool showFinishedFields = stats.isCompleted && stats.finishedDate.isValid();
@@ -1006,38 +954,9 @@ void renderEditBookDatesPage(GfxRenderer& renderer, const MappedInputManager* ma
     snprintf(dayBuf, sizeof(dayBuf), "-");
     snprintf(yearBuf, sizeof(yearBuf), "-");
   }
-  drawDateField(renderer, fieldStartX, row2Y, monthW, monthBuf, selectedField == 3, BookStatsTouchTarget::dateField(3));
-  drawDateField(renderer, fieldStartX + monthW + gap, row2Y, dayW, dayBuf, selectedField == 4,
-                BookStatsTouchTarget::dateField(4));
-  drawDateField(renderer, fieldStartX + monthW + gap + dayW + gap, row2Y, yearW, yearBuf, selectedField == 5,
-                BookStatsTouchTarget::dateField(5));
-
-#if CROSSINK_APP_CAP_TOUCH
-  if (showTouchControls) {
-    const int fieldH = renderer.getLineHeight(UI_12_FONT_ID) + 10;
-    drawDateAdjustButton(renderer, adjustButtonX, row1Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,
-                         icon_chevron_up_32, BookStatsTouchTarget::DateAdjustUp);
-    drawDateAdjustButton(renderer, adjustButtonX, row2Y + (fieldH - adjustButtonSize) / 2, adjustButtonSize,
-                         icon_chevron_down_32, BookStatsTouchTarget::DateAdjustDown);
-
-    const Rect actionArea{safe.x + metrics.contentSidePadding,
-                          safe.y + safe.height - metrics.verticalSpacing - actionTotalHeight,
-                          safe.width - metrics.contentSidePadding * 2, actionTotalHeight};
-    auto actions = TouchActionButtons::vertical(actionArea, 2);
-    if (landscape) {
-      const int width = (actionArea.width - TouchActionButtons::kDefaultGap) / 2;
-      actions.container = actionArea;
-      actions.count = 2;
-      actions.buttons[0] = Rect{actionArea.x, actionArea.y, width, actionArea.height};
-      actions.buttons[1] = Rect{actionArea.x + width + TouchActionButtons::kDefaultGap, actionArea.y,
-                                actionArea.width - width - TouchActionButtons::kDefaultGap, actionArea.height};
-    }
-    const char* labels[] = {tr(STR_SAVE), tr(STR_CANCEL)};
-    TouchActionButtons::draw(renderer, actions, labels, 0, -1, UI_10_FONT_ID);
-    TouchRegistry::getInstance().add(actions.buttons[0], BookStatsTouchTarget::DateSave, TouchRegistry::Item);
-    TouchRegistry::getInstance().add(actions.buttons[1], BookStatsTouchTarget::DateCancel, TouchRegistry::Item);
-  }
-#endif
+  drawDateField(renderer, fieldStartX, row2Y, monthW, monthBuf, selectedField == 3);
+  drawDateField(renderer, fieldStartX + monthW + gap, row2Y, dayW, dayBuf, selectedField == 4);
+  drawDateField(renderer, fieldStartX + monthW + gap + dayW + gap, row2Y, yearW, yearBuf, selectedField == 5);
 
   if (showButtonHints && mappedInput) {
     const auto labels = mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_BACK)), tr(STR_NEXT_FIELD),

@@ -28,8 +28,6 @@ class DevicePinActivity final : public Activity {
   void render(RenderLock&&) override;
   bool isDeviceLock() const override { return mode == Mode::Unlock; }
   bool blocksGlobalInput() const override { return mode == Mode::Unlock; }
-  bool allowGlobalHomeGesture() const override { return mode != Mode::Unlock; }
-  bool allowFrontlightPanelGesture() const override { return mode != Mode::Unlock; }
 
  private:
   enum class Message : uint8_t { None, Wrong, Mismatch };

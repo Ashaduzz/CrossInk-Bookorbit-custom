@@ -273,25 +273,6 @@ void BookOrbitSyncActivity::handleUpdateOfferInput(const bool backRequested) {
     return;
   }
 #endif
-  if (canUpdate && mappedInput.hasTouch()) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const auto actions = BookOrbitSyncScreens::noRemoteProgressActionLayout(screen, metrics);
-    int touchedOption = -1;
-    const auto touch = mappedInput.rowTouch(touchedOption, actions.buttons[0].y,
-                                            TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
-                                            actions.count, actions.buttons[0].x,
-                                            actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
-    if (touch == MappedInputManager::RowTouch::Down) return;
-    if (touch == MappedInputManager::RowTouch::Tap) {
-      if (touchedOption == 0) {
-        startBookUpdate();
-      } else if (touchedOption == 1) {
-        returnToReader();
-      }
-      return;
-    }
-  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (canUpdate) {
       startBookUpdate();
@@ -321,21 +302,15 @@ bool BookOrbitSyncActivity::syncReadingBehindSleep() {
   }
   syncSession.reset();
   readingSynced = true;
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
   // At once: a wake press from here on does not undo what the open book sent.
   LastSleepSync::record(state == SYNC_FAILED ? LastSleepSync::Outcome::Failed : LastSleepSync::Outcome::Done);
-#endif
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
   // The other recent books, before the Home draws their progress.
   if (!sleepSyncWakeRequested()) {
     [[maybe_unused]] const bool anyThrough =
         BookOrbitRecentBooksSync::syncRecentBooks(renderer, epubPath, &sleepSyncWakeRequested);
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
     // With no book open, these alone tell whether the server answered.
     if (epubPath.empty() && !anyThrough) LastSleepSync::record(LastSleepSync::Outcome::Failed);
-#endif
   }
-#endif
   return true;
 }
 
@@ -343,25 +318,19 @@ void BookOrbitSyncActivity::runSleepSync() {
   LOG_INF("BookOrbit", "Sleep sync starting (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   sdFontSystem.releaseLoadedFont(renderer);
   wifiActivated = true;
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
   // What was read goes up first. The card work below can take minutes on a big card, and a
   // wake press (or a flat battery) during it used to end the sync before anything was sent.
   // The PSRAM boards have the heap to do that work with the radio up, dozing meanwhile.
   if (syncReadingBehindSleep()) WiFi.setSleep(true);
-#endif
   // The sync also recognises books copied to the card. Its offline half (the Library
   // index, the hashes) runs on the C3 before Wi-Fi takes its share of the heap.
   if (!sleepSyncWakeRequested()) BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
-#if CROSSINK_APP_BOOK_RATINGS
   // The content hashes the ratings pull asks BookOrbit about: offline too.
   if (!sleepSyncWakeRequested()) BookRatings::prepareSync(&sleepSyncWakeRequested);
-#endif
   // On the PSRAM boards a second chance: a network that did not answer before the card work,
   // or dropped out during it, has had time to come back.
   const bool wifiConnectedForSleepSync = syncReadingBehindSleep();
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
   if (!readingSynced && !sleepSyncWakeRequested()) LastSleepSync::record(LastSleepSync::Outcome::NoWifi);
-#endif
   // Asked before each step that needs the network: a connection that dropped is joined again
   // (a no-op while it is up), or every step after it would fail. Once no network answers, the
   // remaining steps are skipped rather than each waiting for one.
@@ -370,13 +339,11 @@ void BookOrbitSyncActivity::runSleepSync() {
     online = online && !sleepSyncWakeRequested() && SavedWifiConnect::connect(&sleepSyncWakeRequested);
     return online;
   };
-#if CROSSINK_APP_BOOK_RATINGS
   // Ratings given on the device go up, and BookOrbit's ratings of the books on the card come
   // down for the lists and the end screen: with the books' own work, before the Home refresh.
   if (canGoOnline()) {
     BookRatings::syncWithBookOrbit(epubPath, &sleepSyncWakeRequested);
   }
-#endif
   // The BookOrbit Home draws from what this boot's network leaves behind. Each step is
   // retried by the next sync, so a wake press can end it anywhere. Its tile dates the
   // snapshot as the last sync: a sync that failed for the book leaves it as it was, or
@@ -397,11 +364,9 @@ void BookOrbitSyncActivity::runSleepSync() {
   }
   // Whatever became of the open book: filing it may be what lets the server know it.
   if (canGoOnline()) BookOrbitDeviceScan::run(&sleepSyncWakeRequested);
-#if CROSSINK_APP_SLEEP_UPDATE_CHECK
   // The quiet update check, before the downloads so a long download never crowds it out.
   // Home offers what it finds in a popup on the next wake.
   if (canGoOnline()) UpdateNotice::checkQuietly();
-#endif
   // Download Missing Books, once the scan has filed the books copied to the card, so none of
   // them comes down a second time. Its own checks (battery, heap, free space) end it early.
   if (BOOKORBIT_STORE.getAutoDownload() && canGoOnline()) {
@@ -434,9 +399,7 @@ bool BookOrbitSyncActivity::stopIfWoken() {
   // Checked only between steps, where every file the sync touches is consistent: each
   // step is retried by the next sync, so the attempt can simply end here.
   LOG_INF("BookOrbit", "Sleep sync cancelled: the device was woken");
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
   if (!readingSynced) LastSleepSync::record(LastSleepSync::Outcome::Interrupted);
-#endif
   wakeFromSleepSync();
   return true;
 }
@@ -803,19 +766,9 @@ void BookOrbitSyncActivity::onEnter() {
   // Sync is a reader-originated activity, but its decision prompts are not
   // reader content. Keep their touch actions available even when the reader's
   // tap controls are disabled. (Mirrors KOReaderSyncActivity.)
-  if (mappedInput.hasTouchHardware()) {
-    mappedInput.setReaderTouchscreenOverride(true);
-    touchOverrideActive = true;
-  }
 
   bool hasReaderOrientation = readerOrientation < CrossPointSettings::ORIENTATION_COUNT;
   uint8_t syncOrientation = hasReaderOrientation ? readerOrientation : SETTINGS.orientation;
-  const PendingOverlayResume& resume = APP_STATE.pendingOverlayResume;
-  if (resume.origin == PendingOverlayOrigin::Reader && resume.overlay == PendingOverlayType::FrontlightDrawer &&
-      resume.preserveReaderOrientation && resume.readerOrientation < CrossPointSettings::ORIENTATION_COUNT) {
-    syncOrientation = resume.readerOrientation;
-    hasReaderOrientation = true;
-  }
   ReaderUtils::applyOrientation(renderer, syncOrientation);
   lockInitialConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
 
@@ -859,10 +812,6 @@ void BookOrbitSyncActivity::onEnter() {
 }
 
 void BookOrbitSyncActivity::onExit() {
-  if (touchOverrideActive) {
-    mappedInput.setReaderTouchscreenOverride(false);
-    touchOverrideActive = false;
-  }
   Activity::onExit();
 
   syncSession.reset();
@@ -898,11 +847,7 @@ void BookOrbitSyncActivity::render(RenderLock&&) {
   // On touch devices the title band carries the way back: the result screen's
   // choices are the only other tap targets, and the rest have none at all.
   const Rect header = headerBandRect();
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_BOOKORBIT_SYNC), /*readerContext=*/true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_BOOKORBIT_SYNC));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_BOOKORBIT_SYNC));
 
   const int top = screen.y + screen.height / 2 - 40;
   switch (state) {
@@ -924,11 +869,6 @@ void BookOrbitSyncActivity::render(RenderLock&&) {
     case NO_REMOTE_PROGRESS:
       UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_NO_REMOTE_MSG), true, EpdFontFamily::BOLD);
       UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top + 40, tr(STR_UPLOAD_PROMPT));
-      if (mappedInput.hasTouch()) {
-        const auto actions = BookOrbitSyncScreens::noRemoteProgressActionLayout(screen, metrics);
-        const char* actionLabels[] = {tr(STR_UPLOAD), tr(STR_CANCEL)};
-        TouchActionButtons::draw(renderer, actions, actionLabels, 0, -1, UI_10_FONT_ID);
-      }
       drawHints(tr(STR_UPLOAD));
       break;
     case SYNC_COMPLETE:
@@ -947,7 +887,7 @@ void BookOrbitSyncActivity::render(RenderLock&&) {
       break;
     case UPDATE_OFFER: {
       const bool canUpdate = updateBookId != 0;
-      BookOrbitSyncScreens::drawUpdateOffer(renderer, screen, metrics, top, canUpdate && mappedInput.hasTouch());
+      BookOrbitSyncScreens::drawUpdateOffer(renderer, screen, metrics, top);
       const auto labels =
           mappedInput.mapLabels(canUpdate ? tr(STR_NOT_NOW) : tr(STR_BACK), canUpdate ? tr(STR_UPDATE) : "", "", "");
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
@@ -981,8 +921,7 @@ void BookOrbitSyncActivity::renderResult(const Rect& screen, const ThemeMetrics&
                                                   remotePageStr, remoteChapter.c_str(), remoteLocalPercent};
   const BookOrbitSyncScreens::ProgressCard local{tr(STR_STATS_THIS_DEVICE_SCREEN), nullptr, localPageStr,
                                                  localChapter.c_str(), localProgress.percentage};
-  BookOrbitSyncScreens::drawResult(renderer, screen, metrics, top, remote, local, selectedOption,
-                                   mappedInput.hasTouchHardware());
+  BookOrbitSyncScreens::drawResult(renderer, screen, metrics, top, remote, local, selectedOption);
   drawHints(tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
 }
 
@@ -997,8 +936,7 @@ void BookOrbitSyncActivity::loop() {
   }
 
   // The title band's back button, on the devices that have touch.
-  const bool backRequested = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-                             TouchHeaderBackButton::wasTapped(mappedInput, headerBandRect());
+  const bool backRequested = mappedInput.wasReleased(MappedInputManager::Button::Back);
 
   if (state == NO_CREDENTIALS || state == SYNC_FAILED || state == UPLOAD_COMPLETE || state == SYNC_COMPLETE) {
     // Armed only by the smart outcomes: the screen already said everything it
@@ -1047,31 +985,6 @@ void BookOrbitSyncActivity::handleResultInput(const bool backRequested) {
   // Touch: pressing a button highlights it, releasing on it takes the choice.
   // The same layout the draw used, so a translated label cannot move one
   // without the other.
-  if (mappedInput.hasTouchHardware()) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const auto actions = BookOrbitSyncScreens::resultActionLayout(screen, metrics, true);
-    const Rect& first = actions.buttons[0];
-    int touchedOption = -1;
-    const auto touch = mappedInput.rowTouch(touchedOption, first.y, actions.buttons[1].y - first.y, actions.count,
-                                            first.x, first.x + first.width, first.height);
-    if (touch == MappedInputManager::RowTouch::Down) {
-      if (selectedOption != touchedOption) {
-        selectedOption = touchedOption;
-        requestUpdate();
-      }
-      return;
-    }
-    if (touch == MappedInputManager::RowTouch::Tap) {
-      selectedOption = touchedOption;
-      if (selectedOption == 0) {
-        saveProgressAndReturn(remotePosition);
-      } else {
-        performUpload();
-      }
-      return;
-    }
-  }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Up) ||
       mappedInput.wasReleased(MappedInputManager::Button::Left)) {
@@ -1105,25 +1018,6 @@ void BookOrbitSyncActivity::handleNoRemoteProgressInput(const bool backRequested
     return;
   }
 #endif
-  if (mappedInput.hasTouch()) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    const auto actions = BookOrbitSyncScreens::noRemoteProgressActionLayout(screen, metrics);
-    int touchedOption = -1;
-    const auto touch = mappedInput.rowTouch(touchedOption, actions.buttons[0].y,
-                                            TouchActionButtons::kDefaultHeight + TouchActionButtons::kDefaultGap,
-                                            actions.count, actions.buttons[0].x,
-                                            actions.buttons[0].x + actions.buttons[0].width, actions.buttons[0].height);
-    if (touch == MappedInputManager::RowTouch::Down) return;
-    if (touch == MappedInputManager::RowTouch::Tap) {
-      if (touchedOption == 0) {
-        uploadFromNoRemotePrompt();
-      } else if (touchedOption == 1) {
-        returnToReader();
-      }
-      return;
-    }
-  }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     uploadFromNoRemotePrompt();

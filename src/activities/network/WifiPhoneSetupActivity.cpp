@@ -393,8 +393,7 @@ void WifiPhoneSetupActivity::loop() {
     return;
   }
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture() ||
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
       (stage == Stage::StartFailed && mappedInput.wasPressed(MappedInputManager::Button::Confirm))) {
     mappedInput.suppressNextBackRelease();
     complete(false);
@@ -433,11 +432,7 @@ void WifiPhoneSetupActivity::renderMessage(const char* title, const char* detail
   const auto& metrics = theme.getMetrics();
   const Rect safe = theme.getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_WIFI_FROM_PHONE), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_WIFI_FROM_PHONE), nullptr);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_WIFI_FROM_PHONE), nullptr);
   const Rect area{safe.x + metrics.contentSidePadding, safe.y, safe.width - metrics.contentSidePadding * 2,
                   safe.height};
   const int top = safe.y + safe.height / 2 - renderer.getLineHeight(UI_12_FONT_ID);
@@ -454,11 +449,7 @@ void WifiPhoneSetupActivity::renderSetup() const {
   const auto& metrics = theme.getMetrics();
   const Rect safe = theme.getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_WIFI_FROM_PHONE), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_WIFI_FROM_PHONE), nullptr);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_WIFI_FROM_PHONE), nullptr);
 
   const int pad = metrics.contentSidePadding;
   const int gap = metrics.verticalSpacing;

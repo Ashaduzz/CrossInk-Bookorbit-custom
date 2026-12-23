@@ -38,12 +38,7 @@ harness = r'''
 #define LOG_ERR(...) ((void)0)
 std::vector<std::string> events;
 struct {} renderer;
-struct {
-  void setReaderTouchscreenOverride(bool enabled) {
-    assert(!enabled);
-    events.push_back("input");
-  }
-} mappedInput;
+struct {} mappedInput;
 [[maybe_unused]] struct {
   unsigned getFreeHeap() { return 100000; }
   unsigned getMaxAllocHeap() { return 100000; }
@@ -167,7 +162,7 @@ int main() {
 #ifdef SIMULATOR
     expected.push_back("fonts");
 #endif
-    expected.insert(expected.end(), {"input", "activity"});
+    expected.push_back("activity");
 #ifndef SIMULATOR
     expected.push_back("home");
 #endif

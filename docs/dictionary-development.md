@@ -50,7 +50,7 @@ priority when both formats exist. Ordinary gzip without a dictzip RA table is
 unsupported. Abrupt power loss may leave an unused scratch file on SD; it is safe
 to delete when the reader is stopped.
 
-Paging re-parses the definition from its start. This trades extra sequential reads for predictable memory usage on the ESP32-C3.
+Paging re-parses the definition from its start. This trades extra sequential reads for predictable memory usage.
 
 Chained lookups use `LookupChain`, which stores compact history positions and page numbers instead of owned copies of every headword. The chain is bounded by `LookupHistory::MAX_VISIBLE_ENTRIES` (currently 50).
 
@@ -153,7 +153,7 @@ The header's stride field is currently informational. Producers must continue to
 Run the native `DictionaryLookupTest` suite. For device and tool validation:
 
 1. Run `python3 scripts/dictionary_tools.py prep` and `lookup` against a representative StarDict dictionary.
-2. Build the simulator with `pio run -e simulator` for reader/UI integration.
+2. Build the simulator with `pio run -e x4-classic-simulator` for reader/UI integration.
 3. On hardware, test dictionaries with and without `.oft`/`.cspt`, a `.syn` dictionary, HTML definitions, long definitions, lookup history, chained lookup, and per-book overrides.
 
 Multi-word selection is limited to the currently rendered page. Reducing the reader or definition font size can fit more of a phrase on one page.

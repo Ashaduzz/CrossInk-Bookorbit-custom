@@ -334,6 +334,6 @@ def run(program: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/simulator/program")
+    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/x4-classic-simulator/program")
     args = parser.parse_args()
     run(args.program.resolve())

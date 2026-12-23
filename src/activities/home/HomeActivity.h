@@ -83,11 +83,6 @@ class HomeActivity final : public Activity {
   GlobalReadingStats allDevicesGlobalStats;
   bool showAllDevicesStats = false;
 
-  ScreenInsets insetsBeforeFrontlightPanel;
-  uint8_t scaleBeforeFrontlightPanel = 0;
-  uint32_t filenameFontBeforeFrontlightPanel = 0;
-  uint8_t statusSizeBeforeFrontlightPanel = 0;
-
   std::vector<RecentBook> recentBooks;
   const HomeMenuItem initialMenuItem;
   std::string initialBookPath;
@@ -105,10 +100,7 @@ class HomeActivity final : public Activity {
 
   bool showBookFirst(const std::string& path);
   void loadGlobalStats();
-  // Whether the caller already holds the (non-recursive) RenderLock, as
-  // ActivityManager does around onFrontlightPanelClosed().
-  enum class RenderLockHeld : uint8_t { No, Yes };
-  void updateCurrentBookContext(RenderLockHeld lockHeld = RenderLockHeld::No);
+  void updateCurrentBookContext();
   void loadRecentBooks(int maxBooks);
   void beginBookOrbitUi();
   bool waitingForInitialFrontRelease();
@@ -169,8 +161,4 @@ class HomeActivity final : public Activity {
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   std::string getCurrentBookPath() const override;
-  std::string getCurrentBookTitle() const override;
-  std::unique_ptr<Activity> createFrontlightReadingStatsActivity() override;
-  void onFrontlightPanelOpened() override;
-  void onFrontlightPanelClosed() override;
 };

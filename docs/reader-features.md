@@ -10,7 +10,7 @@ This page covers reader features that go beyond basic page turning. It is not a 
 ## In-book Reader Options
 
 You can change how a book looks without leaving it. Open the Reader Menu from
-inside the book (on button devices, press **Confirm**).
+inside the book (press **Confirm**).
 
 EPUB books use five icon tabs. The **Font** and **Layout** tabs hold things
 such as:
@@ -88,7 +88,7 @@ Related docs:
 
 ## Custom Scalable Fonts
 
-On X4 Classic, X4 Pro, and Sticky, you can use your own TrueType
+You can use your own TrueType
 (`.ttf`) or OpenType (`.otf`) fonts. Copy the files into the `/fonts` folder on
 the SD card, either together or in a folder named after the font family. Restart
 the reader or refresh its font list, then choose the family from the font
@@ -121,8 +121,7 @@ Reader Menu's **Settings** tab, then **Status Bars**.
 - XTC books use their own **XTC Status Bar** option.
 
 The editor previews each bar where it appears while reading. These settings
-apply to every book. On a touchscreen you can also tap the bar while reading to
-hide it for a moment (see [Controls](./controls.md#tap-to-hide-status-bar)).
+apply to every book.
 
 ## Dark Reader Mode
 
@@ -214,7 +213,7 @@ image preferences are preserved.
 
 To jump to a chapter, open the Reader Menu's **More** tab and select **Select
 Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
-give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
+give **Select Chapter** to a button, or a Quick Actions slot to
 open the list directly. See [Controls](./controls.md).
 
 ## Search Book
@@ -271,7 +270,7 @@ different interval for each book. Open the Reader Menu's **More** tab and select
 
 Open a book you put down a few days ago and a **Previously…** card shows first: the
 chapter, how long the book was away ("Away for 5 days") and the last lines you read
-before the page you resume on. Any button, or a tap, closes it and goes on reading. The
+before the page you resume on. Any button closes it and goes on reading. The
 card shows once for each time you put the book down; reopening it again, or waking the
 reader before you turn a page, goes straight to the page.
 
@@ -346,17 +345,8 @@ off.
 CrossInk supports EPUB text clippings from the reader. Use **Create Clipping**
 from the reader menu or a configured shortcut, select text, and save it.
 
-On button devices, move the cursor with the direction buttons, press **Select**
-at the first word, move to the last word, then press **Done**. On touchscreen
-devices in Create Clipping mode, tap the first and last words, or touch and
-hold the first word, drag to the last word, then lift your finger to save.
-Hold on the page's final word for about one second to extend onto the next
-loaded page.
-
-You can also touch and hold text directly on the EPUB reading page with
-**Touch Reader Controls** enabled. Drag to select a phrase if needed, then
-lift your finger and choose **Create Clipping** or **Look Up**. Clipping is
-available even without a dictionary; lookup requires an active dictionary.
+Move the cursor with the direction buttons, press **Select**
+at the first word, move to the last word, then press **Done**.
 
 A saved clipping is used in three ways:
 
@@ -370,10 +360,8 @@ UI, but it does not rewrite old entries that were already appended to
 `/My Clippings.txt`.
 
 Open **Clippings** from the Reader Menu's **Dog-ears** tab after saving a
-clipping. On touchscreen devices, tap a clipping to read its full text, swipe
-up or down to move through a long clipping, and tap **Open** to return to its
-location in the book. Touch and hold a clipping in the list, or its text in
-the detail view, to open the delete action. Deleting removes the in-app
+clipping. **Confirm** opens the selected one, and holding **Confirm** offers to
+delete it. Deleting removes the in-app
 clipping and its highlight, not an entry already exported to
 `/My Clippings.txt`.
 
@@ -405,11 +393,7 @@ Newer versions add reading-streak and time charts, editable stat dates, idle-tim
 filtering, reset controls, and backups. Reading stats can also be shown as a
 sleep screen, including **Minimal Stats**.
 
-> [!NOTE]
-> Date-based stats need a device with a real-time clock (RTC). The X4 does not
-> have one, so it shows less detailed stats than the X3.
-
-For two-device syncing, see [Reading Stats Sync](./reading-stats-sync.md).
+For sharing totals between two readers, see [Reading Stats Sync](./reading-stats-sync.md).
 
 ### Turn tracking on or off
 
@@ -435,7 +419,7 @@ Stats** view. Turn it back on to show the history and resume recording.
 
 CrossInk can copy your place in an EPUB from one nearby CrossInk reader to
 another, directly and without Wi-Fi or an account. Open the same EPUB on both
-readers, then open **Nearby Position Sync** on both. On button devices it is in
+readers, then open **Nearby Position Sync** on both. It is in
 the Reader Menu's **Dog-ears** tab. You can also give it to a shortcut. Press
 **Share** on the reader that is already at the correct page.
 
@@ -463,8 +447,7 @@ stars above the list of what to read next. Ratings go in half stars, like BookOr
 shows three full stars and half of the fourth. The list's first row stays selected, so
 Confirm still opens it. Press **Up** (or **Left**) from that row to reach the stars, then
 **Left** and **Right** to take away or add half a star (hold the button to move a whole
-star), and **Confirm** to save. On a touch screen, tap a star: its left half gives half of
-it. The label then reads **Rating saved**.
+star), and **Confirm** to save. The label then reads **Rating saved**.
 
 **Rate Book** in the Library's and Browse Files' book menu (hold Select on a book) offers No
 rating, then 0.5 to 5 stars in half steps. In both lists every EPUB shows five stars at
@@ -478,7 +461,6 @@ on the card, so a book you rated in BookOrbit shows its stars here. BookOrbit gi
 whole stars only (3.5 comes down as 4), but a half star you gave on the reader stays as it
 is. A rating saved on the reader and not yet sent wins over BookOrbit's until it goes out. BookOrbit keeps a book's
 rating unchanged when its rating field is locked in the book's metadata, without saying so.
-Ratings need the X4 Classic or another PSRAM board.
 
 Two optional settings in **Settings > System > Files & Cache** tidy up after
 finished books: **Move Finished Books to Read Folder** moves them to `/Read/` on
@@ -493,9 +475,8 @@ Examples include:
 
 - Reader-only front-button actions
 - Front and side button mappings that follow the current orientation
-- Tilt page turns (X3 and Sticky)
+- Tilt page turns
 - Shortcut actions on the Power button and button combinations
-- Touch gestures such as pinch to resize the font (touchscreen devices)
 - Side-button shortcuts for changing font size, chapter, or orientation
 - Quick access to Controls from the Reader Menu's **Settings** tab
 
@@ -514,7 +495,7 @@ It comes with four pages, each about one thing:
 
 **Add a page** still offers the Library and Statistics pages of the first releases. **Just downloaded** (X4 Classic) takes the place of Recently Added in Customize's shelf list: the last 8 books **Download Missing Books** brought to the card, the ones most recently added to BookOrbit first.
 
-On button devices, **Left** and **Right** turn pages, **Up** and **Down** move between the tiles of the page, **Confirm** opens the selected tile (the current book first, so one press resumes reading), and **Back** opens the menu with everything else, Settings included. **Back** from a screen opened from that menu (Library, Browse Files, BookOrbit, Plugins, File Transfer or Settings) comes back to the menu with that entry still selected, and **Back** again closes it; leaving a book still goes straight to Home. On touch devices, tap a tile, swipe left or right to change page, swipe up for the menu and down for Settings.
+**Left** and **Right** turn pages, **Up** and **Down** move between the tiles of the page, **Confirm** opens the selected tile (the current book first, so one press resumes reading), and **Back** opens the menu with everything else, Settings included. **Back** from a screen opened from that menu (Library, Browse Files, BookOrbit, Plugins, File Transfer or Settings) comes back to the menu with that entry still selected, and **Back** again closes it; leaving a book still goes straight to Home. On touch devices, tap a tile, swipe left or right to change page, swipe up for the menu and down for Settings.
 
 **Customize** in the menu changes the page on screen: rearrange it with one of fifteen layouts or one you drew, and pick the widget of each slot, any widget fitting any slot; add, rename, move and delete pages, up to five; draw, rename and delete up to five layouts of your own; or restore the default pages. A shelf can list Discover, Recently added, Want to Read, or one of your collections or SmartScopes, six different shelves at most across the pages. The web portal's **Home Screen** tab does the same from a computer or phone, with a preview the reader draws itself. The [BookOrbit Home guide](./bookorbit-home.md) walks through every step, the layouts and the widgets.
 
@@ -522,5 +503,5 @@ Covers drawn at a new size are prepared when you save, without the network; a co
 
 Opening Home never uses the network. With a BookOrbit account, the goal, the badge, the highlight of the day, the shelves and reading from your other devices are refreshed by **Sync on Sleep**, or by selecting the BookOrbit tile. That tile shows how old the data is, and a message tells you what the refresh is doing while it runs. Reading on the device counts on Home straight away, books you finish included in the goal; once a sync has sent that reading to BookOrbit, the next refresh shows the server's own numbers. Without an account, every tile that needs one gives way to your own numbers.
 
-Reading time per day needs a date, so on the X4, which has no clock chip, it starts counting once the device has set its clock over Wi-Fi.
+Reading time per day needs a date, so it starts counting once the device has set its clock over Wi-Fi for the first time.
 

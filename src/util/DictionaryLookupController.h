@@ -1,8 +1,4 @@
 #pragma once
-#if CROSSINK_APP_CAP_TOUCH
-#include <FreeInkApp.h>
-#include <FreeInkUIGfxRenderer.h>
-#endif
 
 #include <atomic>
 #include <cstdint>
@@ -103,7 +99,6 @@ class DictionaryLookupController {
   void setLookupToastEnabled(bool enabled) { lookupToastEnabled_ = enabled; }
   bool hasFailureFeedback() const { return state == LookupState::NotFound || state == LookupState::ReadError; }
   const char* getFailureMessage() const;
-  bool dismissFailureForDictionarySwitch();
   bool requiresBackgroundRedrawAfterOverlay() const { return state == LookupState::AltFormPrompt; }
   bool consumeFullScreenChildDisturbance() {
     const bool disturbed = fullScreenChildWasShown_;
@@ -132,27 +127,10 @@ class DictionaryLookupController {
   bool getRecordHistory() const { return recordHistory_; }
 
  private:
-#if CROSSINK_APP_CAP_TOUCH
-  using AltFormUiApp = freeink::ui::FreeInkApp<3, 1>;
-  static constexpr freeink::ui::ActionId ACTION_ALT_FORM_NO = 1;
-  static constexpr freeink::ui::ActionId ACTION_ALT_FORM_YES = 2;
-  static constexpr freeink::ui::ActionId ACTION_CREATE_CLIPPING = 3;
-  static constexpr freeink::ui::ActionId ACTION_SWITCH_DICTIONARY = 4;
-
-  static void altFormPromptScreen(AltFormUiApp::ScreenType& screen, void* user);
-  void buildAltFormPromptScreen(AltFormUiApp::ScreenType& screen);
-#endif
-
   GfxRenderer& renderer;
   MappedInputManager& mappedInput;
   Activity& owner;
   const std::string& cachePath;
-
-#if CROSSINK_APP_CAP_TOUCH
-  freeink::ui::GfxRendererTarget altFormUiTarget;
-  AltFormUiApp altFormUiApp;
-  bool altFormUiReady = false;
-#endif
 
   LookupState state = LookupState::Idle;
   FoundStatus foundStatus = FoundStatus::Direct;

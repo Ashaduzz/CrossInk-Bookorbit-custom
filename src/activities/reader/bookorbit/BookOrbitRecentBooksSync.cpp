@@ -1,7 +1,5 @@
 #include "BookOrbitRecentBooksSync.h"
 
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
-
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
@@ -293,5 +291,3 @@ bool pullBeforeOpening(GfxRenderer& renderer, const std::string& path) {
 }
 
 }  // namespace BookOrbitRecentBooksSync
-
-#endif

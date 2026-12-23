@@ -13,14 +13,12 @@ class ConfirmationActivity : public Activity {
   OptionPopup confirmPopup;
   std::string customCancelLabel, customConfirmLabel;
   bool ignoreConfirmRelease = false;
-  bool overrideDisabledReaderTouchscreen = false;
   StrId cancelLabel = StrId::STR_CANCEL;
   StrId confirmLabel = StrId::STR_CONFIRM;
 
  public:
   ConfirmationActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& heading,
-                       const std::string& body, bool ignoreInitialConfirmRelease = false,
-                       bool overrideDisabledReaderTouchscreen = false);
+                       const std::string& body, bool ignoreInitialConfirmRelease = false);
 
   // Replaces the Cancel / Confirm option labels. Call before the activity starts.
   void setOptionLabels(StrId cancel, StrId confirm) {

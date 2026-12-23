@@ -158,7 +158,6 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   // performUpload() makes WiFi.getMode() unreliable for the onExit() decision).
   bool wifiActivated = false;
   bool lockInitialConfirmRelease = false;
-  bool touchOverrideActive = false;
 
   void onWifiSelectionComplete(bool success);
   // Wi-Fi is up: full-speed radio, the font memory handed to the network, the clock from NTP.

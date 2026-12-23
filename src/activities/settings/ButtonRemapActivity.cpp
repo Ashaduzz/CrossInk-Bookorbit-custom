@@ -52,10 +52,6 @@ void ButtonRemapActivity::onEnter() {
 void ButtonRemapActivity::onExit() { Activity::onExit(); }
 
 void ButtonRemapActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    finish();
-    return;
-  }
   // Clear any temporary warning after its timeout.
   if (errorUntil > 0 && millis() > errorUntil) {
     errorMessage.clear();
@@ -142,11 +138,7 @@ void ButtonRemapActivity::render(RenderLock&&) {
 
   const char* header = readerMode ? tr(STR_REMAP_FRONT_BUTTONS_READER) : tr(STR_REMAP_FRONT_BUTTONS);
   const Rect headerRect = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, headerRect, header, headerReaderContext);
-  } else {
-    GUI.drawHeader(renderer, headerRect, header, nullptr, headerReaderContext);
-  }
+  GUI.drawHeader(renderer, headerRect, header, nullptr, headerReaderContext);
   GUI.drawSubHeader(renderer,
                     Rect{0, TouchHeaderBackButton::contentTop(renderer, mappedInput), pageWidth, metrics.tabBarHeight},
                     tr(STR_REMAP_PROMPT));

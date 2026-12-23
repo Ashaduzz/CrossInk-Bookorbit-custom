@@ -37,19 +37,15 @@
 #include "fontIds.h"
 
 namespace {
-constexpr int kContentInsetX4 = 20;
-constexpr int kContentInsetX3 = 75;
+constexpr int kContentInset = 20;
+constexpr int kContentInsetWide = 75;
 constexpr int kTopInset = 20;
 constexpr int kCoverCornerRadius = 8;
 constexpr int kStatsColumnWidth = 105;
 constexpr int kStatsColumnWidthWide = 120;
 constexpr int kCoverStatsGap = 15;
-constexpr int kPairInwardShiftX3 = 15;
-#if FREEINK_DEVICE_EEGO_A4
-constexpr int kExtraContentInset = 20;
-#else
+constexpr int kPairInwardShiftWide = 15;
 constexpr int kExtraContentInset = 0;
-#endif
 constexpr int kTitleTopGap = 28;
 constexpr int kTitleChapterGap = 8;
 constexpr int kBookTitleMaxLines = 2;
@@ -87,8 +83,8 @@ struct DashboardLayout {
 // The content area inside the side insets, below the top inset.
 Rect insetContent(const GfxRenderer& renderer, Rect content) {
   const auto edges = renderer.getViewableInsets().rotated(static_cast<unsigned>(renderer.getOrientation())).edges;
-  const int inset = isWideScreen(renderer) ? kContentInsetX3 : kContentInsetX4;
-  const int shift = (gpio.deviceIsX3() ? kPairInwardShiftX3 : 0) + kExtraContentInset;
+  const int inset = isWideScreen(renderer) ? kContentInsetWide : kContentInset;
+  const int shift = (0) + kExtraContentInset;
   const int left = std::max(content.x, inset) + shift;
   const int right =
       std::min(content.x + content.width, renderer.getScreenWidth() - std::max<int>(inset, edges[1])) - shift;

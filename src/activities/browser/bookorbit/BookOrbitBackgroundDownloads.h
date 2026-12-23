@@ -1,9 +1,5 @@
 #pragma once
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
-
 #include <cstddef>
 #include <cstdint>
 
@@ -58,5 +54,3 @@ void cancelAll();
 void finish(GfxRenderer& renderer, MappedInputManager& input);
 
 }  // namespace BookOrbitBackgroundDownloads
-
-#endif

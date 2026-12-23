@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 
-#include "AppCapabilities.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
 #include <SdCardFontRegistry.h>

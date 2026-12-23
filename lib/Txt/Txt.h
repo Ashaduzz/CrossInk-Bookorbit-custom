@@ -11,7 +11,6 @@ class Txt {
   std::string filepath;
   std::string cacheBasePath;
   std::string cachePath;
-  std::string piccoSourceCoverPath() const { return cachePath + "/cover_picco_source.bmp"; }
   bool loaded = false;
   size_t fileSize = 0;
 
@@ -28,8 +27,7 @@ class Txt {
   bool clearCache() const;
 
   // Cover image support - looks for cover.bmp/jpg/jpeg/png in same folder as txt file
-  [[nodiscard]] std::string getCoverBmpPath(ImageToneProfile toneProfile = ImageToneProfile::Legacy,
-                                            bool* sourceBitmap = nullptr) const;
+  [[nodiscard]] std::string getCoverBmpPath(ImageToneProfile toneProfile = ImageToneProfile::Legacy) const;
   [[nodiscard]] bool generateCoverBmp(ImageToneProfile toneProfile = ImageToneProfile::Legacy) const;
   [[nodiscard]] std::string findCoverImage() const;
 

@@ -58,7 +58,6 @@ void LookedUpWordsActivity::onEnter() {
   visibleRows = 1;
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &LookedUpWordsActivity::onRowEvent, this);
   app.setScreen(&LookedUpWordsActivity::historyScreen, this);
   reloadEntries();
   requestUpdate();
@@ -78,19 +77,6 @@ void LookedUpWordsActivity::reloadEntries() {
     uiItems.push_back(item);
   }
   topIndex = scrollListBy(topIndex, 0, visibleRows, static_cast<int>(entries.size()));
-}
-
-void LookedUpWordsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<LookedUpWordsActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->entries.size())) return;
-  self->selectedIndex = event.value;
-  if (event.longPress) {
-    self->app.clearTapFlash();
-    self->showDeleteConfirmation(false);
-    return;
-  }
-  self->app.clearTapFlash();
-  self->controller.startLookup(self->entries[self->selectedIndex].word);
 }
 
 void LookedUpWordsActivity::historyScreen(UiApp::ScreenType& screen, void* user) {
@@ -131,7 +117,7 @@ void LookedUpWordsActivity::showDeleteConfirmation(const bool ignoreInitialConfi
 
   const std::string word = entries[selectedIndex].word;
   auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_DELETE)) + "?",
-                                                              word, ignoreInitialConfirmRelease, true);
+                                                              word, ignoreInitialConfirmRelease);
   if (!confirmation) {
     LOG_ERR("LOOKUP", "OOM: ConfirmationActivity");
     return;
@@ -191,11 +177,6 @@ void LookedUpWordsActivity::loop() {
     return;
   }
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    DictUtils::cancelAndFinish(*this);
-    return;
-  }
-
   if (entries.empty()) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       DictUtils::cancelAndFinish(*this);
@@ -207,26 +188,6 @@ void LookedUpWordsActivity::loop() {
   if (mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() >= Dictionary::LONG_PRESS_MS) {
     showDeleteConfirmation(true);
-    return;
-  }
-
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-    const int next = scrollListBy(topIndex, delta, visibleRows, static_cast<int>(entries.size()));
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
     return;
   }
 
@@ -273,11 +234,7 @@ void LookedUpWordsActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_LOOKUP_HISTORY), true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_LOOKUP_HISTORY));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_LOOKUP_HISTORY));
 
   const int contentTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
 

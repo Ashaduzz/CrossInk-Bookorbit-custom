@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-enum class ImageToneProfile : uint8_t { Legacy, Even, PiccoCover };
+enum class ImageToneProfile : uint8_t { Legacy, Even };
 
 constexpr ImageToneProfile imageToneProfile(bool evenLevels) {
   return evenLevels ? ImageToneProfile::Even : ImageToneProfile::Legacy;
@@ -14,8 +14,6 @@ constexpr const char* coverToneSuffix(ImageToneProfile profile) {
       return "";
     case ImageToneProfile::Even:
       return "_absolute";
-    case ImageToneProfile::PiccoCover:
-      return "_picco_image";
   }
   return "";
 }

@@ -18,36 +18,12 @@ void catalogScreenHeader(UiAppHost<24, 6>::Screen& screen, GfxRenderer& renderer
                          const fui::ActionId trailingAction) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   screen.takeBottom(static_cast<int16_t>(metrics.buttonHintsHeight));
-  if (input.hasTouchHardware()) {
-    const Rect headerRect = TouchHeaderBackButton::headerRect(renderer, input);
-    const auto layout = TouchHeaderBackButton::layout(headerRect);
-    const bool search = trailingAction != fui::NO_ACTION;
-    TouchHeaderBackButton::draw(renderer, target, headerRect, title, false,
-                                search ? static_cast<int>(layout.iconRect.width + 8) : 0);
-    screen.takeTop(static_cast<int16_t>(headerRect.height));
-    if (search) {
-      fui::ButtonProps button;
-      button.action = trailingAction;
-      button.styles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
-      button.minTouchSize = screen.theme().minTouchSize;
-      const fui::Rect rect{static_cast<int16_t>(headerRect.x + headerRect.width - layout.iconRect.width),
-                           static_cast<int16_t>(layout.iconRect.y), static_cast<int16_t>(layout.iconRect.width),
-                           static_cast<int16_t>(layout.iconRect.height)};
-      screen.button(button, rect);
-      const int16_t x = rect.x + (rect.width - TouchHeaderBackButton::ICON_SIZE) / 2;
-      const int16_t y = layout.iconRect.y + TouchHeaderBackButton::TITLE_VERTICAL_OFFSET +
-                        (rect.height - TouchHeaderBackButton::ICON_SIZE) / 2;
-      screen.target().bitmap(fui::Rect{x, y, TouchHeaderBackButton::ICON_SIZE, TouchHeaderBackButton::ICON_SIZE},
-                             trailingIcon, fui::BitmapMode::Center, fui::Paint::solid(fui::Color::Black));
-    }
-  } else {
-    fui::HeaderProps header;
-    header.title = title;
-    header.borderEdges = fui::EdgeBottom;
-    header.trailingIcon = trailingIcon;
-    header.trailingAction = trailingAction;
-    screen.header(header);
-  }
+  fui::HeaderProps header;
+  header.title = title;
+  header.borderEdges = fui::EdgeBottom;
+  header.trailingIcon = trailingIcon;
+  header.trailingAction = trailingAction;
+  screen.header(header);
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 }
 

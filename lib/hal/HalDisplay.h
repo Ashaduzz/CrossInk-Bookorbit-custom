@@ -34,9 +34,6 @@ class HalDisplay {
   // counter; otherwise the first two paints get promoted to FULL
   // (~770ms each on X3).
   void begin(bool seamless = false);
-  // Starts hardware initialization on SDMMC S3 boards; begin() joins it before
-  // applying wake policy. SPI boards keep their existing synchronous path.
-  void startBegin();
 
   // Selected SDK driver identity; nullptr before display initialization.
   const char* getControllerName() const;
@@ -71,9 +68,6 @@ class HalDisplay {
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   // Block until a pending deferred refresh completes (no-op when none is).
   void waitRefreshComplete();
-#if FREEINK_DEVICE_PICCO
-  void powerOffBetweenFrames();
-#endif
   // True when displayBufferAsync() genuinely overlaps (panel driver defers);
   // false where it falls back to a blocking refresh.
   bool supportsAsyncRefresh() const;

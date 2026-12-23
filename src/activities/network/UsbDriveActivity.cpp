@@ -115,9 +115,8 @@ void UsbDriveActivity::loop() {
 
   const bool canExitWithInput = state == State::WaitingForHost || state == State::IoError;
   if (canExitWithInput) {
-    if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Power) || mappedInput.wasHomeGesture()) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+        mappedInput.wasPressed(MappedInputManager::Button::Power)) {
       restartToHome();
       return;
     }
@@ -132,12 +131,7 @@ void UsbDriveActivity::loop() {
 void UsbDriveActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const char* title = tr(STR_USB_DRIVE);
-  const bool canExitWithInput = state == State::WaitingForHost || state == State::IoError;
-  if (mappedInput.hasTouchHardware() && canExitWithInput) {
-    TouchHeaderBackButton::drawCompact(renderer, title);
-  } else {
-    CompactHeader::drawTitle(renderer, title);
-  }
+  CompactHeader::drawTitle(renderer, title);
 
   if (preparing) {
     renderMessage(tr(STR_USB_DRIVE_PREPARING), tr(STR_USB_DRIVE_EJECT_HINT));

@@ -144,20 +144,12 @@ def get_hardware_version(project_dir, pioenv):
     if os.environ.get('CROSSINK_RC_HASH'):
         return get_release_candidate_version(project_dir)
 
-    if pioenv == 'default':
-        if os.environ.get('CROSSINK_RELEASE_VERSION'):
-            return get_production_version(project_dir)
-        base_version = get_crossink_version(project_dir)
-        branch = get_git_branch(project_dir)
-        return f'{base_version}-dev+{branch}'
-
     base_version = (
         get_production_version(project_dir)
         if os.environ.get('CROSSINK_RELEASE_VERSION')
         else get_crossink_version(project_dir)
     )
-    device_suffix = {'sticky': '-sticky', 'x4-pro': '-x4-pro', 'x4-classic': '-x4-classic', 'picco': '-picco', 'eego_a4': '-eego_a4'}[pioenv]
-    return f'{base_version}{device_suffix}'
+    return f'{base_version}-{pioenv}'
 
 
 def inject_download_endpoints(env):
@@ -206,7 +198,7 @@ def inject_version(env):
         ('CROSSINK_GIT_DIRTY', f'\\"{get_git_dirty(project_dir)}\\"'),
     ]
 
-    if pioenv in {'default', 'sticky', 'x4-pro', 'x4-classic', 'picco', 'eego_a4'}:
+    if pioenv == 'x4-classic':
         version_string = get_hardware_version(project_dir, pioenv)
         if os.environ.get('CROSSINK_RC_HASH'):
             print(f'CrossInk RC build version: {version_string}')
@@ -216,7 +208,7 @@ def inject_version(env):
             print(f'CrossInk build version: {version_string}')
         scoped.append(('CROSSINK_VERSION', f'\\"{version_string}\\"'))
 
-    elif pioenv == 'debug':
+    elif pioenv == 'x4-classic-debug':
         branch = get_git_branch(project_dir)
         short_hash = get_git_short_hash(project_dir)
         ci_version = get_crossink_version(project_dir)
@@ -227,44 +219,6 @@ def inject_version(env):
             'CROSSINK_SHOW_SLEEP_BUILD_INFO',
         ])
         print(f'CrossInk test build version: {ci_version}{suffix}')
-
-    elif pioenv == 'sticky-debug':
-        branch = get_git_branch(project_dir)
-        short_hash = get_git_short_hash(project_dir)
-        ci_version = get_crossink_version(project_dir)
-        suffix = f'-{branch}+{short_hash}'
-        scoped.append(('CROSSINK_VERSION', f'\\"{ci_version}{suffix}\\"'))
-        env.Append(CPPDEFINES=[
-            ('CROSSINK_BUILD_ENV', '\\"debug\\"'),
-            'CROSSINK_SHOW_SLEEP_BUILD_INFO',
-        ])
-        print(f'CrossInk test build version: {ci_version}{suffix}')
-
-    elif pioenv in {'x4-pro-debug', 'x4-classic-debug', 'picco-debug', 'eego_a4-debug'}:
-        branch = get_git_branch(project_dir)
-        short_hash = get_git_short_hash(project_dir)
-        ci_version = get_crossink_version(project_dir)
-        suffix = f'-{branch}+{short_hash}'
-        scoped.append(('CROSSINK_VERSION', f'\\"{ci_version}{suffix}\\"'))
-        env.Append(CPPDEFINES=[
-            ('CROSSINK_BUILD_ENV', '\\"debug\\"'),
-            'CROSSINK_SHOW_SLEEP_BUILD_INFO',
-        ])
-        print(f'CrossInk test build version: {ci_version}{suffix}')
-
-    elif pioenv == 'test':
-        branch = get_git_branch(project_dir)
-        short_hash = get_git_short_hash(project_dir)
-        ci_version = get_crossink_version(project_dir)
-        suffix = f'-{branch}+{short_hash}'
-        scoped.append(('CROSSINK_VERSION', f'\\"{ci_version}{suffix}\\"'))
-        print(f'CrossInk test build version: {ci_version}{suffix}')
-
-    elif pioenv == 'gh_release_rc':
-        # CI passes CROSSINK_RC_HASH as an env var; locally we derive it from git.
-        version_string = get_release_candidate_version(project_dir)
-        scoped.append(('CROSSINK_VERSION', f'\\"{version_string}\\"'))
-        print(f'CrossInk RC build version: {version_string}')
 
     # Keep changing source identity out of unrelated compile commands.
     if hasattr(env, 'AddBuildMiddleware'):
@@ -290,6 +244,6 @@ except NameError:
         _project_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     else:
         _project_dir = os.getcwd()
-    inject_version(_Env({'PIOENV': 'default', 'PROJECT_DIR': _project_dir}))
+    inject_version(_Env({'PIOENV': 'x4-classic', 'PROJECT_DIR': _project_dir}))
 else:
     inject_version(env)  # noqa: F821  # type: ignore[name-defined]

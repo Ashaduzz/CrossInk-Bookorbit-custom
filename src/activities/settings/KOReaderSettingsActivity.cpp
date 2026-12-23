@@ -60,22 +60,6 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
 
-void KOReaderSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<KOReaderSettingsActivity*>(user);
-  if (event.value < 0 || event.value >= ROW_COUNT) return;
-  {
-    // listNav and the viewport are render-owned; the render task may be mid-pass on S3.
-    RenderLock lock(*self);
-    self->selectedIndex = static_cast<size_t>(event.value);
-    self->listNav.selected = event.value;
-    self->topIndex = self->listNav.top;
-  }
-  // Activation opens a keyboard/sub-activity or repaints a new value; a
-  // lingering flash would gray an unrelated row.
-  self->app.clearTapFlash();
-  self->handleSelection();
-}
-
 void KOReaderSettingsActivity::onEnter() {
   Activity::onEnter();
 
@@ -86,7 +70,6 @@ void KOReaderSettingsActivity::onEnter() {
   uiReady = false;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &KOReaderSettingsActivity::onRowEvent, this);
   app.setScreen(&KOReaderSettingsActivity::listScreen, this);
   KOREADER_STORE.ensureLoaded();
   requestUpdate();
@@ -113,10 +96,6 @@ void KOReaderSettingsActivity::loop() {
     return;
   }
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    finishAfterBackPress();
-    return;
-  }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     finishAfterBackPress();
     return;
@@ -124,30 +103,6 @@ void KOReaderSettingsActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     handleSelection();
-    return;
-  }
-
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    {
-      RenderLock lock(*this);
-      listNav.top = topIndex;
-      const int page = listNav.pageRowsFor(ROW_COUNT);
-      listNav.scrollBy(swipe == MappedInputManager::SwipeDir::Up ? page : -page, ROW_COUNT);
-      topIndex = listNav.top;
-    }
-    requestUpdate();
     return;
   }
 
@@ -410,11 +365,7 @@ void KOReaderSettingsActivity::render(RenderLock&&) {
   // A section heading can push the selection off the measured page; rebuild until stable.
   for (int pass = 0; pass < 4; ++pass) {
     renderer.clearScreen();
-    if (mappedInput.hasTouchHardware()) {
-      TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_SYNC_SERVER), false);
-    } else {
-      GUI.drawHeader(renderer, header, tr(STR_SYNC_SERVER));
-    }
+    GUI.drawHeader(renderer, header, tr(STR_SYNC_SERVER));
     renderUiApp(app, uiTarget);
     topIndex = listNav.top;
     if (!listNav.consumeRebuildNeeded()) break;

@@ -39,7 +39,7 @@ class ClipSelectionActivity final : public Activity {
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
-  bool handleHomeGesture() override;
+  bool handleBackHome() override;
 
  private:
   static constexpr size_t BUFFER_CHUNK_SIZE = 4096;
@@ -64,8 +64,6 @@ class ClipSelectionActivity final : public Activity {
   bool needsPageSwitch = false;
   bool hasSavedBuffer = false;
   bool usingFallbackFont = false;
-  bool touchDragSelecting = false;
-  bool touchDragHasMoved = false;
   int touchDragStartX = 0;
   int touchDragStartY = 0;
   int touchDragPageEndIdx = -1;
@@ -93,7 +91,6 @@ class ClipSelectionActivity final : public Activity {
   void applyHighlightStyle(const ClippingHighlightGeometry::WordRect& rect, const ClipWordStyle& style) const;
   void useFallbackFont(const char* reason);
   bool selectWordAtPoint(int x, int y);
-  bool isWithinCurrentPageEndDwellSlop(int x, int y) const;
   uint16_t tableSelectionForRange(int from, int to) const;
   bool hasTextBuildMemory(int from, int to, uint16_t tableSelection = UINT16_MAX) const;
   void confirmSelection();

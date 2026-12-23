@@ -32,7 +32,6 @@ void EpubReaderFootnotesActivity::onEnter() {
   visibleRows = 1;
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &EpubReaderFootnotesActivity::onRowEvent, this);
   app.setScreen(&EpubReaderFootnotesActivity::listScreen, this);
   requestUpdate();
 }
@@ -45,14 +44,6 @@ void EpubReaderFootnotesActivity::selectFootnote() {
   finish();
 }
 
-void EpubReaderFootnotesActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<EpubReaderFootnotesActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->footnotes.size())) return;
-  self->selectedIndex = event.value;
-  self->app.clearTapFlash();
-  self->selectFootnote();
-}
-
 void EpubReaderFootnotesActivity::loop() {
   if (InputReleaseGuard::consumeInitialRelease(mappedInput, MappedInputManager::Button::Back,
                                                ignoreInitialBackRelease) ||
@@ -63,24 +54,12 @@ void EpubReaderFootnotesActivity::loop() {
     return;
   }
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (TouchHeaderBackButton::wasTapped(mappedInput, header) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     ActivityResult result;
     result.isCancelled = true;
     setResult(std::move(result));
     finish();
     return;
-  }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
       mappedInput.wasReleased(MappedInputManager::Button::Power)) {
@@ -88,16 +67,6 @@ void EpubReaderFootnotesActivity::loop() {
     return;
   }
   const int count = static_cast<int>(footnotes.size());
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int next = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
-                                  visibleRows, count);
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
-    return;
-  }
   const auto move = [this, count](const int next) {
     selectedIndex = next;
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, count);
@@ -148,14 +117,9 @@ void EpubReaderFootnotesActivity::buildListScreen(UiApp::ScreenType& screen) {
 
 void EpubReaderFootnotesActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_FOOTNOTES), true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_FOOTNOTES), nullptr, true);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_FOOTNOTES), nullptr, true);
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;

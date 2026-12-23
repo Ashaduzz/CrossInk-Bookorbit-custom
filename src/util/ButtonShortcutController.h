@@ -33,10 +33,8 @@ class ButtonShortcutController {
     FileBrowser = 22,
     CreateClipping = 23,
     LookupWord = 24,
-    ToggleHomeButton = 25,
+    // 25, 27, 28 and 36 belonged to actions other readers had; keep them unused.
     QuickActions = 26,
-    ToggleFrontlight = 27,
-    ToggleTouchscreen = 28,
     PreviousPage = 29,
     NearbyPositionSync = 30,
     Library = 31,
@@ -44,11 +42,10 @@ class ButtonShortcutController {
     BackHome = 33,
     SelectChapter = 34,
     RotateFlip = 35,
-    TogglePageTurnGestures = 36,
     BookOrbitSync = 37,
   };
 
-  enum class Event : uint8_t { None, QuickLockChanged, Screenshot, PageTurn, ConfiguredAction, TouchscreenEscapeHatch };
+  enum class Event : uint8_t { None, QuickLockChanged, Screenshot, PageTurn, ConfiguredAction };
 
   struct Result {
     Event event = Event::None;
@@ -94,14 +91,14 @@ class ButtonShortcutController {
     return blockAction ? Result{Event::None, true} : Result{Event::Screenshot, true};
   }
 
-  Result updateUpDown(uint32_t nowMs, bool upPressed, bool downPressed, ChordAction action, bool touchscreenEscapeHatch,
+  Result updateUpDown(uint32_t nowMs, bool upPressed, bool downPressed, ChordAction action,
                       bool modalOwnsInput = false) {
     if (upDownChordActive_) {
       if (!upPressed && !downPressed) upDownChordActive_ = false;
       return {Event::None, true};
     }
 
-    if (!upPressed || !downPressed || (!modalOwnsInput && !touchscreenEscapeHatch && action == ChordAction::Disabled)) {
+    if (!upPressed || !downPressed || (!modalOwnsInput && action == ChordAction::Disabled)) {
       // An idle Up + Down controller must not preempt the reader's permitted
       // Quick Lock unlock trigger (for example, long-press Menu or Back).
       // Locked input is consumed by the main Quick Lock path after it has
@@ -114,7 +111,6 @@ class ButtonShortcutController {
     if (quickLockState_.isLocked() && !canRunChordWhileQuickLocked(action, QuickLockTrigger::UpDown)) {
       return {Event::None, true};
     }
-    if (touchscreenEscapeHatch) return {Event::TouchscreenEscapeHatch, true};
     return dispatchChord(nowMs, action, QuickLockTrigger::UpDown);
   }
 
@@ -156,14 +152,6 @@ class ButtonShortcutController {
     }
     if (!longPowerPressed) return false;
     toggleQuickLock(nowMs, QuickLockTrigger::LongPower, true);
-    return true;
-  }
-  bool tryUnlockWithTrigger(uint32_t nowMs, QuickLockTrigger trigger) {
-    if (trigger == QuickLockTrigger::None || trigger == QuickLockTrigger::LongPower || !quickLockState_.isLocked() ||
-        quickLockTrigger_ != trigger) {
-      return false;
-    }
-    toggleQuickLock(nowMs, trigger);
     return true;
   }
   bool shouldQuickLockSleep(uint32_t nowMs, uint32_t timeoutMs) const {

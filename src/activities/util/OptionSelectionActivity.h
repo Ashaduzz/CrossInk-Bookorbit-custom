@@ -42,6 +42,5 @@ class OptionSelectionActivity final : public Activity {
   bool initialViewportPending_ = true;
 
   static void optionsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildOptionsScreen(UiApp::ScreenType& screen);
 };

@@ -20,7 +20,6 @@
 #include "../reader/BookStatsActivity.h"
 #include "../reader/BookStatsTracking.h"
 #include "../reader/EpubReaderUtils.h"
-#include "AppCapabilities.h"
 #include "BookActions.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
@@ -90,10 +89,6 @@ struct HomeMenuEntries {
 
   const HomeMenuEntry& operator[](int index) const { return entries[index]; }
 };
-
-bool containsPoint(const Rect& rect, const int x, const int y) {
-  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
-}
 
 bool hasAnyBookStats(const BookReadingStats& stats) {
   return stats.sessionCount > 0 || stats.totalReadingSeconds > 0 || stats.totalPagesTurned > 0 || stats.isCompleted ||
@@ -330,86 +325,13 @@ std::string HomeActivity::getCurrentBookPath() const {
   return recentBooks.empty() ? std::string{} : recentBooks.front().path;
 }
 
-std::string HomeActivity::getCurrentBookTitle() const {
-  return recentBooks.empty() ? std::string{} : recentBooks.front().title;
-}
-
-std::unique_ptr<Activity> HomeActivity::createFrontlightReadingStatsActivity() {
-  const std::string path = APP_STATE.openEpubPath;
-  const bool validEpub = FsHelpers::hasEpubExtension(path) && Storage.exists(path.c_str());
-  std::string title = tr(STR_READING_STATS);
-  float progress = -1.0f;
-  if (validEpub) {
-    const auto recent = std::find_if(recentBooks.begin(), recentBooks.end(),
-                                     [&path](const RecentBook& book) { return book.path == path; });
-    if (recent != recentBooks.end()) {
-      title = recent->title;
-      progress = RecentBookProgress::loadCachedEpubPercent(*recent);
-    } else {
-      const size_t slash = path.find_last_of('/');
-      title = slash == std::string::npos ? path : path.substr(slash + 1);
-    }
-  }
-  const std::string cachePath = validEpub ? Epub::cachePathForFilePath(path, "/.crosspoint") : std::string{};
-  const bool showBookStats = validEpub && BookStatsTracking::isEnabled(cachePath);
-  const BookReadingStats bookStats = showBookStats ? BookReadingStats::load(cachePath) : BookReadingStats{};
-  if (!SETTINGS.shouldTrackReadingStats()) return {};
-  if (!showBookStats) {
-    title = tr(STR_READING_STATS);
-    progress = -1.0f;
-  }
-  const GlobalReadingStats deviceStats = GlobalReadingStats::load();
-  auto activity = GlobalReadingStats::hasSyncedStats()
-                      ? makeUniqueNoThrow<BookStatsActivity>(
-                            renderer, mappedInput, title, showBookStats ? cachePath : std::string{}, bookStats,
-                            progress, false, 0, deviceStats, GlobalReadingStats::loadAggregated(deviceStats))
-                      : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, title,
-                                                             showBookStats ? cachePath : std::string{}, bookStats,
-                                                             progress, false, 0, deviceStats);
-  if (activity && showBookStats) activity->setSyncBookPath(path);
-  return activity;
-}
-
-void HomeActivity::onFrontlightPanelOpened() {
-  insetsBeforeFrontlightPanel = renderer.getViewableInsets();
-  scaleBeforeFrontlightPanel = SETTINGS.uiScale;
-  filenameFontBeforeFrontlightPanel = filenameFontSystem.fingerprint();
-  statusSizeBeforeFrontlightPanel = SETTINGS.displayStatusBarTextSize;
-  // Save the selection before changed theme metrics can reinterpret its index.
-  initialBookPath = getCurrentBookPath();
-}
-
-void HomeActivity::onFrontlightPanelClosed() {
-  if (scaleBeforeFrontlightPanel != SETTINGS.uiScale ||
-      filenameFontBeforeFrontlightPanel != filenameFontSystem.fingerprint() ||
-      statusSizeBeforeFrontlightPanel != SETTINGS.displayStatusBarTextSize ||
-      insetsBeforeFrontlightPanel != renderer.getViewableInsets()) {
-    // Drawer Settings keeps Home alive. Recreate its theme-specific controls,
-    // cover snapshots and thumbnail loading state through the normal lifecycle.
-    // ActivityManager owns the replacement; its heavy caches allocate onEnter,
-    // after the outgoing Home has released its buffers in onExit.
-    auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, HomeMenuItem::NONE, HalDisplay::FAST_REFRESH,
-                                                initialBookPath);
-    if (home) {
-      activityManager.replaceActivity(std::move(home));
-      return;
-    }
-    LOG_ERR("HOME", "Cannot rebuild Home after layout change");
-  }
-  loadGlobalStats();
-  // ActivityManager's pop path calls this hook under the RenderLock, which is
-  // not recursive: locking it again here hangs the main loop for good (#107).
-  updateCurrentBookContext(RenderLockHeld::Yes);
-  requestUpdate();
-}
-
 void HomeActivity::loadGlobalStats() {
   globalStats = GlobalReadingStats::load();
   showAllDevicesStats = GlobalReadingStats::hasSyncedStats();
   allDevicesGlobalStats = showAllDevicesStats ? GlobalReadingStats::loadAggregated(globalStats) : globalStats;
 }
 
-void HomeActivity::updateCurrentBookContext(const RenderLockHeld lockHeld) {
+void HomeActivity::updateCurrentBookContext() {
   currentBookStats = BookReadingStats{};
   currentBookProgressPercent = -1.0f;
   currentBookChapterTitle.clear();
@@ -429,12 +351,8 @@ void HomeActivity::updateCurrentBookContext(const RenderLockHeld lockHeld) {
 
   // After the first paint the render task reads what begin() rewrites.
   if (bookOrbitUi && firstRenderDone) {
-    if (lockHeld == RenderLockHeld::Yes) {
-      beginBookOrbitUi();
-    } else {
-      RenderLock lock;
-      beginBookOrbitUi();
-    }
+    RenderLock lock;
+    beginBookOrbitUi();
   }
 }
 
@@ -475,7 +393,6 @@ void HomeActivity::loopBookOrbitHome() {
     if (lock.ownsLock()) bookOrbitUi->loadOtherPages();
   }
   if (waitingForInitialFrontRelease()) return;
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   // A shelf's book reached the card: its checkmark.
   const uint32_t downloads = BookOrbitBackgroundDownloads::changeCount();
   if (downloads != backgroundDownloadChanges) {
@@ -486,7 +403,6 @@ void HomeActivity::loopBookOrbitHome() {
     }
     requestUpdate();
   }
-#endif
   // The portal saved pages: a shelf new to the snapshot is fetched now, as after Customize.
   if (BookOrbitHomePagesApi::takeSavedFromPortal() && syncNewBookOrbitShelves()) return;
   if (pendingEditorPopup != EditorPopup::None) {
@@ -512,34 +428,6 @@ void HomeActivity::loopBookOrbitHome() {
   };
   const auto openMenu = [this] { openMinimalMenu(); };
 
-  int tapped = -1;
-  if (mappedInput.wasItemTapped(tapped)) {
-    if (tapped == BookOrbitHomeUi::TAP_PREVIOUS_PAGE) {
-      movePage(-1);
-    } else if (tapped == BookOrbitHomeUi::TAP_NEXT_PAGE) {
-      movePage(1);
-    } else if (const auto* stop = bookOrbitUi->stopAt(tapped)) {
-      activateBookOrbitStop(*stop);
-    }
-    return;
-  }
-  switch (mappedInput.wasSwipe()) {
-    case MappedInputManager::SwipeDir::Left:
-      movePage(1);
-      return;
-    case MappedInputManager::SwipeDir::Right:
-      movePage(-1);
-      return;
-    case MappedInputManager::SwipeDir::Up:
-      openMenu();
-      return;
-    case MappedInputManager::SwipeDir::Down:
-      onSettingsOpen();
-      return;
-    case MappedInputManager::SwipeDir::None:
-      break;
-  }
-
   // A press seen here: the release that left the previous screen can arrive after Home opens.
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) backPressSeen = true;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && backPressSeen) {
@@ -550,7 +438,7 @@ void HomeActivity::loopBookOrbitHome() {
     if (const auto* stop = bookOrbitUi->selectedStop()) activateBookOrbitStop(*stop);
     return;
   }
-  // Left and Right turn pages, as swipes do; Up and Down walk the tiles of the page.
+  // Left and Right turn pages; Up and Down walk the tiles of the page.
   if (mappedInput.wasPressed(MappedInputManager::Button::Left)) {
     movePage(-1);
     return;
@@ -568,7 +456,6 @@ void HomeActivity::loopBookOrbitHome() {
 }
 
 bool HomeActivity::downloadInBackground(const BookOrbitHomeBook& book) {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   if (!HomeWifi::isConnected()) return false;
   const auto queued = BookOrbitBackgroundDownloads::enqueue(book.id, book.title);
   if (queued == BookOrbitBackgroundDownloads::Enqueued::NoTask) return false;
@@ -581,10 +468,6 @@ bool HomeActivity::downloadInBackground(const BookOrbitHomeBook& book) {
   delay(1200);
   requestUpdate(true);
   return true;
-#else
-  (void)book;
-  return false;
-#endif
 }
 
 namespace {
@@ -625,11 +508,9 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::ReadingSpeed, {}},
     {BookOrbitHomePages::Widget::FinishedThisYear, {}},
     {BookOrbitHomePages::Widget::MostRead, {}},
-#if CROSSINK_APP_BOOK_RATINGS
     {BookOrbitHomePages::Widget::RateThese, {}},
     {BookOrbitHomePages::Widget::Favourites, {}},
     {BookOrbitHomePages::Widget::RatingsSummary, {}},
-#endif
     {BookOrbitHomePages::Widget::Badge, {}},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::DISCOVER},
     {BookOrbitHomePages::Widget::Shelf, homeShelfKindOnThisBoard(BookOrbitHomeShelfKind::RECENTLY_ADDED)},
@@ -653,7 +534,7 @@ constexpr PickerRow kPickerRows[] = {
 };
 constexpr int kPickerCount = static_cast<int>(sizeof(kPickerRows) / sizeof(kPickerRows[0]));
 // The three ratings widgets are left out where the board keeps no ratings.
-constexpr int kRatingsRowsLeftOut = CROSSINK_APP_BOOK_RATINGS ? 0 : 3;
+constexpr int kRatingsRowsLeftOut = 0;
 // Recently added and Just downloaded share a row: each board offers one of them.
 static_assert(kPickerCount == static_cast<int>(BookOrbitHomePages::Widget::Count) - 1 +
                                   BOOKORBIT_HOME_SHELF_KIND_COUNT - 1 - kRatingsRowsLeftOut,
@@ -777,19 +658,6 @@ void HomeActivity::loopBookOrbitEditor() {
     }
     requestUpdate();
   };
-  int tapped = -1;
-  if (mappedInput.wasItemTapped(tapped)) {
-    if (tapped == BookOrbitHomeUi::TAP_PREVIOUS_PAGE) {
-      changeLayout(-1);
-    } else if (tapped == BookOrbitHomeUi::TAP_NEXT_PAGE) {
-      changeLayout(1);
-    } else if (tapped == BookOrbitHomeUi::TAP_DONE) {
-      finishBookOrbitEdit();
-    } else if (const auto* stop = bookOrbitUi->stopAt(tapped)) {
-      openBookOrbitWidgetPicker(stop->arg);
-    }
-    return;
-  }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) backPressSeen = true;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && backPressSeen) {
     finishBookOrbitEdit();
@@ -1132,15 +1000,6 @@ void HomeActivity::startBookOrbitDrawing(const int index) {
 // The four buttons move over the cells; Confirm or a tap on a cell chooses the tile
 // there, and Back or the footer's middle ends the drawing.
 void HomeActivity::loopBookOrbitDrawing() {
-  int tapped = -1;
-  if (mappedInput.wasItemTapped(tapped)) {
-    if (tapped == BookOrbitHomeUi::TAP_DONE) {
-      finishBookOrbitDrawing();
-    } else if (const auto* stop = bookOrbitUi->stopAt(tapped)) {
-      openBookOrbitTileSizes(stop->arg);
-    }
-    return;
-  }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) backPressSeen = true;
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && backPressSeen) {
     finishBookOrbitDrawing();
@@ -1495,29 +1354,6 @@ void HomeActivity::loopMenu() {
     }
   };
 
-  int touchedMenuIndex = -1;
-  if (mappedInput.wasItemTouchedDown(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
-    if (minimalMenuIndex != touchedMenuIndex) {
-      minimalMenuIndex = touchedMenuIndex;
-      requestUpdate();
-    }
-    return;
-  }
-  if (mappedInput.wasItemTapped(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
-    minimalMenuIndex = touchedMenuIndex;
-    activateMinimalMenuAction();
-    return;
-  }
-
-  int touchX = 0;
-  int touchY = 0;
-  if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
-      !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
-    minimalMenuOpen = false;
-    requestUpdate();
-    return;
-  }
-
   buttonNavigator.onPreviousPress([this, menuCount] {
     minimalMenuIndex = ButtonNavigator::previousIndex(minimalMenuIndex, menuCount);
     requestUpdate();
@@ -1594,11 +1430,9 @@ void HomeActivity::render(RenderLock&&) {
       renderer, Rect{safe.x, menuTop, safe.width, std::max(0, safe.y + safe.height - menuTop)}, menuItems.size(),
       minimalMenuIndex, [&menuItems](int index) { return menuItems[index].label; },
       [&menuItems](int index) { return menuItems[index].icon; });
-  if (!mappedInput.hasTouch()) {
-    const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP),
-                                              tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  }
+  const auto labels =
+      mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   renderer.displayBuffer(initialRefreshMode);
   initialRefreshMode = HalDisplay::FAST_REFRESH;
 }

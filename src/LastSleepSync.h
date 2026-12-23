@@ -1,9 +1,5 @@
 #pragma once
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
-
 #include <cstdint>
 
 /**
@@ -35,5 +31,3 @@ Report read();
 bool worthRetryingSoon();
 
 }  // namespace LastSleepSync
-
-#endif

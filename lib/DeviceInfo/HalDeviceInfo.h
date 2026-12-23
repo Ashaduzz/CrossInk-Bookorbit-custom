@@ -10,7 +10,6 @@ struct Snapshot {
   const char* chip = nullptr;
   const char* displayController = nullptr;
   const char* displayPanel = nullptr;
-  const char* touchController = nullptr;
   const char* sdk = nullptr;
   uint32_t uptimeSeconds = 0;
   uint32_t flashBytes = 0;
@@ -31,13 +30,8 @@ struct Snapshot {
   bool sdmmc = false;
   bool sdReady = false;
   Presence psram = Presence::Absent;
-  Presence touch = Presence::Absent;
-  Presence frontlight = Presence::Absent;
   Presence rtc = Presence::Absent;
   Presence imu = Presence::Absent;
 };
 Snapshot capture();
-// On-screen EEGO identity only; intentionally separate from the exportable snapshot.
-// The caller provides nine bytes for up to eight decimal digits plus the terminator.
-bool readEegoUid(char (&uid)[9]);
 }  // namespace HalDeviceInfo

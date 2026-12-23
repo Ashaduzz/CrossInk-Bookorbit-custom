@@ -8,11 +8,8 @@ nav_order: 4
 CrossInk can load extra fonts from the SD card, including fonts that cover other
 writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
-- **Every reader** can use `.cpfont` font packs. These are fonts converted for
-  CrossInk, with one file per size.
-- **X4 Classic, X4 Pro, and Sticky** can also use ordinary static TrueType
-  (`.ttf`) and OpenType (`.otf`) font files directly, in any size. The original
-  X3 and X4 need `.cpfont` files.
+- `.cpfont` font packs: fonts converted for CrossInk, with one file per size.
+- Ordinary static TrueType (`.ttf`) and OpenType (`.otf`) font files, in any size.
 
 ## Available Pre-Built Fonts
 
@@ -21,8 +18,7 @@ You can view pre-built fonts available for download at [Inky](https://inky.cross
 ## Converting Custom Fonts with CrossPoint's Font Builder
 
 To make `.cpfont` packs from your own TrueType/OpenType fonts, use CrossPoint's
-[Font Builder](https://crosspointreader.com/fonts). On X4 Classic, X4 Pro, and
-Sticky, static `.ttf` and `.otf` files do not need conversion.
+[Font Builder](https://crosspointreader.com/fonts). Static `.ttf` and `.otf` files do not need conversion.
 
 The local `fontconvert_sdcard.py --intervals latin-ext` preset includes combining
 accent marks (U+0300–U+036F). Regenerate older latin-ext packs from their original
@@ -39,7 +35,7 @@ There are three ways to install fonts:
 ### Option 1: Manual SD card copy (Fastest)
 
 1.  Download pre-built `.cpfont` files from [Inky](https://inky.crossink.dev/#downloads),
-    or use your own static `.ttf` or `.otf` files on an X4 Classic, X4 Pro, or Sticky.
+    or use your own static `.ttf` or `.otf` files.
     - If you downloaded a `.zip`, extract it first.
 2.  Copy font family folders to one of two locations on your SD card:
     - `/.fonts/` - hidden folder (preferred; keeps the SD card tidy when
@@ -66,7 +62,7 @@ There are three ways to install fonts:
                 ├── Merriweather_12.cpfont
                 └── ...
 
-    On an X4 Classic, X4 Pro, or Sticky, a `.ttf` or `.otf` family can look like
+    A `.ttf` or `.otf` family can look like
     `/fonts/MyFont/MyFont-Regular.ttf` alongside its bold, italic, and bold
     italic files.
 
@@ -92,8 +88,7 @@ This option downloads pre-built `.cpfont` packs straight to the reader.
 2. Open the web address shown on the reader (see the [Web Server Guide](./webserver.md))
 3. Open the **Fonts** tab
 4. Select a folder containing one font family, then upload its `.cpfont` files
-   or, on an X4 Classic, X4 Pro, or Sticky, its static `.ttf` or `.otf` files. The
-   page only offers `.ttf` and `.otf` uploads on readers that support them.
+   or its static `.ttf` or `.otf` files.
 
 For the full range of text styles with a `.ttf` or `.otf` family, include regular,
 bold, italic, and bold italic files. Variable fonts are not supported. Each file

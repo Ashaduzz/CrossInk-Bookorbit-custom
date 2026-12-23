@@ -26,7 +26,6 @@ class LookedUpWordsActivity final : public Activity {
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
 
   static void historyScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildHistoryScreen(UiApp::ScreenType& screen);
   void reloadEntries();
 

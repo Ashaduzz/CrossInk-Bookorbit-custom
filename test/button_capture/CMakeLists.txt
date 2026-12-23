@@ -1,4 +1,4 @@
-foreach(device X4 X4CLASSIC X3 X4PRO STICKY)
+foreach(device X4CLASSIC)
   set(target ButtonCapture${device}Test)
   add_executable(${target}
     ButtonCaptureTest.cpp

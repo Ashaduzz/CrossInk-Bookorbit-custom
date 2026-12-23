@@ -9,9 +9,6 @@
 class LibraryInputBuffer {
  public:
   enum class Type : uint8_t {
-    TouchPress,
-    TouchRelease,
-    TouchLongPress,
     ConfirmLongPress,
     ConfirmRelease,
     BackRelease,
@@ -20,16 +17,10 @@ class LibraryInputBuffer {
     Next,
     Previous,
     NextPage,
-    PreviousPage,
-    SwipeUp,
-    SwipeDown,
-    SwipeLeft,
-    SwipeRight
+    PreviousPage
   };
   struct Event {
-    Type type = Type::TouchRelease;
-    int16_t x = -1;
-    int16_t y = -1;
+    Type type = Type::ConfirmRelease;
   };
   static constexpr size_t CAPACITY = 32;
 

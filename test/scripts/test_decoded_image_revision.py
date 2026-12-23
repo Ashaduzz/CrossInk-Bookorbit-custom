@@ -77,7 +77,7 @@ int main() {
                    "/cache/thumb_120x180_fit.bmp", "/cache/img_0_1.pxc",
                    "/cache/img_0_1_v2.pxc", "/cache/img_0_2_png_v3.pxc"};
   for (bool crop : {false, true}) {
-    for (auto tone : {ImageToneProfile::Legacy, ImageToneProfile::Even, ImageToneProfile::PiccoCover}) {
+    for (auto tone : {ImageToneProfile::Legacy, ImageToneProfile::Even}) {
       assert(!Storage.exists(epub.getCoverBmpPath(crop, tone).c_str()));
     }
   }

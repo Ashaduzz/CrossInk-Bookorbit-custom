@@ -48,18 +48,6 @@ TEST_F(HalPowerManagerTest, FailedGaugeReadPreservesLastValueAndBacksOff) {
   EXPECT_EQ(manager.getBatteryPercentage(), 78);
 }
 
-TEST_F(HalPowerManagerTest, CalibrationCompletionInvalidatesGaugeCache) {
-  HalPowerManager manager;
-  EXPECT_EQ(manager.getBatteryPercentage(), 80);
-  power_test::calibrationPending = true;
-  EXPECT_TRUE(manager.updateBatteryCalibration());
-  power_test::calibrationPending = false;
-  power_test::percentage = 90;
-  EXPECT_FALSE(manager.updateBatteryCalibration());
-  EXPECT_EQ(manager.getBatteryPercentage(), 90);
-  EXPECT_EQ(power_test::gaugeReads, 2u);
-}
-
 TEST_F(HalPowerManagerTest, AdcReadsStayStableAcrossStatusBarMeasurementAndDrawing) {
   HalPowerManager manager;
   BoardConfig::ACTIVE.batteryGauge.gaugeAddr = 0;

@@ -50,7 +50,7 @@ try:
         env = dict(os.environ, SDL_VIDEODRIVER='dummy', CROSSINK_SIMULATOR_SMOKE_TEST='1',
                    CROSSINK_KOSYNC_SETTINGS_TEST='1',
                    CROSSINK_READING_TEST_SERVER=f'http://127.0.0.1:{server.server_port}')
-        result = subprocess.run([str(ROOT / '.pio/build/simulator/program')], cwd=directory,
+        result = subprocess.run([str(ROOT / '.pio/build/x4-classic-simulator/program')], cwd=directory,
                                 env=env, capture_output=True, text=True, timeout=90)
         log = result.stdout + result.stderr
         if result.returncode or 'KOReader server settings passed' not in log:

@@ -8,23 +8,6 @@ body:
       value: |
         Thanks for taking the time to report this bug! Please fill out the details below. If you have a feature request, please use the [Discussions](https://github.com/uxjulia/CrossInk/discussions/categories/ideas) feature so that issues focuses only on immediate bugs.
 
-  - type: dropdown
-    id: device-type
-    attributes:
-      label: Device
-      description: Which device is this affecting?
-      options:
-        - "--- Select ---"
-        - X4
-        - X3
-        - X4 Pro
-        - X4 Classic
-        - Seeed Sticky
-        - Eego A4/A4 Lite
-        - BOOX Picco
-    validations:
-      required: true
-
   - type: input
     id: version
     attributes:

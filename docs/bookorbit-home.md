@@ -32,13 +32,12 @@ day and the reading from your other devices.
 
 ## Getting around
 
-| | Buttons | Touch |
-| --- | --- | --- |
-| Change page | **Left** / **Right** | Swipe left or right |
-| Move between tiles | **Up** / **Down** | — |
-| Open a tile | **Confirm** | Tap the tile |
-| Menu (Settings, Customize…) | **Back** | Swipe up |
-| Settings | Menu > Settings | Swipe down |
+| | Buttons |
+| --- | --- |
+| Change page | **Left** / **Right** |
+| Move between tiles | **Up** / **Down** |
+| Open a tile | **Confirm** |
+| Menu (Settings, Customize…) | **Back** |
 
 The dots at the top right show which page you are on. On Home, **Confirm** first opens
 the current book, so a single press resumes reading.
@@ -79,7 +78,7 @@ them with **Add a page**.
 
 ## Customizing on the reader
 
-Open the menu (**Back**, or swipe up) and choose **Customize**. Its choices act on the
+Open the menu (**Back**) and choose **Customize**. Its choices act on the
 page on screen, so turn to the page you want to change first. Choices that do not apply
 there are left out. For example, Home cannot be renamed, moved or deleted.
 
@@ -90,10 +89,9 @@ there are left out. For example, Home cannot be renamed, moved or deleted.
 1. Choose **Customize > Edit this page**. The page stays in view, with a frame around
    each slot. The layout's name and number show at the top.
 2. **Left** and **Right** go through the layouts: the fifteen built-in ones, then yours.
-   On touch devices, tap the arrows at the bottom.
-3. **Up** and **Down** select a slot. **Confirm** (or a tap) opens the widget list. Pick a
+3. **Up** and **Down** select a slot. **Confirm** opens the widget list. Pick a
    widget, or **Empty** to leave the slot blank.
-4. **Back**, or **Done** at the bottom on touch devices, saves the page.
+4. **Back** saves the page.
 
 ![Editing a page: the selected slot framed, the layout's name at the top, and the widget list](images/bookorbit-home/edit-page.png)
 
@@ -139,12 +137,12 @@ which starts from the layout of the page on screen.
 
 1. The page becomes the grid of 24 cells, 4 across and 6 down, with your layout's tiles
    drawn on it.
-2. Move over the cells with the four buttons, or tap a cell.
+2. Move over the cells with the four buttons.
 3. **Confirm** opens the tile sizes: 1×1, 2×1, 4×1, 2×2 and 4×2, plus **Remove the tile**
    when the cell has one.
 4. The new tile starts on the selected cell and replaces the tiles it overlaps. It moves
    back inside the grid if it would pass the right or bottom edge.
-5. **Back**, or **Done** on touch devices, saves the layout.
+5. **Back** saves the layout.
 
 ![Drawing a layout: a row of a 1×1, a 2×1 and a 1×1 above larger tiles, with the tile sizes list open](images/bookorbit-home/draw-layout.png)
 
@@ -339,5 +337,4 @@ Deleting that file has the same effect as **Restore the default pages**. See
 - **"A page uses this layout".** Give that page another layout first, then delete the
   layout.
 - **The portal's preview says there is not enough memory.** Try again in a moment. The
-  reader draws the preview while its Wi-Fi is on, with little memory to spare on the X3
-  and X4. Saving does not need the preview.
+  reader draws the preview while its Wi-Fi is on, with little memory to spare. Saving does not need the preview.

@@ -30,6 +30,7 @@ class HalFile {
     return static_cast<int>(len);
   }
   uint64_t fileSize64() { return data ? data->size() : 0; }
+  size_t fileSize() { return static_cast<size_t>(fileSize64()); }
   bool seekSet(size_t offset) {
     if (!isOpen() || !data || offset > data->size()) return false;
     position = offset;

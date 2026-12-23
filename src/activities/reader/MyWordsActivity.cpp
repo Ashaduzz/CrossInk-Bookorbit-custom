@@ -59,7 +59,6 @@ void MyWordsActivity::onEnter() {
     definition.reset();
   }
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &MyWordsActivity::onRowEvent, this);
   app.setScreen(&MyWordsActivity::listScreen, this);
   reloadEntries();
   requestUpdate();
@@ -127,18 +126,6 @@ void MyWordsActivity::releaseDefinitionFont() {
   definitionFontTried = false;
 }
 
-void MyWordsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<MyWordsActivity*>(user);
-  if (event.value < 0 || event.value >= self->count) return;
-  self->app.clearTapFlash();
-  self->selectedIndex = event.value;
-  if (event.longPress) {
-    self->showDeleteConfirmation(false);
-    return;
-  }
-  self->openWord(event.value);
-}
-
 void MyWordsActivity::listScreen(UiApp::ScreenType& screen, void* user) {
   static_cast<MyWordsActivity*>(user)->buildListScreen(screen);
 }
@@ -172,9 +159,8 @@ void MyWordsActivity::buildListScreen(UiApp::ScreenType& screen) {
 
 void MyWordsActivity::showDeleteConfirmation(const bool ignoreInitialConfirmRelease) {
   if (selectedIndex < 0 || selectedIndex >= count) return;
-  auto confirmation =
-      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_DELETE)) + "?",
-                                              entries[selectedIndex].word, ignoreInitialConfirmRelease, true);
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_DELETE)) + "?",
+                                                              entries[selectedIndex].word, ignoreInitialConfirmRelease);
   if (!confirmation) {
     LOG_ERR("WORDS", "OOM: ConfirmationActivity");
     return;
@@ -223,16 +209,6 @@ void MyWordsActivity::loop() {
     return;
   }
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    if (showingDefinition) {
-      showingDefinition = false;
-      requestUpdate();
-    } else {
-      DictUtils::cancelAndFinish(*this);
-    }
-    return;
-  }
-
   if (showingDefinition) {
     loopDefinition();
   } else {
@@ -272,26 +248,6 @@ void MyWordsActivity::loopList() {
     return;
   }
 
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-    const int next = scrollListBy(topIndex, delta, visibleRows, count);
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
-    return;
-  }
-
   const int pageItems = visibleRows;
   buttonNavigator.onNextRelease([this] {
     selectedIndex = ButtonNavigator::nextIndex(selectedIndex, count);
@@ -326,11 +282,7 @@ void MyWordsActivity::loopList() {
 void MyWordsActivity::renderDefinition() {
   const SavedWords::Entry& entry = entries[selectedIndex];
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, entry.word, true);
-  } else {
-    GUI.drawHeader(renderer, header, entry.word);
-  }
+  GUI.drawHeader(renderer, header, entry.word);
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -385,11 +337,7 @@ void MyWordsActivity::render(RenderLock&&) {
   }
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_MY_WORDS), true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_MY_WORDS));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_MY_WORDS));
 
   if (count == 0) {
     const int contentTop =

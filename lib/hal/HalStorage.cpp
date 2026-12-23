@@ -8,7 +8,7 @@
 #include <SDCardManager.h>
 #include <esp_heap_caps.h>
 #if CROSSINK_SD_SECTOR_CACHE
-#include <SdSectorCache.h>  // links the hooks the patched SdSpiCard calls
+#include <SdSectorCache.h>  // links the function the patched FsVolume::begin() calls
 #endif
 #if FREEINK_CAP_USB_MSC
 #include <UsbMassStorage.h>
@@ -186,8 +186,6 @@ bool HalStorage::beginUsbDrive() {
     }
     return false;
   }
-  return true;
-#elif defined(SIMULATOR) && CROSSINK_APP_CAP_USB_DRIVE
   return true;
 #else
   return false;

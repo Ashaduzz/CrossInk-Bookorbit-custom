@@ -1,4 +1,4 @@
-"""Downloads on the PSRAM boards: Download Missing Books in the sleep sync, the new books'
+"""Downloads: Download Missing Books in the sleep sync, the new books'
 preparation after it, and its "Just downloaded" shelf, catalog downloads that run in the
 background while the catalog stays usable, a Home shelf's book downloaded behind Home,
 and the end-of-book screen's next in series, on the card or fetched from BookOrbit."""
@@ -14,15 +14,12 @@ import zipfile
 from formats import book_listings, write_progress_bin
 from server import (FRESH_BOOK, admin_book, delayed, load_seed, request_json, server_cutting_downloads,
                     sim_device)
-from sim import HOME_TILE_SYNC, LIBRARY, SimFs, needs, run_simulator, sd_card, sleep_sync
+from sim import HOME_TILE_SYNC, LIBRARY, SimFs, run_simulator, sd_card, sleep_sync
 
 from .catalog import TO_ALL_BOOKS
 from .home import home_snapshot_shelves, write_classic_pages
-from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
+from .home_wifi import booted, wait_for_page
 
-# The profiles built with CROSSINK_APP_BACKGROUND_DOWNLOADS and CROSSINK_APP_NEW_BOOKS_SHELF
-# (!FREEINK_MCU_C3).
-PSRAM_SIM_ENVS = HOME_WIFI_SIM_ENVS
 SHELF_NEW_ON_READER = 5  # BookOrbitHomeShelfKind::NEW_ON_READER
 SEEN_FILE = "bookorbit_auto_download.bin"
 NEW_BOOKS_FILE = "bookorbit_new_books.bin"
@@ -66,7 +63,6 @@ def write_new_books(fs: SimFs, ids: list[int]) -> None:
     (fs.crosspoint / NEW_BOOKS_FILE).write_bytes(b"BON1" + bytes([len(ids)]) + entries)
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_sleep_sync_downloads_missing_books() -> None:
     """With Download Missing Books on, the sleep sync downloads every library book the card
     lacks, after the device scan, and lists them on the Home's "Just downloaded" shelf,
@@ -119,7 +115,6 @@ def scenario_sleep_sync_downloads_missing_books() -> None:
         assert not fs.path(index[wanted[0]]).exists(), "the deleted book was downloaded again"
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_catalog_background_downloads() -> None:
     """In the catalog, Download queues the book and the listing stays usable: two books
     picked one after the other both land where the account's naming template puts them,
@@ -183,7 +178,6 @@ def scenario_catalog_background_downloads() -> None:
             "the cancelled book was indexed"
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_home_shelf_background_download() -> None:
     """With Wi-Fi at Home up, a BookOrbit Home shelf's book not on the card downloads behind
     Home: no catalog, no restart, and Home stays where it was."""
@@ -240,7 +234,6 @@ def opened_book(fs: SimFs) -> str:
     return json.loads((fs.crosspoint / "state.json").read_text()).get("openEpubPath", "")
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_series_next_on_card() -> None:
     """The end-of-book screen offers the next book of the series when it is on the card, from
     the Library index, wherever it sits: Confirm on the first row opens it."""
@@ -270,7 +263,6 @@ def put_on_server_series(manifest: dict, book: dict, number: str) -> int:
     return book_id
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_series_next_download() -> None:
     """With the next book of the series missing from the card, the end-of-book screen offers
     to get it from BookOrbit: the catalog lists the series, downloads the book numbered after
@@ -293,7 +285,6 @@ def scenario_series_next_download() -> None:
 
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_series_end_of_series() -> None:
     """At the last book of the series, with nothing after it on the card or on BookOrbit,
     the end-of-book screen's "Get the next in series" says there is nothing after it, and

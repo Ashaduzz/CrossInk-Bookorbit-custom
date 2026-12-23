@@ -1,7 +1,6 @@
 #include "CrossPointSettings.h"
 
 #include <BoardConfig.h>
-#include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
@@ -24,20 +23,8 @@
 #include "QuickActions.h"
 #include "SettingsList.h"
 #include "fontIds.h"
-#include "util/FrontlightSchedule.h"
 #include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
-#include "util/TwoFingerSwipe.h"
-
-bool CrossPointSettings::fadingFixSupported() {
-  const auto board = BoardConfig::ACTIVE.board;
-  if (board == BoardConfig::Board::XteinkX4 || board == BoardConfig::Board::XteinkX3) return true;
-#ifndef SIMULATOR
-  return board == BoardConfig::Board::XteinkX3Uc8279;
-#else
-  return false;
-#endif
-}
 
 void readAndValidate(FsFile& file, uint8_t& member, const uint8_t maxValue) {
   uint8_t tempValue;
@@ -254,13 +241,10 @@ uint8_t defaultEnumRawValue(const SettingInfo& info, const uint8_t fieldDefault)
 bool isSleepScreenSetting(const SettingInfo& info) { return info.key && strcmp(info.key, "sleepScreen") == 0; }
 
 bool isValidQuickActionSlot(const uint8_t action) {
-  return action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT ||
-         action == CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER ||
-         action == CrossPointSettings::TOGGLE_FRONTLIGHT || action == CrossPointSettings::TOGGLE_TOUCHSCREEN ||
-         action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::NEARBY_POSITION_SYNC ||
-         action == CrossPointSettings::LIBRARY || action == CrossPointSettings::HOME_READER ||
-         action == CrossPointSettings::BACK_HOME || action == CrossPointSettings::SELECT_CHAPTER ||
-         action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES || action == CrossPointSettings::ROTATE_FLIP ||
+  return action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT || action == CrossPointSettings::PREVIOUS_PAGE ||
+         action == CrossPointSettings::NEARBY_POSITION_SYNC || action == CrossPointSettings::LIBRARY ||
+         action == CrossPointSettings::HOME_READER || action == CrossPointSettings::BACK_HOME ||
+         action == CrossPointSettings::SELECT_CHAPTER || action == CrossPointSettings::ROTATE_FLIP ||
          action == CrossPointSettings::BOOKORBIT_SYNC;
 }
 
@@ -296,17 +280,9 @@ const BookOrbitShortcutNumbers* savedBookOrbitShortcutNumbers(JsonVariantConst d
 uint8_t carryBookOrbitShortcut(const char* const key, const uint8_t value, const BookOrbitShortcutNumbers* const saved,
                                bool& carried) {
   if (!saved || !key) return value;
-  static constexpr const char* POWER_KEYS[] = {"shortPwrBtn",
-                                               "longPwrBtn",
-                                               "homeButtonTapAction",
-                                               "homeButtonDoubleTapAction",
-                                               "homeButtonLongPressAction",
-                                               "sideButtonUpShort",
-                                               "sideButtonUpLong",
-                                               "sideButtonDownShort",
-                                               "sideButtonDownLong",
-                                               "frontButtonLeftLong",
-                                               "frontButtonRightLong"};
+  static constexpr const char* POWER_KEYS[] = {"shortPwrBtn",         "longPwrBtn",          "sideButtonUpShort",
+                                               "sideButtonUpLong",    "sideButtonDownShort", "sideButtonDownLong",
+                                               "frontButtonLeftLong", "frontButtonRightLong"};
   static constexpr const char* CHORD_KEYS[] = {"powerChordAction", "sideButtonChordAction"};
   static constexpr const char* LONG_MENU_KEYS[] = {"longPressMenuAction", "longPressBackAction"};
   const auto listed = [key](const auto& keys) {
@@ -339,18 +315,7 @@ uint8_t migrateTiltDirectionValue(const uint8_t direction) {
 
 }  // namespace
 
-const char* CrossPointSettings::getDefaultDeviceName() {
-#if (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-  return "X4 Classic";
-#elif defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
-  return "Crossink EEGO A4";
-#endif
-  if (BoardConfig::isSticky()) return "Sticky";
-  if (BoardConfig::isX4Pro()) return "CrossInk X4 Pro";
-  if (gpio.deviceIsX3()) return "CrossInk X3";
-  if (gpio.deviceIsX4()) return "CrossInk X4";
-  return "CrossInk";
-}
+const char* CrossPointSettings::getDefaultDeviceName() { return "X4 Classic"; }
 
 const char* CrossPointSettings::getEffectiveDeviceName() const {
   return isValidDeviceName(deviceName) ? deviceName : getDefaultDeviceName();
@@ -372,62 +337,6 @@ void CrossPointSettings::validateFrontButtonMapping(CrossPointSettings& settings
   }
 }
 
-bool CrossPointSettings::isTwoFingerSwipeActionAvailable(const uint8_t action, const bool frontlightPresent,
-                                                         const bool hasColorTemperature) {
-  switch (static_cast<TWO_FINGER_SWIPE_ACTION>(action)) {
-    case TWO_FINGER_SWIPE_NOT_SET:
-    case TWO_FINGER_SWIPE_BACK_HOME:
-    case TWO_FINGER_SWIPE_HOME_READER:
-    case TWO_FINGER_SWIPE_SELECT_CHAPTER:
-    case TWO_FINGER_SWIPE_TOGGLE_PAGE_TURN_GESTURES:
-    case TWO_FINGER_SWIPE_NEXT_CHAPTER:
-    case TWO_FINGER_SWIPE_PREVIOUS_CHAPTER:
-    case TWO_FINGER_SWIPE_INCREASE_FONT_SIZE:
-    case TWO_FINGER_SWIPE_DECREASE_FONT_SIZE:
-      return true;
-    case TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS:
-    case TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS:
-      return frontlightPresent;
-    case TWO_FINGER_SWIPE_INCREASE_WARMTH:
-    case TWO_FINGER_SWIPE_DECREASE_WARMTH:
-      return frontlightPresent && hasColorTemperature;
-    case TWO_FINGER_SWIPE_ACTION_COUNT:
-      return false;
-  }
-  return false;
-}
-
-bool CrossPointSettings::normalizeTwoFingerSwipeActions(CrossPointSettings& settings,
-                                                        uint8_t CrossPointSettings::* const editedField) {
-  uint8_t CrossPointSettings::* const fields[] = {
-      &CrossPointSettings::twoFingerSwipeUp, &CrossPointSettings::twoFingerSwipeDown,
-      &CrossPointSettings::twoFingerSwipeLeft, &CrossPointSettings::twoFingerSwipeRight};
-  bool changed = false;
-  const bool frontlightPresent = Frontlight.present();
-  const bool hasColorTemperature = Frontlight.hasColorTemperature();
-
-  for (const auto field : fields) {
-    uint8_t& action = settings.*field;
-    if (!isTwoFingerSwipeActionAvailable(action, frontlightPresent, hasColorTemperature)) {
-      action = TWO_FINGER_SWIPE_NOT_SET;
-      changed = true;
-    }
-  }
-
-  uint8_t actions[] = {settings.twoFingerSwipeUp, settings.twoFingerSwipeDown, settings.twoFingerSwipeLeft,
-                       settings.twoFingerSwipeRight};
-  int editedIndex = -1;
-  for (int i = 0; i < 4; i++) {
-    if (fields[i] == editedField) editedIndex = i;
-  }
-  changed = TwoFingerSwipe::clearDuplicateActions(actions, TWO_FINGER_SWIPE_NOT_SET, editedIndex) || changed;
-  settings.twoFingerSwipeUp = actions[0];
-  settings.twoFingerSwipeDown = actions[1];
-  settings.twoFingerSwipeLeft = actions[2];
-  settings.twoFingerSwipeRight = actions[3];
-  return changed;
-}
-
 void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& settings) {
   const uint8_t mapping[] = {settings.readerFrontButtonBack, settings.readerFrontButtonConfirm,
                              settings.readerFrontButtonLeft, settings.readerFrontButtonRight};
@@ -446,13 +355,7 @@ void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& se
 
 uint8_t CrossPointSettings::defaultUiScale() { return UI_SCALE_SMALL; }
 
-uint8_t CrossPointSettings::defaultIndexingMethod() {
-#if FREEINK_MCU_S3
-  return INDEXING_INCREMENTAL;
-#else
-  return INDEXING_FULL_SECTION;
-#endif
-}
+uint8_t CrossPointSettings::defaultIndexingMethod() { return INDEXING_INCREMENTAL; }
 
 uint8_t CrossPointSettings::sleepTimeoutEnumToMinutes(const uint8_t legacyValue) {
   switch (legacyValue) {
@@ -598,7 +501,6 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["libraryShowMarkdown"] = libraryShowMarkdown;
   doc["libraryHideFinishedBooks"] = libraryHideFinishedBooks;
 
-  doc["disablePageTurnGestures"] = disablePageTurnGestures;
   doc["frontButtonBack"] = frontButtonBack;
   doc["frontButtonConfirm"] = frontButtonConfirm;
   doc["frontButtonLeft"] = frontButtonLeft;
@@ -761,9 +663,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   imageRendering = clamp(doc["imageRendering"] | imageRendering, IMAGE_RENDERING_COUNT, imageRendering);
   imageGrayscale = clamp(doc["imageGrayscale"] | imageGrayscale, 2, imageGrayscale);
 
-  // Retire the old blanket touch gate. Its saved value must not leave hidden restrictions.
-  disablePageTurnGestures = clamp(doc["disablePageTurnGestures"] | uint8_t{0}, 2, 0);
-  if (!doc["touchReaderControls"].isNull()) needsResave = true;
   const uint8_t legacyFront =
       clamp(doc["longPressButtonBehavior"] | uint8_t{OFF}, LONG_PRESS_BUTTON_BEHAVIOR_COUNT, OFF);
   const auto frontAction = [&](bool left) -> uint8_t {
@@ -854,78 +753,15 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   readLibraryChoice("libraryShowMarkdown", libraryShowMarkdown, 2);
   readLibraryChoice("libraryHideFinishedBooks", libraryHideFinishedBooks, 2);
 
-  // Only the generic-file fallback imports CrossPoint's combined touch mode.
-  // Explicit CrossInk gesture keys identify a CrossInk document, even at the old path.
-  if (importingCrossPoint && doc["pageTurnGesture"].isNull() && doc["previousPageGesture"].isNull()) {
-    disableReaderTouchscreen = 0;
-    if (doc["touchReaderControls"].is<uint8_t>()) {
-      const uint8_t mode = doc["touchReaderControls"].as<uint8_t>();
-      if (mode <= 3) {
-        // CrossPoint: 0=off, 1=tap, 2=swipe, 3=inverted tap.
-        pageTurnGesture = mode == 0 ? TAP_AND_SWIPE : mode == 1 ? TAP_ONLY : mode == 2 ? SWIPE_ONLY : INVERTED_TAP;
-        previousPageGesture = pageTurnGesture;
-      }
-    }
-    needsResave = true;
-  }
-
-  // The old gesture setting controlled both directions. Preserve it on upgrade.
-  if (doc["previousPageGesture"].isNull()) {
-    previousPageGesture = pageTurnGesture;
-    needsResave = true;
-  }
-
   // Older global settings files named the display preference readerDarkMode.
   // Preserve it when moving to the global screenInverted setting.
   if (doc["screenInverted"].isNull() && !doc["readerDarkMode"].isNull()) {
     screenInverted = clamp(doc["readerDarkMode"] | static_cast<uint8_t>(0), 2, 0);
     needsResave = true;
   }
-  if (refreshFrequency == REFRESH_NEVER && !isRefreshNeverAvailable()) {
+  if (refreshFrequency == REFRESH_NEVER) {
     refreshFrequency = REFRESH_15;
     needsResave = true;
-  }
-
-  const auto normalizeFrontlightScheduleTime = [&needsResave](uint16_t& timeOfDay) {
-    if (FrontlightSchedule::isTimeOfDayValid(timeOfDay) || timeOfDay == FrontlightSchedule::kUnsetTimeOfDay) return;
-    timeOfDay = FrontlightSchedule::kUnsetTimeOfDay;
-    needsResave = true;
-  };
-  normalizeFrontlightScheduleTime(frontlightScheduleStart);
-  normalizeFrontlightScheduleTime(frontlightScheduleEnd);
-
-  if (normalizeTwoFingerSwipeActions(*this)) needsResave = true;
-  for (const auto field : {&CrossPointSettings::leftEdgeUp, &CrossPointSettings::leftEdgeDown,
-                           &CrossPointSettings::rightEdgeUp, &CrossPointSettings::rightEdgeDown}) {
-    if (!isTwoFingerSwipeActionAvailable(this->*field, Frontlight.present(), Frontlight.hasColorTemperature())) {
-      this->*field = TWO_FINGER_SWIPE_NOT_SET;
-      needsResave = true;
-    }
-  }
-
-  // The web API shares the base catalog so it can receive raw value 26 even
-  // on boards without a Home key. Never retain that reader-only action there.
-  if (!gpio.hasHomeKey()) {
-    if (shortPwrBtn == TOGGLE_HOME_BUTTON_IN_READER) {
-      shortPwrBtn = IGNORE;
-      needsResave = true;
-    }
-    if (longPwrBtn == TOGGLE_HOME_BUTTON_IN_READER) {
-      longPwrBtn = SLEEP;
-      needsResave = true;
-    }
-    if (homeButtonTapAction == QUICK_ACTIONS) {
-      homeButtonTapAction = HOME_BUTTON_BACK_HOME;
-      needsResave = true;
-    }
-    if (homeButtonLongPressAction == QUICK_ACTIONS) {
-      homeButtonLongPressAction = HOME_BUTTON_READER_MENU;
-      needsResave = true;
-    }
-    if (homeButtonDoubleTapAction == QUICK_ACTIONS) {
-      homeButtonDoubleTapAction = HOME_BUTTON_TOGGLE_FRONTLIGHT;
-      needsResave = true;
-    }
   }
 
   if (doc["fileBrowserDisplay"].isNull()) {
@@ -1072,8 +908,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   const uint8_t persistedQuickActionsTrigger =
       doc["quickActionsTrigger"] | static_cast<uint8_t>(QuickActions::Trigger::None);
   const bool unavailableHomeTrigger =
-      !gpio.hasHomeKey() && persistedQuickActionsTrigger >= static_cast<uint8_t>(QuickActions::Trigger::TapHome) &&
-      persistedQuickActionsTrigger <= static_cast<uint8_t>(QuickActions::Trigger::DoubleTapHome);
+      persistedQuickActionsTrigger >= static_cast<uint8_t>(QuickActions::Trigger::RemovedHomeTap) &&
+      persistedQuickActionsTrigger <= static_cast<uint8_t>(QuickActions::Trigger::RemovedHomeDoubleTap);
   if (persistedQuickActionsTrigger <= static_cast<uint8_t>(QuickActions::Trigger::FrontRightLong) &&
       !unavailableHomeTrigger) {
     quickActionsTrigger = persistedQuickActionsTrigger;
@@ -1341,7 +1177,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, frontButtonRight, FRONT_BUTTON_HARDWARE_COUNT);
     frontButtonMappingRead = true;
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, fadingFix);
+    inputFile.seekCur(sizeof(uint8_t));  // The removed sunlight fading fix.
     if (++settingsRead >= fileSettingsCount) break;
     serialization::readPod(inputFile, embeddedStyle);
     if (++settingsRead >= fileSettingsCount) break;
@@ -1508,17 +1344,6 @@ bool CrossPointSettings::verifySleepScreenMigrationContract() {
 }
 #endif
 
-bool CrossPointSettings::isRefreshNeverAvailable() {
-  // Never is opt-in per device. A frontlight does not establish that a panel
-  // can run without periodic cleanup; validate new devices before adding them.
-  switch (BoardConfig::ACTIVE.board) {
-    case BoardConfig::Board::XteinkX4Pro:
-      return Frontlight.present();
-    default:
-      return false;
-  }
-}
-
 int CrossPointSettings::getRefreshFrequency() const {
   switch (refreshFrequency) {
     case REFRESH_1:
@@ -1528,14 +1353,11 @@ int CrossPointSettings::getRefreshFrequency() const {
     case REFRESH_10:
       return 10;
     case REFRESH_15:
+    case REFRESH_NEVER:  // Not offered on this panel; older settings files can still hold it.
     default:
       return 15;
     case REFRESH_30:
       return 30;
-    case REFRESH_NEVER:
-      // Persisted settings can be shared between devices. Keep a safe cadence
-      // on boards where Never is unavailable, including Picco.
-      return isRefreshNeverAvailable() ? std::numeric_limits<int>::max() : 15;
   }
 }
 

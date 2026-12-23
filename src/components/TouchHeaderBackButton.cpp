@@ -19,7 +19,6 @@ namespace TouchHeaderBackButton {
 
 namespace {
 constexpr int actionSize = 52;
-constexpr int touchSize = 80;
 constexpr int titleGap = 8;
 constexpr int defaultRightReserve = 52;
 
@@ -44,13 +43,7 @@ Layout layout(const Rect& header) {
   // of it above the title.
   const int actionX = header.x;
   const int actionY = header.y + (header.height - actionHeight + UITheme::getDisplayStatusBarHeightIncrease()) / 2;
-  const int touchWidth = std::min(touchSize, header.width);
-  // Keep the whole navigation target inside its header, above the shared divider.
-  const int touchHeight = std::max(0, header.height - 1);
-  const int touchX = header.x;
-  const int touchY = header.y;
-  return {Rect{actionX, actionY, actionWidth, actionHeight}, Rect{touchX, touchY, touchWidth, touchHeight},
-          actionX + actionWidth + titleGap};
+  return {Rect{actionX, actionY, actionWidth, actionHeight}, actionX + actionWidth + titleGap};
 }
 
 Rect standardHeaderRect(const GfxRenderer& renderer) {
@@ -58,9 +51,7 @@ Rect standardHeaderRect(const GfxRenderer& renderer) {
   return UITheme::getHeaderRect(renderer, metrics.headerHeight);
 }
 
-int height(const ThemeMetrics& metrics, const MappedInputManager& input) {
-  return input.hasTouchHardware() ? CompactHeader::height(metrics) : metrics.headerHeight;
-}
+int height(const ThemeMetrics& metrics, const MappedInputManager& input) { return metrics.headerHeight; }
 
 Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input) {
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -79,30 +70,6 @@ Rect compactHeaderRect(const GfxRenderer& renderer) {
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, const int areaTop) {
   const auto header = headerRect(renderer, input);
   return std::max(areaTop, header.y) + header.height;
-}
-
-bool wasTapped(const MappedInputManager& input, const Rect& header) {
-  if (!input.hasTouchHardware()) return false;
-  const Rect touchRect = layout(header).touchRect;
-  return input.wasTapInRect(touchRect.x, touchRect.y, touchRect.width, touchRect.height);
-}
-
-bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer) {
-  return wasTapped(input, headerRect(renderer, input));
-}
-
-bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer, const char* title) {
-  int x = 0;
-  int y = 0;
-  if (!input.hasTouchHardware() || !input.wasScreenTapped(x, y)) return false;
-  const Rect header = headerRect(renderer, input);
-  const Layout back = layout(header);
-  constexpr int titleEndPadding = 12;
-  const int titleWidth = renderer.getTextWidth(uiScaleSpec().titleFontId, title, EpdFontFamily::BOLD);
-  const int touchWidth =
-      std::min(header.width, std::max(back.touchRect.width, back.titleX - header.x + titleWidth + titleEndPadding));
-  return x >= back.touchRect.x && x < back.touchRect.x + touchWidth && y >= back.touchRect.y &&
-         y < back.touchRect.y + back.touchRect.height;
 }
 
 int controlRightInset() {
@@ -160,21 +127,5 @@ void drawCompact(GfxRenderer& renderer, const char* title, const bool readerCont
 }
 
 const int TRAILING_ACTION_RESERVE = actionSize + titleGap;
-
-void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::Icon& icon, const int verticalOffset) {
-  Layout back = layout(header);
-  back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
-  const int x = header.x + header.width - back.iconRect.width + (back.iconRect.width - icon.w) / 2;
-  const int y = back.iconRect.y + (back.iconRect.height - icon.h) / 2;
-  auto target = makeUiTarget(renderer);
-  target.bitmap(fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(icon.w),
-                          static_cast<int16_t>(icon.h)},
-                fui::bitmapFromIcon(icon), fui::BitmapMode::Center);
-}
-
-Rect trailingTouchRect(const Rect& header) {
-  const Rect touch = layout(header).touchRect;
-  return Rect{header.x + header.width - (touch.x - header.x) - touch.width, touch.y, touch.width, touch.height};
-}
 
 }  // namespace TouchHeaderBackButton

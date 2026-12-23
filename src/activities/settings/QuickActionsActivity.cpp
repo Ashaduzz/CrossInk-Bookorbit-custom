@@ -6,9 +6,7 @@
 #include <algorithm>
 #include <iterator>
 
-#include "AppCapabilities.h"
 #include "CrossPointSettings.h"
-#include "DeviceCapabilities.h"
 #include "QuickActions.h"
 
 namespace {
@@ -39,33 +37,15 @@ std::string triggerLabel(const QuickActions::Trigger trigger) {
 std::vector<QuickActions::Trigger> availableTriggers() {
   std::vector<QuickActions::Trigger> triggers = {QuickActions::Trigger::None, QuickActions::Trigger::ShortPower,
                                                  QuickActions::Trigger::LongPower, QuickActions::Trigger::PowerUp};
-#if CROSSINK_APP_CAP_TOUCH || CROSSINK_APP_DEVICE_X4CLASSIC || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-  if (deviceSupportsSideButtonChord(gpio)) {
-    triggers.push_back(QuickActions::Trigger::UpDown);
-  }
-#endif
+  triggers.push_back(QuickActions::Trigger::UpDown);
   triggers.push_back(QuickActions::Trigger::SideUpShort);
   triggers.push_back(QuickActions::Trigger::SideUpLong);
   triggers.push_back(QuickActions::Trigger::SideDownShort);
   triggers.push_back(QuickActions::Trigger::SideDownLong);
-  if (deviceHasFrontButtons()) {
-    triggers.push_back(QuickActions::Trigger::FrontLeftLong);
-    triggers.push_back(QuickActions::Trigger::FrontRightLong);
-  }
-  if (gpio.hasHomeKey()) {
-    triggers.push_back(QuickActions::Trigger::TapHome);
-    triggers.push_back(QuickActions::Trigger::LongPressHome);
-    triggers.push_back(QuickActions::Trigger::DoubleTapHome);
-  }
-#if CROSSINK_APP_CAP_TOUCH
-  if (!gpio.hasTouch()) {
-    triggers.push_back(QuickActions::Trigger::LongBack);
-    triggers.push_back(QuickActions::Trigger::LongMenu);
-  }
-#else
+  triggers.push_back(QuickActions::Trigger::FrontLeftLong);
+  triggers.push_back(QuickActions::Trigger::FrontRightLong);
   triggers.push_back(QuickActions::Trigger::LongBack);
   triggers.push_back(QuickActions::Trigger::LongMenu);
-#endif
   return triggers;
 }
 
@@ -91,7 +71,6 @@ bool isTriggerAvailable(const QuickActions::Trigger trigger) {
 
 void QuickActionsActivity::onEnter() {
   Activity::onEnter();
-  popup.setDismissOnOutsideTouchDown(true);
   QuickActions::synchronize(SETTINGS);
   draftTrigger = static_cast<QuickActions::Trigger>(SETTINGS.quickActionsTrigger);
   std::copy_n(SETTINGS.quickActionSlots, draftSlots.size(), draftSlots.begin());

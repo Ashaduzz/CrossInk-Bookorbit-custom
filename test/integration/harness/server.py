@@ -263,16 +263,6 @@ def server_with_failing_progress():
         server.server_close()
 
 
-# server_cutting_downloads() faults, besides a cut after N body bytes (an int).
-DROP = "drop"  # the connection closes before any answer, as a link lost mid-request
-
-
-def stall(sent: int) -> tuple[str, int]:
-    """A fault that sends `sent` body bytes, then holds the connection open, silent, until the
-    stand-in stops: the reader is left waiting, as when it resets or its battery dies."""
-    return ("stall", sent)
-
-
 def delayed(seconds: float) -> tuple[str, float]:
     """A fault that holds the answer back for `seconds`, then sends all of it: a slow link
     that keeps a download under way long enough to act during it."""
@@ -284,15 +274,13 @@ def server_cutting_downloads(faults: list):
     """A local stand-in for the server, yielding its URL and the book downloads it saw: it
     forwards every request to the real one, and breaks the first book downloads with
     faults[i]: an int cuts the connection after that many body bytes, as a lost Wi-Fi link
-    would, DROP closes it before answering, stall() holds it, delayed() answers late, and
-    None passes it on untouched. Each download is recorded as a
+    would, delayed() answers late, and None passes it on untouched. Each download is recorded as a
     dict: path, range and if_range (the request's), status, etag and body (the server's
-    answer, whole; None when dropped) and sent (the bytes passed on)."""
+    answer, whole) and sent (the bytes passed on)."""
     upstream = BASE_URL.rstrip("/")
     dropped = {"host", "connection", "accept-encoding", "content-length", "transfer-encoding"}
     downloads: list[dict] = []
     lock = threading.Lock()
-    released = threading.Event()
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -310,10 +298,7 @@ def server_cutting_downloads(faults: list):
                               "if_range": self.headers.get("If-Range"), "status": None,
                               "etag": None, "body": None, "sent": 0}
                     downloads.append(record)
-            if fault == DROP:
-                self.close_connection = True
-                return
-            if isinstance(fault, tuple) and fault[0] == "delay":
+            if isinstance(fault, tuple):
                 time.sleep(fault[1])
                 fault = None
             request = urllib.request.Request(
@@ -327,8 +312,6 @@ def server_cutting_downloads(faults: list):
             sent = len(data)
             if isinstance(fault, int):
                 sent = min(fault, len(data))
-            elif isinstance(fault, tuple):
-                sent = min(fault[1], len(data))
             if record is not None:
                 record.update(status=status, etag=headers.get("ETag"), body=data, sent=sent)
             self.send_response(status)
@@ -340,8 +323,6 @@ def server_cutting_downloads(faults: list):
             # Short of the announced length, the client sees the link drop mid-body.
             self.wfile.write(data[:sent])
             self.wfile.flush()
-            if isinstance(fault, tuple):
-                released.wait()
             if sent < len(data):
                 self.close_connection = True
 
@@ -351,6 +332,5 @@ def server_cutting_downloads(faults: list):
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}", downloads
     finally:
-        released.set()
         server.shutdown()
         server.server_close()

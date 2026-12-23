@@ -52,33 +52,11 @@ constexpr const char* KEY = "bounds";
 ScreenInsets HalScreenCalibration::defaults() {
   // CrossInk's initial calibration is app policy, independent of SDK board
   // geometry. Saved device calibration continues to take precedence.
-#if defined(SIMULATOR)
+#ifdef SIMULATOR
   return ScreenInsets{};
-#elif defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
-  return ScreenInsets{{{10, 10, 10, 10}}};
-#elif (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
-    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC)
-  return ScreenInsets{{{9, 7, 3, 7}}};
 #else
-  return ScreenInsets{};
+  return ScreenInsets{{{9, 7, 3, 7}}};
 #endif
-}
-
-PanelLayout HalScreenCalibration::panelLayout() {
-#if !defined(SIMULATOR) && defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
-  // Provisional A4 UI clearances belong to CrossInk, where they can be tuned
-  // without changing the layout policy of other SDK consumers.
-  PanelLayout layout;
-  layout.headerOffsetY = 6;
-  layout.statusBarOffsetY = 6;
-  // Reader bars use the calibrated edge, just as the bottom bar does.
-  layout.statusBarAtCalibratedEdge = true;
-  layout.tabBarOffsetY = 18;
-  layout.tabBarHeightPct = 80;
-  layout.tabBarWidthPct = 80;
-  return layout;
-#endif
-  return {};
 }
 
 ScreenInsets HalScreenCalibration::load() {

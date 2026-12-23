@@ -28,7 +28,6 @@ class MyWordsActivity final : public Activity {
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
   void reloadEntries();
   void openWord(int index);

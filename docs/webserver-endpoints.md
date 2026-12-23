@@ -40,7 +40,7 @@ Response:
   "rssi": -45,
   "freeHeap": 123456,
   "uptime": 3600,
-  "device": "X4",
+  "device": "Xteink X4 Classic",
   "serial": "Not found"
 }
 ```
@@ -53,7 +53,7 @@ Response:
 | `rssi` | number | Wi-Fi RSSI in dBm; `0` in AP mode |
 | `freeHeap` | number | Free heap in bytes |
 | `uptime` | number | Seconds since boot |
-| `device` | string | `"X3"` or `"X4"` hardware detection |
+| `device` | string | Name of the reader model |
 | `serial` | string | Device serial number from eFuse, or `"Not found"` when unavailable |
 
 ## File Management
@@ -400,8 +400,6 @@ hotspot or lacks the memory for a TLS session beside the web server (refresh the
 lists on the reader then), `423` during a WebSocket upload.
 
 ## OPDS Server API
-
-This fork's Xteink X3/X4 firmware has no OPDS browser, so these endpoints answer 404 there and the web settings page leaves its OPDS section out.
 
 ### `GET /api/opds`
 

@@ -138,7 +138,6 @@ void CrossPointState::toJson(JsonDocument& doc) const {
   doc["pendingClippingIndex"] = pendingClippingIndex;
   doc["showBootScreen"] = showBootScreen;
   doc["quickLockResumePending"] = quickLockResumePending;
-  doc["quickLockRestoreFrontlight"] = quickLockRestoreFrontlight;
   doc["releaseNotesSeen"] = releaseNotesSeen;
   doc["releaseNotesUpdateTried"] = releaseNotesUpdateTried;
   doc["pendingOverlayOrigin"] = static_cast<uint8_t>(pendingOverlayResume.origin);
@@ -195,7 +194,6 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
   pendingClippingIndex = doc["pendingClippingIndex"] | static_cast<uint16_t>(UINT16_MAX);
   showBootScreen = doc["showBootScreen"] | true;
   quickLockResumePending = doc["quickLockResumePending"] | false;
-  quickLockRestoreFrontlight = doc["quickLockRestoreFrontlight"] | false;
   releaseNotesSeen = doc["releaseNotesSeen"] | static_cast<uint16_t>(0);
   releaseNotesUpdateTried = doc["releaseNotesUpdateTried"] | static_cast<uint16_t>(0);
   pendingOverlayResume.origin =

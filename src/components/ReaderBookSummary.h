@@ -5,7 +5,7 @@ struct Rect;
 
 // The block below a reader book header: an optional chapter title line and the
 // compact progress sub-header, closed by a rule. Shared by the button reader
-// menu and the frontlight drawer so both stay the same height and style.
+// menu and its drawer so both stay the same height and style.
 namespace ReaderBookSummary {
 // Pass nullptr or "" to omit the chapter line.
 int height(const GfxRenderer& renderer, const char* chapter);

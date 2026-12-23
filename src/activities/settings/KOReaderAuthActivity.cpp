@@ -104,11 +104,7 @@ void KOReaderAuthActivity::render(RenderLock&&) {
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   const char* title = mode == Mode::SIGN_UP ? tr(STR_SIGN_UP) : tr(STR_AUTHENTICATE);
-  if ((state == SUCCESS || state == FAILED) && mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, title, false);
-  } else {
-    GUI.drawHeader(renderer, header, title);
-  }
+  GUI.drawHeader(renderer, header, title);
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 
@@ -145,16 +141,12 @@ void KOReaderAuthActivity::render(RenderLock&&) {
 
 void KOReaderAuthActivity::loop() {
   if (state == SUCCESS || state == FAILED) {
-    const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-    if (TouchHeaderBackButton::wasTapped(mappedInput, header) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
       finishAfterBackPress();
       return;
     }
 
-    int x = 0;
-    int y = 0;
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       finish();
     }
   }

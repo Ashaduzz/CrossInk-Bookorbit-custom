@@ -9,12 +9,11 @@ namespace {
 
 constexpr char prefix[] = "CROSSPOINT-BOARD-V1:";
 
-#if FREEINK_DEVICE_EEGO_A4
-TEST(FirmwareBoardTag, UsesExpectedA4Identity) {
-  EXPECT_STREQ(board_tag::TAG, "CROSSPOINT-BOARD-V1:eego_a4;");
-  EXPECT_EQ(std::string(board_tag::boardName(), board_tag::boardNameLen()), "eego_a4");
+// Installed readers accept a Wi-Fi update only when it carries this exact tag.
+TEST(FirmwareBoardTag, UsesTheX4ClassicIdentity) {
+  EXPECT_STREQ(board_tag::TAG, "CROSSPOINT-BOARD-V1:x4c;");
+  EXPECT_EQ(std::string(board_tag::boardName(), board_tag::boardNameLen()), "x4c");
 }
-#endif
 
 TEST(FirmwareBoardTag, MatchesRunningBoardAcrossChunkBoundaries) {
   board_tag::Scanner scanner;

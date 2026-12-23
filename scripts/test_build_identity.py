@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULE = runpy.run_path(str(ROOT / "scripts/git_branch.py"))
 
 class Env(dict):
-    def __init__(self, name="default"):
+    def __init__(self, name="x4-classic"):
         super().__init__(PROJECT_DIR=str(ROOT), PIOENV=name)
         self.defines = []
         self.middleware = []
@@ -118,7 +118,7 @@ class BuildIdentityTest(unittest.TestCase):
         globals_ = function.__globals__
         previous = globals_["get_git_short_sha"]
         self.addCleanup(globals_.__setitem__, "get_git_short_sha", previous)
-        for name in ("default", "sticky", "x4-pro", "x4-classic", "eego_a4", "eego_a4-debug", "debug", "sticky-debug", "x4-pro-debug", "test", "gh_release_rc", "x4-pro-simulator"):
+        for name in ("x4-classic", "x4-classic-debug", "x4-classic-simulator"):
             captures = []
             for sha in ("abc1234", "def5678"):
                 globals_["get_git_short_sha"] = lambda _: sha
@@ -145,7 +145,7 @@ class BuildIdentityTest(unittest.TestCase):
             self.addCleanup(globals_.__setitem__, name, previous)
         globals_["get_crossink_version"] = lambda _: "1.2.3+PRIVATE_BRANCH_PATH"
         globals_["run_git_value"] = lambda *_: "PRIVATE_SDK_PATH"
-        env = Env("x4-pro-simulator")
+        env = Env("x4-classic-simulator")
         function(env)
         _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
         values = dict(d for d in defines if isinstance(d, tuple))
@@ -153,7 +153,7 @@ class BuildIdentityTest(unittest.TestCase):
         self.assertIn("unknown", values["CROSSINK_SDK_SHA"])
         globals_["get_crossink_version"] = lambda _: "1.2.3"
         globals_["run_git_value"] = lambda *_: "a" * 40
-        env = Env("x4-pro-simulator")
+        env = Env("x4-classic-simulator")
         function(env)
         _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
         values = dict(d for d in defines if isinstance(d, tuple))
@@ -171,7 +171,7 @@ class BuildIdentityTest(unittest.TestCase):
                                        ("1.6.2", "abc123", "1.6.1"),
                                        ("PRIVATE_VERSION", "", "unknown")):
             with patch.dict(os.environ, {"CROSSINK_RELEASE_VERSION": release, "CROSSINK_RC_HASH": rc}):
-                env = Env("default")
+                env = Env("x4-classic")
                 function(env)
                 _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
                 values = dict(d for d in defines if isinstance(d, tuple))

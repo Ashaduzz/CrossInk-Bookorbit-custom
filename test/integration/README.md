@@ -63,7 +63,7 @@ The simulator binary is a plain host process: locally it runs natively
 ## Running locally
 
 Requires a Docker-compatible runtime (Docker Desktop, OrbStack or colima) and
-the `simulator` PlatformIO environment building.
+the `x4-classic-simulator` PlatformIO environment building.
 
 ```sh
 # everything: server up + seed + build + scenarios (also works as a pre-push hook:
@@ -76,7 +76,7 @@ mkdir -p test/integration/library-dock                 # Linux: before Docker ma
 chmod a+rwx test/integration/library-dock
 docker compose -f test/integration/docker-compose.yml up -d --wait
 python3 test/integration/seed/seed.py                  # idempotent
-pio run -e simulator
+pio run -e x4-classic-simulator
 python3 test/integration/harness/run_scenarios.py
 
 # one scenario, verbose; one area; every scenario by area, with what it proves
@@ -85,24 +85,15 @@ python3 test/integration/harness/run_scenarios.py --area catalog
 python3 test/integration/harness/run_scenarios.py --list
 ```
 
-To run the scenarios on another simulator profile, such as the X4 Classic's, build it
-into its own directory and point the harness at it from a script file (the harness
-kills every process whose command line names the program, the calling shell included):
+To run them on a simulator built into its own directory, point the harness at it from a
+script file (the harness kills every process whose command line names the program, the
+calling shell included):
 
 ```sh
 PLATFORMIO_BUILD_DIR=/tmp/simbuild pio run -e x4-classic-simulator
-CROSSINK_SIM_ENV=x4-classic-simulator \
 CROSSINK_SIM_PROGRAM=/tmp/simbuild/x4-classic-simulator/program \
 python3 test/integration/harness/run_scenarios.py
 ```
-
-CI runs the scenarios on `x4-classic-simulator`, Joy's device. Scenarios that only
-apply to some profiles carry `@needs(...)` and print `SKIP` on the others: the catalog
-downloads that restart into a network boot of their own run on the ESP32-C3 profiles
-only (`C3_SIM_ENVS`), and the Wi-Fi at Home scenarios (`home_wifi`) and the recent
-books' and sync-on-open positions (`recent_sync`) and the background downloads (`downloads`) on
-the ESP32-S3 ones only. Those take the place there of the C3-only catalog scenarios that go
-through the download boot.
 
 `docker compose ... down -v` resets the server completely; `seed.py` starts
 from a database it recognizes as already seeded without duplicating anything.

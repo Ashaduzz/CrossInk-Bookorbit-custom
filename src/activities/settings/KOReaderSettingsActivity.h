@@ -45,7 +45,6 @@ class KOReaderSettingsActivity final : public Activity {
   bool ignoreInitialConfirmRelease = false;
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void provideRow(void* user, uint16_t row, freeink::ui::ListItem& item);
   void fillRow(uint16_t row, freeink::ui::ListItem& item);
   void moveSelection(size_t next);

@@ -34,8 +34,7 @@ class StatusBarSettingsActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool allowGlobalHomeSwipeGesture() const override { return !optionPopup.isActive(); }
-  bool handleHomeGesture() override;
+  bool handleBackHome() override;
 
  private:
   enum class View : uint8_t { Root, Top, Bottom };
@@ -69,6 +68,5 @@ class StatusBarSettingsActivity final : public Activity {
   int topPreviewOriginY() const;
   Rect settingsHeaderRect() const;
   static void settingsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildSettingsScreen(UiApp::ScreenType& screen);
 };

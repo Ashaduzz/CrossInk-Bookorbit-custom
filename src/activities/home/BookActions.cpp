@@ -8,6 +8,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <KOReaderCredentialStore.h>
+#include <KOReaderDocumentId.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <Xtc.h>
@@ -15,12 +16,10 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "AppCapabilities.h"
 #include "BookmarkStore.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
-#include "DeviceCapabilities.h"
 #include "GlobalActions.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
@@ -39,10 +38,6 @@
 #include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
-#include <KOReaderDocumentId.h>
-#endif
 
 namespace BookActions {
 namespace {
@@ -67,10 +62,8 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
                                                                       const bool includeRemoveFromRecents) {
   std::vector<FileBrowserActionActivity::MenuItem> items;
   items.reserve(includeRemoveFromRecents ? 11 : 10);
-#if CROSSINK_APP_BOOK_RATINGS
   // First: holding Select on a book and confirming rates it.
   if (FsHelpers::hasEpubExtension(fullPath)) items.push_back({FileBrowserAction::RateBook, StrId::STR_RATE_BOOK});
-#endif
   items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE});
   if (hasClearableBookCache(fullPath)) {
     items.push_back({FileBrowserAction::DeleteCache, StrId::STR_DELETE_CACHE});
@@ -123,21 +116,16 @@ std::vector<std::string> ratingOptions() {
 }
 
 uint8_t savedRating(const std::string& fullPath) {
-#if CROSSINK_APP_BOOK_RATINGS
   const std::string hash = KOReaderDocumentId::calculate(fullPath);
   if (BookRatings::isHash(hash.c_str(), hash.size())) {
     // An older quarter-star rating opens on the half star above it.
     return static_cast<uint8_t>((BookRatings::savedQuarters(hash) + BookRatings::STEP_QUARTERS - 1) /
                                 BookRatings::STEP_QUARTERS);
   }
-#else
-  (void)fullPath;
-#endif
   return 0;
 }
 
 bool saveRating(const GfxRenderer& renderer, const std::string& fullPath, const uint8_t option) {
-#if CROSSINK_APP_BOOK_RATINGS
   const uint8_t quarters =
       static_cast<uint8_t>(std::min<unsigned>(option * BookRatings::STEP_QUARTERS, BookRatings::MAX_QUARTERS));
   const std::string hash = KOReaderDocumentId::calculate(fullPath);
@@ -146,10 +134,6 @@ bool saveRating(const GfxRenderer& renderer, const std::string& fullPath, const 
     return true;
   }
   LOG_ERR("BookActions", "Could not rate %s", fullPath.c_str());
-#else
-  (void)fullPath;
-  (void)option;
-#endif
   drawToast(renderer, tr(STR_RATING_NOT_SAVED));
   return false;
 }
@@ -473,21 +457,6 @@ void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail)
   renderer.fillRect(toastX, toastY, toastW, toastH, true);
   renderer.drawText(UI_10_FONT_ID, toastX + toastPadX, toastY + toastPadY, msg, false);
   renderer.displayBuffer();
-}
-
-void showTouchscreenToast(const GfxRenderer& renderer, const bool readerContext, const TouchscreenToggleSource source) {
-  const bool globalLock = deviceUsesGlobalTouchscreenLock();
-  const bool disabled = SETTINGS.disableReaderTouchscreen;
-  const bool showRecoveryHint =
-      source == TouchscreenToggleSource::FrontlightDrawer && globalLock && disabled && !readerContext;
-  {
-    RenderLock lock;
-    const auto message =
-        globalLock ? (disabled ? StrId::STR_TOUCHSCREEN_DISABLED_GLOBAL : StrId::STR_TOUCHSCREEN_ENABLED_GLOBAL)
-                   : (disabled ? StrId::STR_TOUCHSCREEN_DISABLED : StrId::STR_TOUCHSCREEN_ENABLED);
-    drawToast(renderer, I18N.get(message), showRecoveryHint ? tr(STR_TOUCHSCREEN_REENABLE_HINT) : nullptr);
-  }
-  delay(showRecoveryHint ? 2500 : 1000);
 }
 
 }  // namespace BookActions

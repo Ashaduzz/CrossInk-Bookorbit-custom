@@ -15,11 +15,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/icons/listIcons.h"
 
-void CatalogActivity::onEnter() {
-  UiListActivity::onEnter();
-  app.on(ACTION_SEARCH, &CatalogActivity::onSearchEvent, this);
-  app.on(ACTION_CANCEL, &CatalogActivity::onCancelEvent, this);
-}
+void CatalogActivity::onEnter() { UiListActivity::onEnter(); }
 
 void CatalogActivity::onExit() {
   Activity::onExit();
@@ -97,13 +93,6 @@ void CatalogActivity::launchSearch() {
   });
 }
 
-void CatalogActivity::onSearchEvent(const freeink::ui::ActionEvent&, void* user) {
-  auto* self = static_cast<CatalogActivity*>(user);
-  if (self->state != State::BROWSING || !self->hasSearch()) return;
-  self->app.clearTapFlash();
-  self->launchSearch();
-}
-
 void CatalogActivity::onCancelEvent(const freeink::ui::ActionEvent&, void* user) {
   auto* self = static_cast<CatalogActivity*>(user);
   if (self->state != State::DOWNLOADING) return;
@@ -115,11 +104,9 @@ bool CatalogActivity::handleCustomInput() {
   if (state == State::WIFI_SELECTION || state == State::SEARCH_INPUT || state == State::DOWNLOADING) return true;
   if (state == State::ERROR) {
     // Back first: a header back tap is also a screen tap, which means Retry here.
-    int x = 0, y = 0;
-    if ((mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-         TouchHeaderBackButton::wasTapped(mappedInput, renderer))) {
+    if ((mappedInput.wasReleased(MappedInputManager::Button::Back))) {
       onBackButton();
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (wifiConnected())
         retryBrowse();
       else
@@ -128,9 +115,7 @@ bool CatalogActivity::handleCustomInput() {
     return true;
   }
   if (state == State::CHECK_WIFI || state == State::LOADING) {
-    if ((mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-         TouchHeaderBackButton::wasTapped(mappedInput, renderer)))
-      onBackButton();
+    if ((mappedInput.wasReleased(MappedInputManager::Button::Back))) onBackButton();
     return true;
   }
   // Previous on a searchable list's top row opens search on release. Lists
@@ -171,11 +156,7 @@ void CatalogActivity::onDownloadProgress(const size_t downloaded, const size_t t
   // Home cancels immediately; other configured actions are deferred to the
   // next main-loop pass by the transfer input pump.
   mappedInput.update();
-  if ((mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-       TouchHeaderBackButton::wasTapped(mappedInput, renderer)))
-    cancelDownload = true;
-  if (mappedInput.wasHomeGesture()) cancelDownload = goHomeAfterCancel = true;
-  routeTouch(mappedInput);
+  if ((mappedInput.wasReleased(MappedInputManager::Button::Back))) cancelDownload = true;
   const int percent = total > 0 ? static_cast<int>(static_cast<uint64_t>(downloaded) * 100 / total) : 0;
   const unsigned long now = millis();
   if (percent >= 100 || lastRenderedPercent < 0 || percent >= lastRenderedPercent + 5 ||
@@ -252,11 +233,7 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
                             ACTION_CANCEL);
       break;
     case State::ERROR:
-      if (mappedInput.hasTouch()) {
-        catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}, {tr(STR_TAP_TO_RETRY)}});
-      } else {
-        catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}});
-      }
+      catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}});
       break;
     case State::CHECK_WIFI:
     case State::WIFI_SELECTION:

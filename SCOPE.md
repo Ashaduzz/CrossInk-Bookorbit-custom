@@ -6,7 +6,7 @@ The content below is taken directly from Crosspoint and aligns with CrossInk's v
 
 ## 1. Core Mission
 
-To provide a lightweight, high-performance firmware that maximizes the potential of the X4, prioritizing legibility and usability over "swiss-army-knife" functionality.
+To provide a lightweight, high-performance firmware that maximizes the potential of the X4 Classic, prioritizing legibility and usability over "swiss-army-knife" functionality.
 
 ## 2. Scope
 
@@ -27,12 +27,7 @@ To provide a lightweight, high-performance firmware that maximizes the potential
 * **Language Support:** E.g. Support for multiple languages both in the reader and in the interfaces.
 * **Reference Tools:** E.g. Local dictionary lookup. Providing quick, offline definitions to enhance comprehension
   without breaking focus.
-* **Clock Display (device dependent):**
-
-| Device | Scope |
-| -- | -- |
-| X3 | The X3 uses a dedicated DS3231 RTC, which maintains accurate time across sleep cycles and can be treated as a reliable wall clock. |
-| X4 | The X4 relies on the ESP32-C3's internal RTC, which drifts significantly during deep sleep. NTP sync could correct this, with an appropriate user experience around connecting to the internet on wake or on demand. This causes some tension with the **Active Connectivity** section below, so please open a discussion about this UX if it's a feature you would find useful. |
+* **Clock Display:** The reader has a clock chip that keeps time across sleep, so a clock is in scope.
 
 ### Out-of-Scope
 

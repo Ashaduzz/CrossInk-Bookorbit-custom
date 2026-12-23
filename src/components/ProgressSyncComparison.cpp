@@ -23,14 +23,13 @@ constexpr int RESULT_BADGE_PADDING_X = 6;
 // disagrees with the numbers shown on screen.
 long displayedTenths(const float percentage) { return std::lround(percentage * 1000.0f); }
 
-// Apply/Upload buttons are pinned above the button hints (or the bottom edge on touch devices) so the
-// progress cards can use the space above them. Rendering and hit testing share this layout.
+// Apply/Upload buttons are pinned above the button hints so the
+// progress cards can use the space above them.
 TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics,
-                                        const bool hasTouch, const uint8_t buttonCount) {
-  const int buttonHeight = hasTouch ? TouchActionButtons::kDefaultHeight : RESULT_NON_TOUCH_ACTION_HEIGHT;
-  const int buttonGap = hasTouch ? TouchActionButtons::kDefaultGap : RESULT_NON_TOUCH_ACTION_GAP;
-  const int reservedBottom =
-      hasTouch ? metrics.verticalSpacing : UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing;
+                                        const uint8_t buttonCount) {
+  constexpr int buttonHeight = RESULT_NON_TOUCH_ACTION_HEIGHT;
+  constexpr int buttonGap = RESULT_NON_TOUCH_ACTION_GAP;
+  const int reservedBottom = UITheme::getButtonHintsReserve(renderer) + metrics.verticalSpacing;
   if (buttonCount == 3 && screen.width > screen.height) {
     // Landscape places the progress cards side by side, leaving room for two rows:
     // the two progress choices share the first row and Skip book takes the second.

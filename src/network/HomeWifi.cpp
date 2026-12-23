@@ -1,7 +1,5 @@
 #include "HomeWifi.h"
 
-#if CROSSINK_APP_HOME_WIFI
-
 #include <Arduino.h>
 #include <Logging.h>
 #include <TrustedTime.h>
@@ -297,16 +295,9 @@ void HomeWifi::beforeOpeningBook(GfxRenderer& renderer, const std::string& path)
   if (!isConnected() || !BOOKORBIT_STORE.hasCredentials()) return;
   // The web page's buffers go back to the heap before the TLS session takes its share.
   HomeWebServer::stop();
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
   BookOrbitRecentBooksSync::pullBeforeOpening(renderer, path);
-#else
-  (void)renderer;
-  (void)path;
-#endif
 }
 
 bool HomeWifi::isConnected() { return state == State::Connected && lostSince == 0; }
 
 bool HomeWifi::keepsDeviceAwake() { return HomeWebServer::isTransferInProgress(); }
-
-#endif

@@ -19,7 +19,6 @@ HyphenationManagerActivity::HyphenationManagerActivity(GfxRenderer& renderer, Ma
 }
 void HyphenationManagerActivity::onEnter() {
   Activity::onEnter();
-  mappedInput.setReaderTouchscreenOverride(true);
   // Allocate once per activity: labels outlive popup renders, but need not
   // consume permanent RAM or the small C3 main-task stack.
   catalog_ = makeUniqueNoThrow<Catalog>();
@@ -31,7 +30,6 @@ void HyphenationManagerActivity::onEnter() {
   showLanguages();
 }
 void HyphenationManagerActivity::onExit() {
-  mappedInput.setReaderTouchscreenOverride(false);
   popup_.clear();
   catalog_.reset();
   Activity::onExit();

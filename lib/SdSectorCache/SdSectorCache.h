@@ -3,17 +3,17 @@
 #include <cstddef>
 #include <cstdint>
 
-// Read cache between SdFat and an SPI SD card, for boards with PSRAM.
+// Read cache between SdFat and the SD card, for boards with PSRAM.
 //
-// SdFat keeps one sector. Opening a file walks its folders sector by sector, and with a
-// shared SPI bus every sector is a command of its own: the card's answer takes several
-// times longer than its 512 bytes. This cache reads eight sectors with one command and
-// keeps the last megabyte of them, so folder walks, small files and index lookups are
-// mostly served from memory.
+// SdFat keeps one sector. Opening a file walks its folders sector by sector, and each of
+// those reads is a command of its own, whose answer takes the card longer than its 512
+// bytes take to travel. This cache reads eight sectors with one command and keeps the last
+// megabyte of them, so folder walks, small files and index lookups are mostly served from
+// memory.
 //
-// It never holds data the card does not have: writes go to the card first and then
-// refresh the copy, a failed write drops it, and a new card session or an erase empties
-// the cache. Calls come from SdSpiCard under HalStorage's lock, like the card itself.
+// It never holds data the card does not have: writes go to the card first and then refresh
+// or drop the copy, a failed write drops it, and mounting the card again empties the cache.
+// Calls come from SdFat under HalStorage's lock, like the card's own.
 class SdSectorCache {
  public:
   static constexpr size_t SECTOR_BYTES = 512;
@@ -62,11 +62,8 @@ class SdSectorCache {
   uint32_t missCount = 0;
 };
 
-// Called by the patched SdSpiCard (scripts/sdfat_patches/0003) in builds that define
-// CROSSINK_SD_SECTOR_CACHE.
-extern "C" {
-void sdSectorCacheReset();
-bool sdSectorCacheRead(uint32_t sector, uint8_t* dst, size_t count,
-                       bool (*cardRead)(void* card, uint32_t sector, uint8_t* dst, size_t count), void* card);
-void sdSectorCacheWritten(uint32_t sector, const uint8_t* src, size_t count, bool ok);
-}
+// `device` behind the cache, or `device` itself when there is no memory for one. The patched
+// FsVolume::begin() (scripts/sdfat_patches/0003) mounts every card through it in builds that
+// define CROSSINK_SD_SECTOR_CACHE.
+class FsBlockDeviceInterface;
+FsBlockDeviceInterface* sdSectorCacheDevice(FsBlockDeviceInterface* device);

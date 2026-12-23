@@ -114,7 +114,6 @@ void FontSelectionActivity::onEnter() {
   initialViewportPending_ = true;
   uiReady_ = false;
   applySharedUiTheme(app_, uiTarget_);
-  app_.on(ACTION_ROW, &FontSelectionActivity::onRowEvent, this);
   app_.setScreen(&FontSelectionActivity::listScreen, this);
 
   requestUpdate();
@@ -167,17 +166,8 @@ void FontSelectionActivity::activateSelected() {
   requestUpdate();
 }
 
-void FontSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<FontSelectionActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->fonts_.size())) return;
-  self->selectedIndex_ = event.value;
-  self->app_.clearTapFlash();
-  self->activateSelected();
-}
-
 void FontSelectionActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     mappedInput.suppressNextBackRelease();
     SETTINGS.fontFamily = originalFontFamily_;
     strncpy(SETTINGS.sdFontFamilyName, originalSdFontFamilyName_, sizeof(SETTINGS.sdFontFamilyName) - 1);
@@ -193,25 +183,6 @@ void FontSelectionActivity::loop() {
   }
 
   const int listSize = static_cast<int>(fonts_.size());
-  if (uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app_.route(snap);
-      if (app_.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int next = scrollListBy(topIndex_, swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_,
-                                  visibleRows_, listSize);
-    if (next != topIndex_) {
-      topIndex_ = next;
-      requestUpdate();
-    }
-    return;
-  }
 
   const auto move = [this, listSize](const int next) {
     selectedIndex_ = next;
@@ -438,13 +409,8 @@ void FontSelectionActivity::render(RenderLock&&) {
   updateLayoutMetrics();
   renderer.clearScreen();
 
-  const auto pageWidth = renderer.getScreenWidth();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_FONT_FAMILY), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_FONT_FAMILY));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_FONT_FAMILY));
 
   const int previewFontId = SETTINGS.getReaderFontId();
   const int textHeight = previewFontId == 0 ? 0 : renderer.getTextHeight(previewFontId);

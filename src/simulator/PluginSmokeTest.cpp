@@ -22,7 +22,6 @@
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/DetailsActivity.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "network/CrossPointWebServer.h"
 #include "util/PluginEvents.h"
@@ -44,9 +43,7 @@ struct PluginCatalogSmokeTest {
   }
   static void capture(Activity& activity, const char* name) {
     RenderLock lock;
-    TouchRegistry::getInstance().beginFrame();
     activity.render(std::move(lock));
-    TouchRegistry::getInstance().publish();
     if (const char* directory = std::getenv("CROSSINK_PLUGIN_CAPTURES")) {
       std::filesystem::create_directories(directory);
       const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
@@ -158,34 +155,8 @@ struct PluginCatalogSmokeTest {
         mappedInputManager.simulatorClearInputFrame();
         phase = -5;
       } else {
-#if CROSSINK_APP_CAP_TOUCH
-        capture(menu, "file-transfer");
-        freeink::ui::Interaction hit;
-        bool found = false;
-        int tapX = 0, tapY = 0;
-        {
-          RenderLock lock;
-          for (int y = 0; y < renderer.getScreenHeight() && !found; y += 4)
-            for (int x = 0; x < renderer.getScreenWidth(); x += 4)
-              if (menu.ui.app.hitPublished(x, y, 1, hit) && hit.value == 0) {
-                found = true;
-                tapX = x;
-                tapY = y;
-                break;
-              }
-        }
-        require(found, "OPDS missing from File Transfer touch targets");
-        mappedInputManager.simulatorInjectTouchDown(tapX, tapY);
-        menu.loop();
-        mappedInputManager.simulatorClearInputFrame();
-        mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
-        menu.loop();
-        mappedInputManager.simulatorClearInputFrame();
-        phase = -10;
-#else
         activityManager.goHome(HomeMenuItem::FILE_TRANSFER);
         phase = 0;
-#endif
       }
       return;
     }
@@ -334,47 +305,12 @@ struct PluginCatalogSmokeTest {
         require(home.minimalMenuOpen, "Home did not reopen its menu on Plugins");
       }
       capture(home, ("home-theme-" + std::to_string(homePass / 2)).c_str());
-      if (homePass % 2 == 0 || !mappedInputManager.hasTouch()) {
-        mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
-        {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
+      mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
+      {
+        RenderLock lock;
+        home.loop();
       }
-#if CROSSINK_APP_CAP_TOUCH
-      else {
-        int tapX = -1, tapY = -1;
-        {
-          RenderLock lock;
-          const int target = home.minimalMenuOpen ? home.minimalMenuIndex : 2;
-          for (int y = 0; y < renderer.getScreenHeight() && tapX < 0; y += 4) {
-            for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-              int id = -1;
-              const bool found = TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target;
-              if (found) {
-                tapX = x;
-                tapY = y;
-                break;
-              }
-            }
-          }
-        }
-        require(tapX >= 0, "Home Plugins has no touch target");
-        mappedInputManager.simulatorInjectTouchDown(tapX, tapY);
-        {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
-        mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
-        {
-          RenderLock lock;
-          home.loop();
-        }
-        mappedInputManager.simulatorClearInputFrame();
-      }
-#endif
+      mappedInputManager.simulatorClearInputFrame();
       phase = -2;
       return;
     }
@@ -596,36 +532,10 @@ struct PluginCatalogSmokeTest {
         std::string token;
         require(pluginhttp::loadTokenFromFile("/plugins/json/token.json", "access_token", token) && token == "old",
                 "oversized token replaced previous value");
-#if CROSSINK_APP_CAP_TOUCH
-        // Exercise the published touch target, then the normal main-loop download.
-        freeink::ui::Interaction hit;
-        bool found = false;
-        int tapX = 0, tapY = 0;
-        {
-          RenderLock lock;
-          for (int y = 0; y < renderer.getScreenHeight(); y += 4) {
-            const int x = renderer.getScreenWidth() / 2;
-            if (activity.app.hitPublished(x, y, PluginCatalogActivity::ACTION_ROW, hit) && hit.value == 0) {
-              tapX = x;
-              tapY = hit.rect.y + hit.rect.height / 2;
-              found = true;
-              break;
-            }
-          }
-        }
-        require(found, "first catalog row has no touch target");
-        mappedInputManager.simulatorInjectTouchDown(tapX, tapY);
-        activity.loop();
-        mappedInputManager.simulatorClearInputFrame();
-        mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
-        activity.loop();
-        mappedInputManager.simulatorClearInputFrame();
-#else
         {
           RenderLock lock;
           activity.downloadItem(0);
         }
-#endif
         ++phase;
         break;
       }

@@ -30,9 +30,7 @@ struct ProgressCard {
 
 // Apply/Upload buttons are pinned above the button hints (or the bottom edge on touch devices) so the
 // progress cards can use the space above them.
-TouchActionButtons::Layout resultActionLayout(const Rect& screen, const ThemeMetrics& metrics, bool hasTouch);
-
-TouchActionButtons::Layout noRemoteProgressActionLayout(const Rect& screen, const ThemeMetrics& metrics);
+TouchActionButtons::Layout resultActionLayout(const Rect& screen, const ThemeMetrics& metrics);
 
 // The phase under way: its status message, then either a summary's lines or the phase's
 // "done / total" count and bar (0 total = no bar).
@@ -42,12 +40,11 @@ void drawStatus(const GfxRenderer& renderer, const Rect& screen, const ThemeMetr
 // The choice between the two positions: a card for each, the one further along marked
 // "Ahead", and the Apply/Upload buttons with selectedOption highlighted.
 void drawResult(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, int top,
-                const ProgressCard& remote, const ProgressCard& local, int selectedOption, bool hasTouch);
+                const ProgressCard& remote, const ProgressCard& local, int selectedOption);
 
 // The library has a newer copy of the book: says so, with Update / Not now buttons on touch
 // devices when the book to download is known (withButtons).
-void drawUpdateOffer(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, int top,
-                     bool withButtons);
+void drawUpdateOffer(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, int top);
 
 void drawFailure(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, int top,
                  const char* message);

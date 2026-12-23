@@ -1,9 +1,5 @@
 #include "ActivityManager.h"
 
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-#include "util/BatteryDiagnosticLog.h"
-#endif
-
 #include "activities/plugins/PluginCatalogActivity.h"
 
 #if CROSSINK_SCALABLE_FONTS
@@ -11,7 +7,6 @@
 #endif
 
 #include <BoardConfig.h>
-#include <CrossInkHalFrontlight.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
@@ -27,7 +22,6 @@
 
 #include <algorithm>
 
-#include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
@@ -44,7 +38,6 @@
 #include "browser/bookorbit/BookOrbitBackgroundDownloads.h"
 #include "browser/bookorbit/BookOrbitCatalogBrowserActivity.h"
 #include "browser/bookorbit/BookOrbitCatalogListCache.h"
-#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "home/AlertActivity.h"
 #include "home/CrashActivity.h"
@@ -69,11 +62,8 @@
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
 #include "settings/SettingsActivity.h"
-#include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
 #include "util/PluginEvents.h"
-#include "util/SwipeAdjustment.h"
-#include "util/TwoFingerSwipe.h"
 
 namespace {
 constexpr uint32_t FILE_TRANSFER_MODE_MASK = 0xFF;
@@ -92,395 +82,9 @@ std::string fileNameFromPath(const std::string& path) {
   return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
-bool isNearbyTransferFile(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path) || FsHelpers::hasTxtExtension(path);
-}
-
-FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRenderer& renderer,
-                                                   MappedInputManager& mappedInput) {
-  FrontlightPanelContext context;
-  context.sourceActivity = &activity;
-  const std::string currentPath = activity.getCurrentBookPath();
-  const bool currentBookValid = isNearbyTransferFile(currentPath) && Storage.exists(currentPath.c_str());
-  const bool currentEpubValid = FsHelpers::hasEpubExtension(currentPath) && currentBookValid;
-  const bool lastValid = !APP_STATE.openEpubPath.empty() && FsHelpers::hasEpubExtension(APP_STATE.openEpubPath) &&
-                         Storage.exists(APP_STATE.openEpubPath.c_str());
-  context.activeReaderBook = hasFrontlightActiveReaderBook(activity.isReaderActivity(), currentBookValid);
-  context.showReadingStatsAction = SETTINGS.shouldTrackReadingStats();
-  if (context.activeReaderBook) {
-    if (FsHelpers::hasEpubExtension(currentPath)) {
-      context.showReadingStatsAction =
-          BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, "/.crosspoint"));
-    } else if (FsHelpers::hasXtcExtension(currentPath)) {
-      context.showReadingStatsAction = BookStatsTracking::isEnabled(Xtc(currentPath, "/.crosspoint").getCachePath());
-    }
-    context.bookTitle = activity.getCurrentBookTitle();
-    context.bookPath = currentPath;
-    context.activeEpub = activity.isEpubReaderActivity() && currentEpubValid;
-    if (activity.getFrontlightPanelBookDetails(context.bookDetails)) {
-      context.showReaderDetails = shouldShowReaderDetails(Frontlight.present(), context.activeReaderBook);
-      context.bookTitle = context.bookDetails.title;
-    }
-    if (context.showReadingStatsAction) context.readingStatsActivity = activity.createFrontlightReadingStatsActivity();
-    if (context.activeEpub) {
-      context.bookPath = currentPath;
-      return context;
-    }
-    if (context.readingStatsActivity) return context;
-  }
-
-  const FrontlightBookSource source = chooseFrontlightBookSource(false, false, lastValid && !context.activeReaderBook);
-
-  // Transfer actions use the last EPUB even when reading stats are disabled.
-  if (source == FrontlightBookSource::LastBook) {
-    context.bookPath = APP_STATE.openEpubPath;
-    context.bookTitle = fileNameFromPath(context.bookPath);
-  }
-
-  if (!SETTINGS.shouldTrackReadingStats()) return context;
-  const GlobalReadingStats global = GlobalReadingStats::load();
-  std::string cachePath;
-  std::string statsTitle;
-  BookReadingStats bookStats;
-  float progress = -1.0f;
-  if (source == FrontlightBookSource::LastBook) {
-    statsTitle = context.bookTitle;
-    cachePath = Epub::cachePathForFilePath(context.bookPath, "/.crosspoint");
-    if (BookStatsTracking::isBookEnabled(cachePath))
-      bookStats = BookReadingStats::load(cachePath);
-    else {
-      cachePath.clear();
-      statsTitle = tr(STR_READING_STATS);
-    }
-    const RecentBook book{context.bookPath, context.bookTitle, {}, {}};
-    progress = RecentBookProgress::loadCachedEpubPercent(book);
-  } else {
-    statsTitle = tr(STR_READING_STATS);
-    if (!context.activeReaderBook) context.bookTitle = statsTitle;
-  }
-  auto stats =
-      GlobalReadingStats::hasSyncedStats()
-          ? makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, statsTitle, cachePath, bookStats, progress,
-                                                 false, 0, global, GlobalReadingStats::loadAggregated(global))
-          : makeUniqueNoThrow<BookStatsActivity>(renderer, mappedInput, statsTitle, cachePath, bookStats, progress,
-                                                 false, 0, global);
-  if (stats && !cachePath.empty()) stats->setSyncBookPath(context.bookPath);
-  context.readingStatsActivity = std::move(stats);
-  return context;
-}
-
-bool openFrontlightPanel(Activity& activity, GfxRenderer& renderer, MappedInputManager& mappedInput,
-                         const FrontlightDrawerState* restoredState = nullptr) {
-  FrontlightPanelContext context = buildFrontlightPanelContext(activity, renderer, mappedInput);
-  // An unavailable/missing reader book must not fall back to light controls on
-  // a device without a frontlight.
-  if (!Frontlight.present() && !context.showReaderDetails) return false;
-  if (restoredState) context.drawerState = *restoredState;
-  auto panel = makeUniqueNoThrow<FrontlightPanelActivity>(renderer, mappedInput, std::move(context));
-  if (!panel) {
-    LOG_ERR("ACT", "OOM opening frontlight panel");
-    return false;
-  }
-  activity.onFrontlightPanelOpened();
-  activity.startActivityForResult(std::move(panel), [&activity](const ActivityResult& result) {
-    const auto* panelResult = std::get_if<FrontlightPanelResult>(&result.data);
-    if (panelResult) activity.handleFrontlightPanelResult(*panelResult);
-  });
-  return true;
-}
-
-bool applyConfiguredSwipeAction(Activity& activity, ActivityManager& activityManager, const uint8_t action,
-                                const int lightAmount = 5, const bool persist = true) {
-  switch (static_cast<CrossPointSettings::TWO_FINGER_SWIPE_ACTION>(action)) {
-    case CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS:
-    case CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS: {
-      if (!Frontlight.present()) return true;
-      const uint8_t previousBrightness = Frontlight.brightness();
-      const bool previousOn = Frontlight.isOn();
-      const int delta = action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ? lightAmount : -lightAmount;
-      const uint8_t brightness =
-          static_cast<uint8_t>(std::clamp(static_cast<int>(Frontlight.brightness()) + delta, 0, 100));
-      Frontlight.setBrightness(brightness);
-      Frontlight.setOn(true);
-      SETTINGS.frontlightBrightness = brightness;
-      SETTINGS.frontlightOn = 1;
-      activity.onExternalFrontlightChange();
-      if (persist && (brightness != previousBrightness || !previousOn)) activityManager.persistGlobalSettings();
-      return true;
-    }
-    case CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH:
-    case CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH: {
-      if (!Frontlight.present() || !Frontlight.hasColorTemperature()) return true;
-      const uint8_t previousWarmth = Frontlight.warmth();
-      const bool previousOn = Frontlight.isOn();
-      const int delta = action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH ? lightAmount : -lightAmount;
-      const uint8_t warmth = static_cast<uint8_t>(std::clamp(static_cast<int>(Frontlight.warmth()) + delta, 0, 100));
-      Frontlight.setWarmth(warmth);
-      SETTINGS.frontlightWarmth = warmth;
-      SETTINGS.frontlightOn = Frontlight.isOn() ? 1 : 0;
-      activity.onExternalFrontlightChange();
-      if (persist && (warmth != previousWarmth || Frontlight.isOn() != previousOn))
-        activityManager.persistGlobalSettings();
-      return true;
-    }
-    case CrossPointSettings::TWO_FINGER_SWIPE_BACK_HOME:
-      return activityManager.handleShortcutAction(CrossPointSettings::BACK_HOME);
-    case CrossPointSettings::TWO_FINGER_SWIPE_HOME_READER:
-      return activityManager.handleShortcutAction(CrossPointSettings::HOME_READER);
-    case CrossPointSettings::TWO_FINGER_SWIPE_TOGGLE_PAGE_TURN_GESTURES:
-      return handleGlobalPowerButtonAction(CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES);
-    case CrossPointSettings::TWO_FINGER_SWIPE_SELECT_CHAPTER:
-    case CrossPointSettings::TWO_FINGER_SWIPE_NEXT_CHAPTER:
-    case CrossPointSettings::TWO_FINGER_SWIPE_PREVIOUS_CHAPTER:
-    case CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_FONT_SIZE:
-    case CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_FONT_SIZE:
-      activity.handleTwoFingerSwipeAction(static_cast<CrossPointSettings::TWO_FINGER_SWIPE_ACTION>(action));
-      return true;
-    case CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET:
-    case CrossPointSettings::TWO_FINGER_SWIPE_ACTION_COUNT:
-      return false;
-  }
-  return true;
-}
-
-bool isLightSwipeAction(const uint8_t action) {
-  return action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ||
-         action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS ||
-         action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH ||
-         action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH;
-}
-
-#if CROSSINK_APP_CAP_TOUCH
-void finishLiveLightSwipe(LiveLightSwipeState& state, ActivityManager& activityManager) {
-  if (state.changed) activityManager.persistGlobalSettings();
-  state = {};
-}
-
-void updateLiveLightSwipe(Activity& activity, ActivityManager& activityManager, LiveLightSwipeState& state,
-                          const int amount) {
-  const bool brightness = state.action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ||
-                          state.action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS;
-  const int sign = state.action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ||
-                           state.action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_WARMTH
-                       ? 1
-                       : -1;
-  const int target = SwipeAdjustment::targetValue(state.initialValue, sign > 0, amount);
-  const int current = brightness ? Frontlight.brightness() : Frontlight.warmth();
-  const int difference = sign * (target - current);
-  if (difference != 0 || (brightness && amount > 0 && !Frontlight.isOn()))
-    applyConfiguredSwipeAction(activity, activityManager, state.action, difference, false);
-  if (brightness && amount == 0 && Frontlight.isOn() != state.initialOn) {
-    Frontlight.setOn(state.initialOn);
-    SETTINGS.frontlightOn = state.initialOn ? 1 : 0;
-    activity.onExternalFrontlightChange();
-  }
-  state.changed = (brightness ? Frontlight.brightness() : Frontlight.warmth()) != state.initialValue ||
-                  Frontlight.isOn() != state.initialOn;
-}
-
-void cancelLiveLightSwipe(Activity& activity, ActivityManager& activityManager, LiveLightSwipeState& state) {
-  updateLiveLightSwipe(activity, activityManager, state, 0);
-  if (Frontlight.isOn() != state.initialOn) {
-    Frontlight.setOn(state.initialOn);
-    SETTINGS.frontlightOn = state.initialOn ? 1 : 0;
-    activity.onExternalFrontlightChange();
-  }
-  state.active = false;
-  state.blocked = true;
-  state.changed = false;
-}
-#endif
-
-uint8_t actionForTwoFingerDirection(const TwoFingerSwipe::Direction direction) {
-  switch (direction) {
-    case TwoFingerSwipe::Direction::Up:
-      return SETTINGS.twoFingerSwipeUp;
-    case TwoFingerSwipe::Direction::Down:
-      return SETTINGS.twoFingerSwipeDown;
-    case TwoFingerSwipe::Direction::Left:
-      return SETTINGS.twoFingerSwipeLeft;
-    case TwoFingerSwipe::Direction::Right:
-      return SETTINGS.twoFingerSwipeRight;
-    case TwoFingerSwipe::Direction::None:
-      return CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET;
-  }
-  return CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET;
-}
-
-#if CROSSINK_APP_CAP_TOUCH
-bool applyLiveTwoFingerLightSwipe(Activity& activity, MappedInputManager& mappedInput, GfxRenderer& renderer,
-                                  ActivityManager& activityManager, LiveLightSwipeState& state,
-                                  LiveLightSwipeState& edgeState) {
-  int x1 = 0;
-  int y1 = 0;
-  int x2 = 0;
-  int y2 = 0;
-  if (!mappedInput.getTwoFingerTouch(x1, y1, x2, y2)) {
-    if (!state.tracking) return false;
-    const bool consumed = state.active;
-    if (consumed) {
-      MappedInputManager::CompletedRotation rotation;
-      if (mappedInput.wasCompletedMultiTouchRotation(rotation)) {
-        cancelLiveLightSwipe(activity, activityManager, state);
-        state = {};
-        return false;  // Let the SDK's completed rotation keep its priority.
-      }
-      finishLiveLightSwipe(state, activityManager);
-    } else {
-      state = {};
-    }
-    return consumed;
-  }
-
-  mappedInput.resetEdgeSlide();
-  if (edgeState.active) finishLiveLightSwipe(edgeState, activityManager);
-  const int centerX = (x1 + x2) / 2;
-  const int centerY = (y1 + y2) / 2;
-  const TwoFingerSwipe::FingerPair rawCurrent = {x1, y1, x2, y2};
-  if (!state.tracking || state.owner != &activity) {
-    state = {};
-    state.owner = &activity;
-    state.tracking = true;
-    state.startX = centerX;
-    state.startY = centerY;
-    state.firstX = x1;
-    state.firstY = y1;
-    state.secondX = x2;
-    state.secondY = y2;
-    return false;
-  }
-
-  if (state.blocked) return false;
-  const TwoFingerSwipe::FingerPair start = {state.firstX, state.firstY, state.secondX, state.secondY};
-  const TwoFingerSwipe::FingerPair current = TwoFingerSwipe::alignedPair(start, rawCurrent);
-  if (!TwoFingerSwipe::hasTranslationGeometry(start, current)) {
-    if (state.active)
-      cancelLiveLightSwipe(activity, activityManager, state);
-    else
-      state.blocked = true;
-    return false;
-  }
-
-  if (!state.active) {
-    const TwoFingerSwipe::CompletedSwipe swipe = {2, state.startX, state.startY, centerX, centerY, 0};
-    const auto direction = TwoFingerSwipe::directionFor(swipe, renderer.getScreenWidth(), renderer.getScreenHeight());
-    const uint8_t action = actionForTwoFingerDirection(direction);
-    if (!isLightSwipeAction(action) || !TwoFingerSwipe::fingersMovedTogether(start, current, direction)) {
-      return false;
-    }
-    state.active = true;
-    state.action = action;
-    state.direction = static_cast<int>(direction);
-    state.vertical = direction == TwoFingerSwipe::Direction::Up || direction == TwoFingerSwipe::Direction::Down;
-    state.movementSign =
-        direction == TwoFingerSwipe::Direction::Up || direction == TwoFingerSwipe::Direction::Left ? -1 : 1;
-    state.initialOn = Frontlight.isOn();
-    state.initialValue = action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ||
-                                 action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS
-                             ? Frontlight.brightness()
-                             : Frontlight.warmth();
-  }
-
-  const int displacement = state.movementSign * (state.vertical ? centerY - state.startY : centerX - state.startX);
-  const int axisSize = state.vertical ? renderer.getScreenHeight() : renderer.getScreenWidth();
-  updateLiveLightSwipe(activity, activityManager, state, SwipeAdjustment::amount(std::max(0, displacement), axisSize));
-  return true;
-}
-#endif
-
-bool applyTwoFingerSwipeAction(Activity& activity, MappedInputManager& mappedInput, const GfxRenderer& renderer,
-                               ActivityManager& activityManager) {
-  MappedInputManager::CompletedSwipe completed;
-  if (!mappedInput.wasCompletedMultiTouchSwipe(completed)) return false;
-
-  const TwoFingerSwipe::CompletedSwipe swipe = {completed.contactCount, completed.startX, completed.startY,
-                                                completed.endX,         completed.endY,   completed.durationMs};
-  const auto direction = TwoFingerSwipe::directionFor(swipe, renderer.getScreenWidth(), renderer.getScreenHeight());
-  const uint8_t action = actionForTwoFingerDirection(direction);
-  if (action == CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET) return false;
-  const bool vertical = direction == TwoFingerSwipe::Direction::Up || direction == TwoFingerSwipe::Direction::Down;
-  const int distance =
-      vertical ? std::abs(completed.endY - completed.startY) : std::abs(completed.endX - completed.startX);
-  const int axisSize = vertical ? renderer.getScreenHeight() : renderer.getScreenWidth();
-  return applyConfiguredSwipeAction(activity, activityManager, action, SwipeAdjustment::amount(distance, axisSize));
-}
-
-#if CROSSINK_APP_CAP_TOUCH
-bool applyEdgeSlideAction(Activity& activity, MappedInputManager& mappedInput, ActivityManager& activityManager,
-                          LiveLightSwipeState& state) {
-  MappedInputManager::EdgeSlideProgress progress;
-  if (!mappedInput.getEdgeSlideProgress(progress)) return false;
-  uint8_t action = CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET;
-  switch (progress.direction) {
-    case MappedInputManager::EdgeSlide::LeftUp:
-      action = SETTINGS.leftEdgeUp;
-      break;
-    case MappedInputManager::EdgeSlide::LeftDown:
-      action = SETTINGS.leftEdgeDown;
-      break;
-    case MappedInputManager::EdgeSlide::RightUp:
-      action = SETTINGS.rightEdgeUp;
-      break;
-    case MappedInputManager::EdgeSlide::RightDown:
-      action = SETTINGS.rightEdgeDown;
-      break;
-    case MappedInputManager::EdgeSlide::None:
-      break;
-  }
-  if (state.active) {
-    // Drifting inward ends the slide at its last applied value.
-    if (!progress.leftEdgeBand) {
-      const int amount = state.direction == static_cast<int>(progress.direction)
-                             ? SwipeAdjustment::amount(progress.distance, mappedInput.getRenderer().getScreenHeight())
-                             : 0;
-      updateLiveLightSwipe(activity, activityManager, state, amount);
-    }
-    if (progress.finished) {
-      mappedInput.suppressCurrentTouchContact();
-      finishLiveLightSwipe(state, activityManager);
-    }
-    return true;
-  }
-  if (action == CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET) return false;
-  if (isLightSwipeAction(action)) {
-    state = {};
-    state.owner = &activity;
-    state.active = true;
-    state.action = action;
-    state.direction = static_cast<int>(progress.direction);
-    state.initialOn = Frontlight.isOn();
-    state.initialValue = action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_BRIGHTNESS ||
-                                 action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_BRIGHTNESS
-                             ? Frontlight.brightness()
-                             : Frontlight.warmth();
-    updateLiveLightSwipe(activity, activityManager, state,
-                         SwipeAdjustment::amount(progress.distance, mappedInput.getRenderer().getScreenHeight()));
-    if (progress.finished) {
-      mappedInput.suppressCurrentTouchContact();
-      finishLiveLightSwipe(state, activityManager);
-    }
-    return true;
-  }
-  if (!progress.finished) return false;
-  mappedInput.suppressCurrentTouchContact();
-  return applyConfiguredSwipeAction(activity, activityManager, action);
-}
-#endif
-
-bool applyTwoFingerRotation(Activity& activity, MappedInputManager& mappedInput) {
-  if (!SETTINGS.twoFingerRotationEnabled) return false;
-  MappedInputManager::CompletedRotation completed;
-  if (!mappedInput.wasCompletedMultiTouchRotation(completed)) return false;
-  // Rotate the content opposite the physical gesture so it feels like the
-  // reader is turning the page under the user's fingers.
-  return activity.handleTwoFingerRotation(completed.degrees < 0.0f);
-}
 }  // namespace
 
 void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
-#if CROSSINK_APP_CAP_TOUCH
-  touchHardwareAvailable = mappedInput.hasTouchHardware();
-#endif
 #if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess::configure(renderingMutex);
 #endif
@@ -515,8 +119,6 @@ void ActivityManager::renderTaskLoop() {
       continue;
     }
     entryRenderRequested = false;
-    TouchRegistry::getInstance().setEnabled(mappedInput.hasTouch());
-    TouchRegistry::getInstance().beginFrame();
     if (currentActivity) {
       HalPowerManager::Lock powerLock;  // Ensure we don't go into low-power mode while rendering
       // Apply Night Mode to each activity's normal-polarity frame. SleepActivity
@@ -526,19 +128,12 @@ void ActivityManager::renderTaskLoop() {
       language_benchmark::beginFrame(currentActivity->name.c_str());
 #endif
       mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::beginDisplayFrame();
-#endif
       currentActivity->render(std::move(lock));
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::finishDisplayFrame();
-#endif
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
       language_benchmark::endFrame();
 #endif
       restoredActivityNeedsRender = false;
     }
-    TouchRegistry::getInstance().publish();
     // Notify any task blocked in requestUpdateAndWait() that the render is done.
     TaskHandle_t waiter = nullptr;
     taskENTER_CRITICAL(&renderStateMux);
@@ -564,22 +159,6 @@ void ActivityManager::loop() {
     }
   }
 
-#if CROSSINK_APP_CAP_TOUCH
-  // Touch firmware can finish loading after the first wake render (EEGO A4).
-  // Rebuild the screen and its touch targets when readiness changes, without
-  // waiting for a navigation action or delaying the rest of boot.
-  const bool touchAvailable = mappedInput.hasTouchHardware();
-  if (touchHardwareAvailable != touchAvailable) {
-    touchHardwareAvailable = touchAvailable;
-    LOG_INF("ACT", "Touch hardware %s; refreshing activity", touchAvailable ? "ready" : "unavailable");
-    requestUpdate();
-  }
-  if (edgeLightSwipe.active && edgeLightSwipe.owner != currentActivity.get())
-    finishLiveLightSwipe(edgeLightSwipe, *this);
-  if (twoFingerLightSwipe.tracking && twoFingerLightSwipe.owner != currentActivity.get())
-    finishLiveLightSwipe(twoFingerLightSwipe, *this);
-#endif
-
   if (currentActivity) {
     if (mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
       RenderLock lock;
@@ -588,55 +167,10 @@ void ActivityManager::loop() {
     mappedInput.setPowerAsConfirmInReaderMode(currentActivity->allowPowerAsConfirmInReaderMode());
 
     if (currentActivity->blocksGlobalInput()) {
-#if CROSSINK_APP_CAP_TOUCH
-      if (edgeLightSwipe.active) finishLiveLightSwipe(edgeLightSwipe, *this);
-      if (twoFingerLightSwipe.tracking) finishLiveLightSwipe(twoFingerLightSwipe, *this);
-#endif
-      mappedInput.resetEdgeSlide();
       currentActivity->loop();
     } else {
-#if CROSSINK_APP_CAP_TOUCH
-      if (currentActivity->name != "FrontlightPanel" &&
-          applyLiveTwoFingerLightSwipe(*currentActivity, mappedInput, renderer, *this, twoFingerLightSwipe,
-                                       edgeLightSwipe)) {
-        return;
-      }
-#endif
-      // Completed two-finger gestures are recognized before normal one-finger
-      // activity gestures. A rotation has priority over translation in the SDK,
-      // so a contact sequence can trigger at most one action here.
-      if (applyTwoFingerRotation(*currentActivity, mappedInput)) {
-        return;
-      }
-
-      // The frontlight panel owns its own sliders.
-      if (currentActivity->name != "FrontlightPanel" &&
-          applyTwoFingerSwipeAction(*currentActivity, mappedInput, renderer, *this)) {
-        return;
-      }
-
-#if CROSSINK_APP_CAP_TOUCH
-      if (applyEdgeSlideAction(*currentActivity, mappedInput, *this, edgeLightSwipe)) {
-        return;
-      }
-#endif
-
-      // Frontlight quick panel: top-edge down-swipe on drawer-layout boards, except
-      // that the open EPUB reader exposes the same action across the whole page.
-      // Pushed, so it returns to whatever was underneath — including mid-book.
-      const bool lightPanelGesture = currentActivity->usesFullScreenReaderVerticalSwipes()
-                                         ? mappedInput.wasReaderLightPanelGesture()
-                                         : mappedInput.wasLightPanelGesture();
-      if (supportsReaderTopDrawer(mappedInput.hasTouchHardware(), Frontlight.present(),
-                                  currentActivity->isReaderActivity()) &&
-          currentActivity->name != "FrontlightPanel" && currentActivity->allowFrontlightPanelGesture() &&
-          lightPanelGesture && openFrontlightPanel(*currentActivity, renderer, mappedInput)) {
-        return;
-      }
       // Note: do not hold a lock here, the loop() method must be responsible for acquire one if needed
-      if (!handleGlobalHomeGesture()) {
-        currentActivity->loop();
-      }
+      currentActivity->loop();
     }
   } else {
     mappedInput.setPowerAsConfirmInReaderMode(false);
@@ -651,7 +185,6 @@ void ActivityManager::processPendingActivities() {
   while (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
     if (pendingAction == PendingAction::None) {
       afterReturnOwnerExited = false;
-      TouchRegistry::getInstance().clear();
       pendingActivity = std::move(afterReturnActivity);
       pendingAction = PendingAction::Replace;
     }
@@ -665,7 +198,6 @@ void ActivityManager::processPendingActivities() {
         continue;
       }
 
-      const bool closedFrontlightPanel = currentActivity->name == "FrontlightPanel";
       ActivityResult pendingResult = std::move(currentActivity->result);
       if (afterReturnActivity && currentActivity.get() == afterReturnOwner) {
         afterReturnOwnerExited = true;
@@ -691,12 +223,9 @@ void ActivityManager::processPendingActivities() {
         // any parent (including Settings) before its first measurement/redraw.
         filenameFontSystem.ensureLoaded(renderer);
 
-#if CROSSINK_APP_HOME_WIFI
         // A parent that runs its own network gets port 80 back before its result
         // handler can start a server; a book underneath turns the radio off.
         HomeWifi::onActivityEntering(*currentActivity);
-#endif
-        if (closedFrontlightPanel) currentActivity->onFrontlightPanelClosed();
 
         // Handle result if necessary
         if (currentActivity->resultHandler) {
@@ -795,15 +324,6 @@ void ActivityManager::processPendingActivities() {
           if (resume.overlay == PendingOverlayType::ReaderDrawer && currentActivity->restorePendingOverlay(resume)) {
             PendingOverlayResume consumed;
             APP_STATE.consumePendingOverlayResume(consumed);
-          } else if (resume.overlay == PendingOverlayType::FrontlightDrawer &&
-                     supportsReaderTopDrawer(mappedInput.hasTouchHardware(), Frontlight.present(),
-                                             currentActivity->isReaderActivity())) {
-            FrontlightDrawerState restoredState;
-            restoredState.selectedAction = static_cast<int8_t>(resume.selectedIndex);
-            if (openFrontlightPanel(*currentActivity, renderer, mappedInput, &restoredState)) {
-              PendingOverlayResume consumed;
-              APP_STATE.consumePendingOverlayResume(consumed);
-            }
           }
         }
       }
@@ -859,7 +379,6 @@ void ActivityManager::processPendingActivities() {
 }
 
 void ActivityManager::showUpdateNoticeIfDue() {
-#if CROSSINK_APP_SLEEP_UPDATE_CHECK
   UpdateNotice::Notice notice;
   if (!UpdateNotice::load(notice) || !UpdateNotice::shouldShow(notice, AppVersion::version())) return;
   // The popup draws over whatever is on the panel, and Home may not have drawn yet this boot.
@@ -873,7 +392,6 @@ void ActivityManager::showUpdateNoticeIfDue() {
     return;
   }
   pushActivity(std::move(popup));
-#endif
 }
 
 bool ActivityManager::restoreBackdropBehindCurrentOverlay() {
@@ -902,45 +420,12 @@ bool ActivityManager::restoreBackdropBehindCurrentOverlay() {
   return redraw == RequestUpdateResult::Rendered;
 }
 
-bool ActivityManager::handleGlobalHomeGesture() {
-  if (!currentActivity || pendingAction != PendingAction::None || currentActivity->isHomeActivity() ||
-      !currentActivity->allowGlobalHomeGesture() || (!mappedInput.hasTouch() && !mappedInput.hasHomeKey())) {
-    return false;
-  }
-
-  // Outside the open book, the bottom edge remains a Home shortcut even on
-  // boards with a Home key. Keep swipe intent separate from the key's Back
-  // behavior, and let drawers/dialogs retain their own dismissal handling.
-  if (!currentActivity->isBookReaderActivity() && currentActivity->allowGlobalHomeSwipeGesture() &&
-      mappedInput.wasBottomEdgeUpSwipe()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
-    return true;
-  }
-
-  const bool homeGesture = currentActivity->usesFullScreenReaderVerticalSwipes()
-                               ? mappedInput.wasReaderHomeGesture()
-                               : (currentActivity->allowGlobalHomeSwipeGesture() || mappedInput.hasHomeKey()) &&
-                                     mappedInput.wasHomeGesture();
-  if (!homeGesture) {
-    return false;
-  }
-
-  // Touch-only devices use an edge swipe as a Home shortcut. Keep that
-  // shortcut separate from the X4 Pro's physical Back/Home key.
-  if (!mappedInput.hasHomeKey()) {
-    if (!currentActivity->handleHomeGesture()) goHome();
-    return true;
-  }
-
-  return handleHomeButtonBackOrHome();
-}
-
-bool ActivityManager::handleHomeButtonBackOrHome() {
+bool ActivityManager::handleBackOrHome() {
   if (!currentActivity || pendingAction != PendingAction::None || currentActivity->isHomeActivity()) {
     return false;
   }
 
-  if (currentActivity->handleHomeGesture()) {
+  if (currentActivity->handleBackHome()) {
     return true;
   }
 
@@ -954,10 +439,6 @@ bool ActivityManager::handleHomeButtonBackOrHome() {
 
   goHome();
   return true;
-}
-
-bool ActivityManager::openReaderMenuFromShortcut() {
-  return currentActivity && pendingAction == PendingAction::None && currentActivity->openReaderSettingsMenu();
 }
 
 bool ActivityManager::handleShortcutAction(const uint8_t action) {
@@ -982,16 +463,13 @@ void ActivityManager::notifyUserInput() {
 void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller
   if (currentActivity) {
-    TouchRegistry::getInstance().clear();
     currentActivity->onExit();
     currentActivity.reset();
   }
 }
 
 void ActivityManager::enterCurrentActivity() {
-#if CROSSINK_APP_HOME_WIFI
   HomeWifi::onActivityEntering(*currentActivity);
-#endif
   {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
@@ -1006,14 +484,12 @@ void ActivityManager::enterCurrentActivity() {
 void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   // Note: no lock here, this is usually called by loop() and we may run into deadlock
   if (currentActivity) {
-    TouchRegistry::getInstance().clear();
     // Defer launch if we're currently in an activity, to avoid deleting the current activity
     // leading to the "delete this" problem
     pendingActivity = std::move(newActivity);
     pendingAction = PendingAction::Replace;
   } else {
     // No current activity, safe to launch immediately
-    TouchRegistry::getInstance().clear();
     {
       RenderLock lock;
       currentActivity = std::move(newActivity);
@@ -1065,16 +541,12 @@ void ActivityManager::goToPhoneWifiSetupFileTransfer(const std::string& returnBo
 }
 
 void ActivityManager::goToUsbDrive() {
-#if CROSSINK_APP_CAP_USB_DRIVE
   auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: USB Drive activity");
     return;
   }
   replaceActivity(std::move(activity));
-#else
-  LOG_ERR("ACT", "USB Drive requested in a build without USB Drive capability");
-#endif
 }
 
 bool ActivityManager::resumeFileTransferFromNetworkBoot(const uint32_t payload) {
@@ -1113,8 +585,7 @@ void ActivityManager::goToNearbyStatsSync() {
   replaceActivity(std::make_unique<NearbyStatsSyncActivity>(renderer, mappedInput));
 }
 
-void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openLanguageDownloads,
-                                   const bool touchscreenRecovery) {
+void ActivityManager::goToSettings(const bool openLanguageDownloads) {
   preferredHomeBookPath.clear();
   returningHomeThroughSettings = false;
   if (currentActivity && currentActivity->isHomeActivity()) {
@@ -1124,9 +595,8 @@ void ActivityManager::goToSettings(const bool dismissOnUpSwipe, const bool openL
     preferredHomeBookPath = stackActivities.back()->getCurrentBookPath();
     returningHomeThroughSettings = true;
   }
-  auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput, dismissOnUpSwipe);
+  auto settings = std::make_unique<SettingsActivity>(renderer, mappedInput);
   if (openLanguageDownloads) settings->openLanguageDownloadsOnEnter();
-  if (touchscreenRecovery) settings->enableTouchscreenRecovery();
   replaceActivity(std::move(settings));
 }
 
@@ -1163,10 +633,6 @@ bool ActivityManager::goToPlugins(const bool networkBootReady) {
 }
 
 void ActivityManager::goToBrowser() {
-#if !CROSSINK_APP_CAP_OPDS
-  LOG_ERR("ACT", "OPDS browser not in this build");
-  return;
-#else
   const auto& servers = OPDS_STORE.getServers();
   // Skip the server picker when there's only one server configured
   if (servers.size() == 1) {
@@ -1174,26 +640,13 @@ void ActivityManager::goToBrowser() {
   } else {
     replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }
-#endif
 }
 
-bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // Like OPDS: browse from a minimal network boot, whose heap still has the 16 KB
-  // blocks the catalog's TLS records need page after page (issue #96). Without an
-  // account the browser only shows the setup hint, which needs no restart. The
-  // desktop build has no fragmented heap to clear, and its integration scenarios
-  // drive one restart at most, the download's.
-  if (!networkBootReady && BOOKORBIT_STORE.hasCredentials()) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    return true;
-  }
-#endif
+bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady) {
   // Replace (not push): clearing the activity stack under the browser frees the
   // 15-20KB of headroom the TLS session needs on the C3 (see .claude/CONTEXT.md).
   // The browser exits via goHome, so there is no stack to return to.
-  auto browser =
-      makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, networkBootReady, resumeDownload);
+  auto browser = makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, networkBootReady);
   if (!browser) {
     LOG_ERR("ACT", "OOM: BookOrbit catalog (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     return false;
@@ -1203,18 +656,7 @@ bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bo
 }
 
 bool ActivityManager::goToBookOrbitCatalog(BookOrbitCatalogLink link) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // The same network boot as goToBookOrbitCatalog(); the browser it starts reads the
-  // link back. If the link cannot be saved, the catalog opens in place as before.
-  if (BOOKORBIT_STORE.hasCredentials() && BookOrbitCatalogListCache::saveEntryLink(link)) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    // Only returns when deep sleep is already under way, which ends this session anyway.
-    BookOrbitCatalogListCache::discardEntryLink();
-    return true;
-  }
-#endif
-  auto browser =
-      makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, false, std::move(link));
+  auto browser = makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, std::move(link));
   if (!browser) {
     LOG_ERR("ACT", "OOM: BookOrbit catalog (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     return false;
@@ -1232,13 +674,6 @@ void ActivityManager::goToBookOrbitAuth() {
 }
 
 bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool networkBootReady) {
-#if !CROSSINK_APP_CAP_OPDS
-  // Also reached by an OPDS network boot armed by an earlier build: Home takes over.
-  (void)serverIndex;
-  (void)networkBootReady;
-  LOG_ERR("ACT", "OPDS browser not in this build");
-  return false;
-#else
 #ifndef SIMULATOR
   if (!networkBootReady) {
     silentRestartToNetwork(NetworkBootTarget::OPDS, serverIndex);
@@ -1266,26 +701,19 @@ bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool netw
   }
   replaceActivity(std::move(browser));
   return true;
-#endif
 }
 
 void ActivityManager::goToReader(std::string path, const bool suppressBackRelease, const bool allowFastInitialRefresh,
                                  const bool cleanImageBaseOnEntry, const bool keepWakeFrame) {
   // Leaving a book goes Home, not back to the menu entry it may have been found through.
   homeMenuReturn = HomeMenuItem::NONE;
-#if CROSSINK_APP_CAP_OPDS
   // OPDS credentials are unrelated to local reading and may contain several
   // heap-backed strings. Home reloads them lazily when it becomes active.
   OPDS_STORE.release();
-#endif
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   // The reader turns the radio off: a Home shelf's downloads finish first.
   BookOrbitBackgroundDownloads::finish(renderer, mappedInput);
-#endif
-#if CROSSINK_APP_HOME_WIFI
   // Sync on open: the position comes down before the reader reads it.
   HomeWifi::beforeOpeningBook(renderer, path);
-#endif
   replaceActivity(std::make_unique<ReaderActivity>(renderer, mappedInput, std::move(path), suppressBackRelease,
                                                    allowFastInitialRefresh, cleanImageBaseOnEntry, keepWakeFrame));
 }
@@ -1322,7 +750,6 @@ bool ActivityManager::goToSleep(bool fromTimeout, bool recordForRedraw) {
   const bool renderBeforeExit = sleepActivity && fromReaderOrHome && sleepActivity->rendersBeforeExit();
   if (renderBeforeExit) sleepActivity->onEnter();
 
-  TouchRegistry::getInstance().clear();
   exitActivity(lock);
   while (!stackActivities.empty()) {
     stackActivities.back()->onExit();
@@ -1386,7 +813,6 @@ void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
     LOG_ERR("ACT", "pendingActivity while pushActivity is not expected");
     pendingActivity.reset();
   }
-  TouchRegistry::getInstance().clear();
   pendingActivity = std::move(activity);
   pendingAction = PendingAction::Push;
 }
@@ -1404,14 +830,11 @@ void ActivityManager::popActivity() {
     LOG_ERR("ACT", "pendingActivity while popActivity is not expected");
     pendingActivity.reset();
   }
-  TouchRegistry::getInstance().clear();
   pendingAction = PendingAction::Pop;
 }
 
 bool ActivityManager::preventAutoSleep() const {
-#if CROSSINK_APP_HOME_WIFI
   if (HomeWifi::keepsDeviceAwake()) return true;
-#endif
   return currentActivity && currentActivity->preventAutoSleep();
 }
 
@@ -1451,20 +874,6 @@ bool ActivityManager::isReaderActivity() const {
 
   return std::any_of(stackActivities.begin(), stackActivities.end(),
                      [](const auto& activity) { return activity && activity->isReaderActivity(); });
-}
-
-bool ActivityManager::openReaderSettingsForTouchscreenEscapeHatch() {
-  if (!mappedInput.hasTouchHardware() || !SETTINGS.disableReaderTouchscreen || !currentActivity ||
-      !currentActivity->isReaderActivity() || pendingAction != PendingAction::None) {
-    return false;
-  }
-
-  if (!currentActivity->openReaderSettingsMenu()) {
-    // TXT has no reader menu. Keep its Settings fallback usable while touch
-    // is locked without changing the persisted touchscreen preference.
-    goToSettings(false, false, true);
-  }
-  return true;
 }
 
 bool ActivityManager::hasActivityNamed(const char* activityName) const {
@@ -1550,7 +959,7 @@ bool ActivityManager::continueHomeReaderUnwind() {
 
 bool ActivityManager::handleShortcutAction(const CrossPointSettings::SHORT_PWRBTN action) {
   if (action == CrossPointSettings::SHORT_PWRBTN::BACK_HOME) {
-    handleHomeButtonBackOrHome();
+    handleBackOrHome();
     return true;
   }
   if (action == CrossPointSettings::SHORT_PWRBTN::HOME_READER) return handleHomeReaderShortcut();
@@ -1577,20 +986,9 @@ void ActivityManager::persistGlobalSettings() {
   }
 }
 
-bool ActivityManager::beginGlobalSettingsEdit() {
-  auto* reader = findEpubReader();
-  return reader && reader->onFrontlightGlobalSettingsOpened();
-}
-
-void ActivityManager::endGlobalSettingsEdit() {
-  if (auto* reader = findEpubReader()) reader->onFrontlightGlobalSettingsClosed();
-}
-
 bool ActivityManager::skipLoopDelay() const {
-#if CROSSINK_APP_HOME_WIFI
   // A file arriving at the web page is read at full speed, as on the File Transfer screen.
   if (HomeWifi::keepsDeviceAwake()) return true;
-#endif
   return currentActivity && currentActivity->skipLoopDelay();
 }
 
@@ -1705,12 +1103,6 @@ RenderLock::~RenderLock() { unlock(); }
 
 void RenderLock::unlock() {
   if (isLocked) {
-#if FREEINK_DEVICE_PICCO
-    // A drawing transaction includes all async/grayscale passes. Shut down
-    // only when its owner releases the lock, including direct toast, screenshot
-    // and Quick Lock updates that bypass the activity render task.
-    display.powerOffBetweenFrames();
-#endif
     xSemaphoreGive(activityManager.renderingMutex);
     isLocked = false;
   }

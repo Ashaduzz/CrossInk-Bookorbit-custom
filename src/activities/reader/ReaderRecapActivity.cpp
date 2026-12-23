@@ -18,10 +18,8 @@ void ReaderRecapActivity::onEnter() {
 }
 
 void ReaderRecapActivity::loop() {
-  int x = 0;
-  int y = 0;
-  // Any button, or a tap, goes on reading: the card only reminds.
-  if (mappedInput.wasAnyReleased() || mappedInput.wasScreenTapped(x, y)) {
+  // Any button goes on reading: the card only reminds.
+  if (mappedInput.wasAnyReleased()) {
     LOG_INF("RECAP", "Recap card dismissed");
     finish();
   }

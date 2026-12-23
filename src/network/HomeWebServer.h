@@ -1,9 +1,5 @@
 #pragma once
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_HOME_WIFI
-
 // The device's web page (file manager, Calibre plugin, WebDAV) while Wi-Fi at Home is
 // connected outside a book: http://library.local/ and the device's IP. HomeWifi starts
 // and stops it; the main loop calls loop() to answer requests between screen work.
@@ -21,5 +17,3 @@ bool isRunning();
 bool isTransferInProgress();
 
 }  // namespace HomeWebServer
-
-#endif

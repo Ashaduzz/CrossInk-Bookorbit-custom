@@ -1,0 +1,30 @@
+Subject: [PATCH 3/3] FsVolume: mount the card behind a read cache
+
+Folder walks and small random reads cost one card command per 512 bytes.
+Builds that define CROSSINK_SD_SECTOR_CACHE mount every volume on the block
+device lib/SdSectorCache puts in front of the card: reads shorter than eight
+sectors are taken eight at a time and kept in PSRAM. It works above the block
+device interface, so it does not matter whether the card is on SDMMC (the X4
+Classic) or SPI. Builds without the flag compile the same code as before.
+
+---
+--- a/src/FsLib/FsVolume.cpp
++++ b/src/FsLib/FsVolume.cpp
+@@ -23,10 +23,17 @@
+  * DEALINGS IN THE SOFTWARE.
+  */
+ #include "FsLib.h"
++#if CROSSINK_SD_SECTOR_CACHE
++// lib/SdSectorCache: the card behind a read cache.
++FsBlockDeviceInterface* sdSectorCacheDevice(FsBlockDeviceInterface* device);
++#endif  // CROSSINK_SD_SECTOR_CACHE
+ FsVolume* FsVolume::m_cwv = nullptr;
+ //------------------------------------------------------------------------------
+ bool FsVolume::begin(FsBlockDevice* blockDev, bool setCwv, uint8_t part,
+                      Sector_t startSector) {
++#if CROSSINK_SD_SECTOR_CACHE
++  blockDev = sdSectorCacheDevice(blockDev);
++#endif  // CROSSINK_SD_SECTOR_CACHE
+   m_fVol = nullptr;
+   m_xVol = new (m_volMem) ExFatVolume;
+   if (m_xVol && m_xVol->begin(blockDev, false, part, startSector)) {

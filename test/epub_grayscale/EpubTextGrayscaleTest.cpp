@@ -1023,26 +1023,10 @@ TEST(ReaderRefreshScope, CombinedTextIsOptedInOnlyForTextPages) {
   EXPECT_FALSE(display.readerRefresh);
 }
 
-TEST(ReaderRefreshScope, EegoUsesBothGraysForImagesAndOptionalText) {
-  using Scope = ReaderUtils::ReaderRefreshScope;
-  HalDisplay display(800, 480);
-  display.alwaysCombined = true;
-  GfxRenderer renderer(display);
-  for (auto content : {Scope::text(false), Scope::Content::Image, Scope::text(true)}) {
-    {
-      const Scope reading(renderer, content);
-      EXPECT_TRUE(display.readerRefresh);
-      EXPECT_EQ(display.fullTone, content != Scope::Content::Text);
-    }
-    EXPECT_FALSE(display.readerRefresh);
-    EXPECT_FALSE(display.fullTone);
-  }
-}
-
 TEST(ReaderRefreshScope, SeparatePanelsAndAllocationFallbackRetainReaderWaveform) {
   HalDisplay display(800, 480);
   GfxRenderer renderer(display);
-  // Models Picco, C3, and Pro/Classic when the SDK's PSRAM allocation fails.
+  // Models the panel when the SDK's PSRAM allocation fails.
   for (auto content : {GfxRenderer::RefreshContent::Image, GfxRenderer::RefreshContent::Text}) {
     const ReaderUtils::ReaderRefreshScope reading(renderer, content);
     EXPECT_TRUE(display.readerRefresh);
