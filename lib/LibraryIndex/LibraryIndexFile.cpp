@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "LibraryText.h"
 
@@ -48,6 +49,8 @@ bool LibraryIndexFile::openImpl(const char* path, const bool acceptStaleFold) {
 void LibraryIndexFile::close() {
   if (file.isOpen()) file.close();
   opened = false;
+  memoryCopy.reset();
+  cardReads = 0;
   displayRowCache.reset();
   cacheAllocationAttempted = false;
 }
@@ -94,6 +97,18 @@ bool LibraryIndexFile::cacheBlob(const ClixRecord& record) {
 
 bool LibraryIndexFile::readAt(const uint32_t offset, void* dst, const size_t len) {
   if (!opened) return false;
+  if (memoryCopy) {
+    const size_t size = file.fileSize();
+    if (offset > size || len > size - offset) {
+      readFailed = true;
+      return false;
+    }
+    memcpy(dst, memoryCopy.get() + offset, len);
+    return true;
+  }
+  if (cardReads < MEMORY_COPY_AFTER_READS && ++cardReads == MEMORY_COPY_AFTER_READS && copyToMemory()) {
+    return readAt(offset, dst, len);
+  }
   // Every offset handed to this function comes from the header, and the header
   // was validated against the real file size, so a short read means the card
   // changed under us rather than a bad computation.
@@ -101,6 +116,22 @@ bool LibraryIndexFile::readAt(const uint32_t offset, void* dst, const size_t len
     readFailed = true;
     return false;
   }
+  return true;
+}
+
+// A list page or a scan reads a few bytes here and there hundreds of times: with PSRAM, one
+// long read of the whole file replaces them. Opens that only look at the header, or at one
+// book, never get this far.
+bool LibraryIndexFile::copyToMemory() {
+  const size_t size = file.fileSize();
+  if (size > MEMORY_COPY_MAX_BYTES) return false;
+  auto copy = makePsramByteBufferNoThrow(size);
+  if (!copy) return false;  // no PSRAM: go on reading the card
+  if (!file.seekSet(0) || file.read(copy.get(), size) != static_cast<int>(size)) {
+    LOG_ERR("LIBIDX", "Cannot copy the index to memory (%u bytes); reading the card", static_cast<unsigned>(size));
+    return false;
+  }
+  memoryCopy = std::move(copy);
   return true;
 }
 

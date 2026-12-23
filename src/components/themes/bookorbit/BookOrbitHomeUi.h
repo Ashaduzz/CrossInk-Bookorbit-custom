@@ -40,9 +40,13 @@ class BookOrbitHomeUi final {
 
   BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager& mappedInput);
 
-  // Reads what the pages show and lays them out. Call again when that data changed;
-  // the next render() repaints the page.
+  // Reads what the page on screen shows and lays the pages out. Call again when that data
+  // changed; the next render() repaints the page.
   void begin(const Source& source);
+  // What only the other pages show is read after Home is on screen: under the render lock,
+  // and before the page changes.
+  bool otherPagesPending() const { return (neededByAllPages() & ~loaded) != 0; }
+  void loadOtherPages();
 
   // The portal's preview: that page of those pages, painted into the framebuffer only.
   // The caller holds the render lock and sends the framebuffer.
@@ -169,7 +173,24 @@ class BookOrbitHomeUi final {
   static std::string coverPath(const RecentBook& book, int width, int height);
 
  private:
-  void layOut(const Source& source);
+  // What a widget reads from the card on top of what every page does (model.load()).
+  enum Need : uint32_t {
+    CARD = 1u << 0,
+    DEVICE = 1u << 1,
+    BOOK = 1u << 2,
+    BOOK_SERIES = 1u << 3,
+    WORDS = 1u << 4,
+    RECENT = 1u << 5,
+    RATINGS = 1u << 6,
+    FAVOURITES = 1u << 7,
+    TO_RATE = 1u << 8,
+    DOWNLOADS = 1u << 9,
+    CARD_BOOKS = 1u << 10,
+  };
+  void layOut(const Source& source, int firstPage);
+  uint32_t neededBy(int page) const;
+  uint32_t neededByAllPages() const;
+  void loadFor(uint32_t needs);
   BookOrbitHomePageContext pageContext() const;
   bool pageShown(int page) const;
   BookOrbitHomeTile tileAt(int page, int slot) const;
@@ -203,6 +224,7 @@ class BookOrbitHomeUi final {
   BookOrbitHomePages::Config config;
   std::array<BookOrbitHomePages::Page, BookOrbitHomePages::kMaxPages> pages{};
   bool showRing = false;
+  uint32_t loaded = 0;  // Need bits
 
   // The page being edited, -1 for none; its widgets and their shelves in reading order,
   // those past the layout's slots included; the page as it was.

@@ -62,18 +62,18 @@ BookOrbitHomeUi::BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager
 
 void BookOrbitHomeUi::begin(const Source& source) {
   BookOrbitHomePages::load(config);
-  layOut(source);
+  layOut(source, pageOnScreen());
 }
 
 void BookOrbitHomeUi::drawPreview(const Source& source, const BookOrbitHomePages::Config& shown, const int page) {
   config = shown;
-  layOut(source);
+  layOut(source, page);
   stops.showPage(page);
   paintPage(page);
   if (auto* fontCache = renderer.getFontCacheManager()) fontCache->clearCache();
 }
 
-void BookOrbitHomeUi::layOut(const Source& source) {
+void BookOrbitHomeUi::layOut(const Source& source, const int firstPage) {
   showRing = !mappedInput.hasTouch();
   coverCache.begin();
   // SETTINGS is read here and in render(), never in the model: GCC inlines a store's
@@ -89,50 +89,106 @@ void BookOrbitHomeUi::layOut(const Source& source) {
   inputs.stats = model.showStats;
   inputs.badge = snapshot && snapshot->badgeThreshold > 0;
   inputs.highlight = snapshot && snapshot->highlightText[0] != '\0';
-  bool showsCard = false;
-  bool showsDevice = false;
-  bool showsBook = false;
-  bool showsSeries = false;
-  bool showsRecent = false;
-  bool showsRatings = false;
-  bool showsFavourites = false;
-  bool showsToRate = false;
-  bool showsDownloads = false;
-  bool showsCardBooks = false;
-  bool showsWords = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
-    if (!pageShown(i)) continue;
-    const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(i)];
-    for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, page.layout); slot++) {
-      const Widget widget = page.widgets[slot];
-      showsCard = showsCard || widget == Widget::Card;
-      showsDevice =
-          showsDevice || widget == Widget::Battery || widget == Widget::BatteryUse || widget == Widget::UpdateReady;
-      showsBook =
-          showsBook || widget == Widget::PeekPage || widget == Widget::DogEars || widget == Widget::NextInSeries;
-      showsWords = showsWords || widget == Widget::WordsLookedUp;
-      showsSeries = showsSeries || widget == Widget::NextInSeries;
-      showsRecent = showsRecent || widget == Widget::FinishedThisYear || widget == Widget::MostRead;
-      showsFavourites = showsFavourites || widget == Widget::Favourites;
-      showsToRate = showsToRate || widget == Widget::RateThese;
-      showsRatings = showsRatings || showsFavourites || showsToRate || widget == Widget::RatingsSummary;
-      showsDownloads = showsDownloads || widget == Widget::Downloads;
-      showsCardBooks = showsCardBooks || widget == Widget::PickForMe || widget == Widget::GatheringDust ||
-                       widget == Widget::ToReadPile || widget == Widget::SeriesProgress;
+  }
+
+  loaded = 0;
+  loadFor(neededBy(firstPage));
+  buildStops();
+  // A page gone since then leaves another on screen.
+  if ((neededBy(pageOnScreen()) & ~loaded) != 0) {
+    loadFor(neededBy(pageOnScreen()));
+    buildStops();
+  }
+  repaintRequested = true;
+}
+
+// What the page's widgets read from the card beyond model.load().
+uint32_t BookOrbitHomeUi::neededBy(const int page) const {
+  if (!pageShown(page)) return 0;
+  uint32_t needs = 0;
+  const BookOrbitHomePages::Page& shown = pages[static_cast<size_t>(page)];
+  for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
+    switch (shown.widgets[slot]) {
+      case Widget::Card:
+        needs |= CARD;
+        break;
+      case Widget::Battery:
+      case Widget::BatteryUse:
+      case Widget::UpdateReady:
+        needs |= DEVICE;
+        break;
+      case Widget::PeekPage:
+      case Widget::DogEars:
+        needs |= BOOK;
+        break;
+      case Widget::NextInSeries:
+        needs |= BOOK | BOOK_SERIES;
+        break;
+      case Widget::WordsLookedUp:
+        needs |= WORDS;
+        break;
+      case Widget::FinishedThisYear:
+      case Widget::MostRead:
+        needs |= RECENT;
+        break;
+      case Widget::Favourites:
+        needs |= RATINGS | FAVOURITES;
+        break;
+      case Widget::RateThese:
+        needs |= RATINGS | TO_RATE;
+        break;
+      case Widget::RatingsSummary:
+        needs |= RATINGS;
+        break;
+      case Widget::Downloads:
+        needs |= DOWNLOADS;
+        break;
+      case Widget::PickForMe:
+      case Widget::GatheringDust:
+      case Widget::ToReadPile:
+      case Widget::SeriesProgress:
+        needs |= CARD_BOOKS;
+        break;
+      default:
+        break;
     }
   }
-  if (showsCard) model.loadCard();
-  if (showsDevice) model.loadDevice();
-  if (showsBook) model.loadCurrentBook(showsSeries);
-  if (showsWords) model.loadSavedWords();
-  if (showsRecent) model.loadRecentStats();
-  if (showsRatings) model.loadRatings(showsFavourites, showsToRate);
-  if (showsDownloads) model.loadDownloads();
-  if (showsCardBooks) model.loadCardBooks();
+  return needs;
+}
 
+uint32_t BookOrbitHomeUi::neededByAllPages() const {
+  uint32_t needs = 0;
+  for (int page = 0; page < BookOrbitHomePages::kMaxPages; page++) needs |= neededBy(page);
+  return needs;
+}
+
+// Reads what is still missing. The current book and the ratings are read whole again
+// when a page needs more of them than the last one did.
+void BookOrbitHomeUi::loadFor(const uint32_t needs) {
+  const uint32_t missing = needs & ~loaded;
+  loaded |= needs;
+  if (missing & CARD) model.loadCard();
+  if (missing & DEVICE) model.loadDevice();
+  if (missing & (BOOK | BOOK_SERIES)) model.loadCurrentBook((loaded & BOOK_SERIES) != 0);
+  if (missing & WORDS) model.loadSavedWords();
+  if (missing & RECENT) model.loadRecentStats();
+  if (missing & (RATINGS | FAVOURITES | TO_RATE)) {
+    model.loadRatings((loaded & FAVOURITES) != 0, (loaded & TO_RATE) != 0);
+  }
+  if (missing & DOWNLOADS) model.loadDownloads();
+  if (missing & CARD_BOOKS) model.loadCardBooks();
+}
+
+void BookOrbitHomeUi::loadOtherPages() {
+  if (!otherPagesPending()) return;
+  loadFor(neededByAllPages());
+  // The stops of the page on screen stay the same: the ring keeps its place among them.
+  const int first = stops.pageFirstStopIndex(stops.currentPageIndex());
+  const int selected = stops.selectedStopIndex(stops.currentPageIndex());
   buildStops();
-  repaintRequested = true;
+  if (selected >= 0) stops.select(selected - first);
 }
 
 // The page being edited has a stop per slot instead of its widgets' own, and the page a
@@ -207,6 +263,7 @@ bool BookOrbitHomeUi::templateShown(const BookOrbitHomePages::Template origin) c
 void BookOrbitHomeUi::savePages() { BookOrbitHomePages::save(config); }
 
 void BookOrbitHomeUi::showPage(const int page) {
+  loadOtherPages();
   stops.showPage(page);
   repaintRequested = true;
 }
@@ -336,6 +393,7 @@ void BookOrbitHomeUi::changeLayout(const int delta) {
     page.widgets[slot] = slot < slots ? editedWidgets[static_cast<size_t>(slot)] : Widget::None;
     page.shelves[slot] = slot < slots ? editedShelves[static_cast<size_t>(slot)] : 0;
   }
+  loadFor(neededBy(editedPage));
   // The ring stays on the same slot number, or the last one.
   const Stop* selected = stops.selectedStop();
   const int slot = selected != nullptr ? selected->arg : 0;
@@ -356,6 +414,7 @@ void BookOrbitHomeUi::setSlotWidget(const int slot, const Widget widget) {
   BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
   page.widgets[slot] = widget;
   page.shelves[slot] = 0;
+  loadFor(neededBy(editedPage));  // the tile shows what it will show once saved
   repaintRequested = true;
 }
 
