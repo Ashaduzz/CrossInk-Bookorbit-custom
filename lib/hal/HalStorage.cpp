@@ -7,6 +7,9 @@
 #include <Logging.h>
 #include <SDCardManager.h>
 #include <esp_heap_caps.h>
+#if CROSSINK_SD_SECTOR_CACHE
+#include <SdSectorCache.h>  // links the hooks the patched SdSpiCard calls
+#endif
 #if FREEINK_CAP_USB_MSC
 #include <UsbMassStorage.h>
 #endif
@@ -200,15 +203,6 @@ bool HalStorage::disconnectUsbDriveHost() {
 #endif
 }
 
-bool HalStorage::usbDriveHostSuspended() const {
-#if FREEINK_CAP_USB_MSC
-  StorageLock lock;
-  return usbDriveContext && usbDriveContext->massStorage.hostSuspended();
-#else
-  return false;
-#endif
-}
-
 bool HalStorage::endUsbDrive() {
 #if FREEINK_CAP_USB_MSC
   StorageLock lock;
@@ -270,10 +264,6 @@ String HalStorage::readFile(const char* path) { HAL_STORAGE_WRAPPED_CALL(readFil
 
 bool HalStorage::readFileToStream(const char* path, Print& out, size_t chunkSize) {
   HAL_STORAGE_WRAPPED_CALL(readFileToStream, path, out, chunkSize);
-}
-
-size_t HalStorage::readFileToBuffer(const char* path, char* buffer, size_t bufferSize, size_t maxBytes) {
-  HAL_STORAGE_WRAPPED_CALL(readFileToBuffer, path, buffer, bufferSize, maxBytes);
 }
 
 bool HalStorage::readFileToString(const char* moduleName, const std::string& path, size_t cap, std::string& out) {
