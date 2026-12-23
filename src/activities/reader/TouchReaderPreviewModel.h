@@ -1,6 +1,5 @@
 #pragma once
 
-#include <AppCapabilities.h>
 #include <Epub/Page.h>
 #include <Epub/WordSpacing.h>
 #include <GfxRenderer.h>
@@ -251,29 +250,6 @@ class ReaderPreviewModel {
       paragraphStart = paragraphEnd;
     }
     flushRule();
-  }
-
-  // Keep the source blocks alive so unchanged settings use the reader's exact
-  // rendering, including justification, ruby, bidi, and focus run positions.
-  // TextBlock::render writes pixels through the renderer, so this must remain
-  // a mutable reference despite cppcheck not seeing that dependency.
-  // cppcheck-suppress constParameterReference
-  void renderSource(GfxRenderer& renderer, const int fontId, const bool foregroundBlack,
-                    const ReaderRuling& ruling = {}) const {
-    if (!valid()) return;
-    if constexpr (KeepSourceBlocks) {
-      for (size_t i = 0; i < lineCount; ++i) {
-        const auto& line = lines[i];
-        line.sourceBlock->render(renderer, fontId, sourceXOffset + line.x,
-                                 sourceYOffset + line.y + line.style.ruledTextOffset, foregroundBlack);
-      }
-      if (ruling.enabled(renderer)) {
-        for (size_t i = 0; i < lineCount; ++i) {
-          const auto& line = lines[i];
-          ruling.drawBlock(renderer, *line.sourceBlock, fontId, sourceYOffset + line.y + line.style.ruledTextOffset);
-        }
-      }
-    }
   }
 
   int sourceLeft() const { return sourceXOffset; }
@@ -693,8 +669,4 @@ using SampleReaderPreviewModel = ReaderPreviewModel<sizeof(READER_PREVIEW_PARAGR
 static_assert(sizeof(SampleReaderPreviewModel) <= 3U * 1024U, "Sample preview exceeds its C3 budget");
 
 using TouchReaderPreviewModel = ReaderPreviewModel<8U * 1024U, 256, 128, true>;
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
 using EpubReaderPreviewModel = SampleReaderPreviewModel;
-#else
-using EpubReaderPreviewModel = TouchReaderPreviewModel;
-#endif

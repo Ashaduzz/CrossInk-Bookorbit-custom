@@ -106,8 +106,7 @@ except NameError:
         args = parser.parse_args()
         print(f"Shared {generate(args.source, args.output)} built-in font tables")
 else:
-    if (env.GetProjectOption("custom_firmware_device_type", "") == "x3-x4"
-            or env.GetProjectOption("board_build.mcu", "") == "esp32s3"):
+    if env.GetProjectOption("board_build.mcu", "") == "esp32s3":
         source = Path(env.subst("$PROJECT_DIR")) / "lib/EpdFont/builtinFonts"
         output = Path(env.subst("$BUILD_DIR")) / "crossink_builtin_fonts"
         count = generate(source, output)

@@ -25,10 +25,6 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "components/UITheme.h"
-#if CROSSINK_APP_CAP_TOUCH
-#include "components/UiAppHelpers.h"
-#include "components/icons/touchHeaderIcons.h"
-#endif
 #include "fontIds.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryActivityUtils.h"
@@ -49,10 +45,6 @@ Rect dictionaryHeaderRect(const GfxRenderer& renderer, const int contentX, const
 static constexpr char kBullet[] = "- ";
 static constexpr const char kEtymologyTreeMarker[] = "Etymology tree";
 static constexpr int kDictionarySwitchTouchHeight = 56;
-#if CROSSINK_APP_CAP_TOUCH
-static constexpr unsigned long kTouchDefinitionLookupHoldMs = 1000;
-static constexpr int kDictionaryCloseTouchSize = 48;
-#endif
 
 class DictionaryDefinitionActivity;
 
@@ -507,19 +499,9 @@ int DictionaryDefinitionActivity::getLineHeight() const {
   return static_cast<int>(renderer.getLineHeight(getDefinitionFontId()) * SETTINGS.getReaderLineCompression());
 }
 
-#if CROSSINK_APP_CAP_TOUCH
-bool DictionaryDefinitionActivity::showTouchDictionarySwitch() const {
-  return hasModalBackground() && showLookupButton && mappedInput.hasTouch();
-}
-#endif
-
 int DictionaryDefinitionActivity::dictionaryTitleHeight() const {
   const int lineHeight = renderer.getLineHeight(getDefinitionFontId());
-#if CROSSINK_APP_CAP_TOUCH
-  return mappedInput.hasTouchHardware() ? std::max(kDictionaryCloseTouchSize, lineHeight) : lineHeight;
-#else
   return lineHeight;
-#endif
 }
 
 Rect DictionaryDefinitionActivity::definitionHeaderRect() const {
@@ -528,49 +510,13 @@ Rect DictionaryDefinitionActivity::definitionHeaderRect() const {
   return Rect{modalX_ + padding, modalY_ + padding, modalWidth_ - padding * 2, dictionaryTitleHeight()};
 }
 
-#if CROSSINK_APP_CAP_TOUCH
-Rect DictionaryDefinitionActivity::closeButtonRect() const {
-  const Rect header = definitionHeaderRect();
-  const int size = std::min(kDictionaryCloseTouchSize, std::min(header.width, header.height));
-  if (hasModalBackground()) {
-    // Anchor the close control to the frame, above and right of the headword row.
-    return Rect{modalX_ + modalWidth_ - size, modalY_, size, size};
-  }
-  return Rect{header.x + header.width - size, header.y + header.height - size, size, size};
-}
-#endif
-
 int DictionaryDefinitionActivity::dictionaryFooterHeight() const {
   if (!hasModalBackground()) return renderer.getLineHeight(SMALL_FONT_ID);
 
   const auto metrics = UITheme::getInstance().getMetrics();
   const int dictionaryNameHeight = renderer.getLineHeight(UI_10_FONT_ID) + metrics.optionPopupTitleGap;
-#if CROSSINK_APP_CAP_TOUCH
-  return dictionaryNameHeight +
-         (showTouchDictionarySwitch() ? kDictionarySwitchTouchHeight * (hasClippingRequest_ ? 2 : 1) : 0);
-#else
   return dictionaryNameHeight;
-#endif
 }
-
-#if CROSSINK_APP_CAP_TOUCH
-bool DictionaryDefinitionActivity::dictionarySwitchButtonContains(const int x, const int y) const {
-  const int buttonY = modalY_ + modalHeight_ - kDictionarySwitchTouchHeight * (hasClippingRequest_ ? 2 : 1);
-  return x >= modalX_ && x < modalX_ + modalWidth_ && y >= buttonY && y < buttonY + kDictionarySwitchTouchHeight;
-}
-
-bool DictionaryDefinitionActivity::dictionaryCreateClippingButtonContains(const int x, const int y) const {
-  const int buttonY = modalY_ + modalHeight_ - kDictionarySwitchTouchHeight;
-  return hasClippingRequest_ && x >= modalX_ && x < modalX_ + modalWidth_ && y >= buttonY &&
-         y < buttonY + kDictionarySwitchTouchHeight;
-}
-
-bool DictionaryDefinitionActivity::modalContains(const int x, const int y) const {
-  const int frameThickness = UITheme::getInstance().getMetrics().popupFrameThickness;
-  return x >= modalX_ - frameThickness && x < modalX_ + modalWidth_ + frameThickness && y >= modalY_ - frameThickness &&
-         y < modalY_ + modalHeight_ + frameThickness;
-}
-#endif
 
 // Saves the headword with the start of its definition for My Words: the text of page 0, its
 // wrapped lines joined with spaces and a line break before each list item. Runs only while
@@ -1221,45 +1167,9 @@ bool DictionaryDefinitionActivity::enterWordSelectMode() {
   extractWordsFromLayout();
   if (navigator.isEmpty()) return false;
 
-#if CROSSINK_APP_CAP_TOUCH
-  navigator.setTouchDragCursorVisible(mappedInput.hasTouch());
-#endif
   isWordSelectMode = true;
   return true;
 }
-
-#if CROSSINK_APP_CAP_TOUCH
-bool DictionaryDefinitionActivity::handleTouchDictionaryLookup() {
-  if (!showLookupButton || !mappedInput.hasTouch() || RenderLock::peek()) return false;
-
-  int touchX = 0;
-  int touchY = 0;
-  unsigned long heldMs = 0;
-  if (!mappedInput.isScreenTouchTapCandidate(touchX, touchY, heldMs)) {
-    touchDictionaryLookupHandled_ = false;
-    return false;
-  }
-  if (touchDictionaryLookupHandled_ || heldMs < kTouchDefinitionLookupHoldMs) {
-    return false;
-  }
-  touchDictionaryLookupHandled_ = true;
-
-  if (!enterWordSelectMode()) return false;
-
-  bool touchedWord = false;
-  navigator.selectWordAtPoint(touchX, touchY, getLineHeight(), &touchedWord);
-  if (!touchedWord || !navigator.beginTouchMultiSelect()) {
-    isWordSelectMode = false;
-    return false;
-  }
-
-  touchDragLookup_ = true;
-  // Keep the word visibly selected before a release starts the background
-  // lookup, matching the reader-page touch-and-hold flow.
-  requestUpdateAndWait();
-  return true;
-}
-#endif
 
 void DictionaryDefinitionActivity::navigateBack() {
   if (!cachePath.empty() && !chain_.empty()) {
@@ -1274,7 +1184,7 @@ void DictionaryDefinitionActivity::navigateBack() {
   DictUtils::cancelAndFinish(*this);
 }
 
-bool DictionaryDefinitionActivity::handleHomeGesture() {
+bool DictionaryDefinitionActivity::handleBackHome() {
   if (controller.isActive()) {
     controller.requestBack();
     chainBackNavInProgress = false;
@@ -1294,38 +1204,8 @@ void DictionaryDefinitionActivity::loop() {
   // still held would let the reader fire its configured long-press shortcut.
   if (handleLongPressExitAll(showLookupButton)) return;
 
-#if CROSSINK_APP_CAP_TOUCH
-  if (mappedInput.hasTouch() && (hasModalBackground() || !controller.isActive() || controller.isLookingUp()) &&
-      !controller.requiresBackgroundRedrawAfterOverlay() &&
-      !(dictionarySwitchLookupInProgress && controller.isLookingUp())) {
-    const Rect close = closeButtonRect();
-    if (mappedInput.wasTapInRect(close.x, close.y, close.width, close.height)) {
-      DictUtils::cancelAndFinish(*this);
-      return;
-    }
-  }
-  int modalTouchX = 0;
-  int modalTouchY = 0;
-  if (hasModalBackground() && mappedInput.hasTouch() && !controller.requiresBackgroundRedrawAfterOverlay() &&
-      mappedInput.wasScreenTapped(modalTouchX, modalTouchY) && !modalContains(modalTouchX, modalTouchY)) {
-    DictUtils::cancelAndFinish(*this);
-    return;
-  }
-#endif
-
   // --- Controller active (LookingUp / AltFormPrompt / NotFound) ---
   if (controller.isActive()) {
-#if CROSSINK_APP_CAP_TOUCH
-    int failureTouchX = 0;
-    int failureTouchY = 0;
-    if (hasModalBackground() && controller.hasFailureFeedback() && showTouchDictionarySwitch() &&
-        mappedInput.wasScreenTapped(failureTouchX, failureTouchY) &&
-        dictionarySwitchButtonContains(failureTouchX, failureTouchY) &&
-        controller.dismissFailureForDictionarySwitch()) {
-      openDictionarySwitch();
-      return;
-    }
-#endif
     switch (controller.handleInput()) {
       case DictionaryLookupController::LookupEvent::FoundDefinition: {
         const bool wasBackNav = chainBackNavInProgress;
@@ -1397,37 +1277,6 @@ void DictionaryDefinitionActivity::loop() {
       requestUpdate();
     }
 
-#if CROSSINK_APP_CAP_TOUCH
-    if (touchDragLookup_) {
-      int dragX = 0;
-      int dragY = 0;
-      if (mappedInput.isScreenTouchHeld(dragX, dragY)) {
-        if (navigator.selectWordAtPoint(dragX, dragY, getLineHeight())) {
-          requestUpdate();
-        }
-        return;
-      }
-
-      touchDragLookup_ = false;
-      controller.lookupOrPopup(navigator.finishTouchMultiSelect(), navigator.getLookupSelectionWordCount());
-      return;
-    }
-
-    int touchX = 0;
-    int touchY = 0;
-    if (mappedInput.wasScreenTouchDown(touchX, touchY)) {
-      bool touchedWord = false;
-      navigator.selectWordAtPoint(touchX, touchY, getLineHeight(), &touchedWord);
-      if (touchedWord && navigator.beginTouchMultiSelect()) {
-        touchDragLookup_ = true;
-        // Finish this fast refresh before lookup can replace the definition,
-        // so the touched word always provides visible press feedback on e-ink.
-        requestUpdateAndWait();
-      }
-      return;
-    }
-#endif
-
     if (controller.handleMultiSelect(navigator)) return;
 
     if (!navigator.isMultiSelecting()) {
@@ -1445,38 +1294,11 @@ void DictionaryDefinitionActivity::loop() {
   }
 
   // --- View mode ---
-#if CROSSINK_APP_CAP_TOUCH
-  int touchX = 0;
-  int touchY = 0;
-  if (showTouchDictionarySwitch() && hasClippingRequest_ && mappedInput.wasScreenTapped(touchX, touchY) &&
-      dictionaryCreateClippingButtonContains(touchX, touchY)) {
-    setResult(ActivityResult{clippingRequest_});
-    finish();
-    return;
-  }
-  if (showTouchDictionarySwitch() && mappedInput.wasScreenTapped(touchX, touchY) &&
-      dictionarySwitchButtonContains(touchX, touchY)) {
-    openDictionarySwitch(foundLocation.folderPath);
-    return;
-  }
-#endif
 
   if (showLookupButton && mappedInput.wasReleased(MappedInputManager::Button::Left)) {
     openDictionarySwitch(foundLocation.folderPath);
     return;
   }
-
-#if CROSSINK_APP_CAP_TOUCH
-  if (showLookupButton && mappedInput.hasTouch() && mappedInput.wasLeftEdgeGesture()) {
-    setResult(ActivityResult{});
-    finish();
-    return;
-  }
-#endif
-
-#if CROSSINK_APP_CAP_TOUCH
-  if (handleTouchDictionaryLookup()) return;
-#endif
 
   // Power is not part of the logical side-button mapping. Handle its page
   // assignment here before it can fall back to Confirm on this screen.
@@ -1485,11 +1307,8 @@ void DictionaryDefinitionActivity::loop() {
   const bool powerReleased = mappedInput.wasReleased(MappedInputManager::Button::Power);
   const bool powerPrevious = powerReleased && powerAction == CrossPointSettings::PREVIOUS_PAGE;
   const bool powerNext = powerReleased && powerAction == CrossPointSettings::PAGE_TURN;
-  const auto swipe = mappedInput.wasSwipe();
-  const bool prevPage = powerPrevious || DictUtils::dictionaryPageButtonTriggered(mappedInput, true) ||
-                        swipe == MappedInputManager::SwipeDir::Down;
-  const bool nextPage = powerNext || DictUtils::dictionaryPageButtonTriggered(mappedInput, false) ||
-                        swipe == MappedInputManager::SwipeDir::Up;
+  const bool prevPage = powerPrevious || DictUtils::dictionaryPageButtonTriggered(mappedInput, true);
+  const bool nextPage = powerNext || DictUtils::dictionaryPageButtonTriggered(mappedInput, false);
 
   if (prevPage && currentPage > 0) {
     currentPage--;
@@ -1628,14 +1447,6 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   }
 
   int titleRight = headerRect.x + headerRect.width;
-#if CROSSINK_APP_CAP_TOUCH
-  if (mappedInput.hasTouch()) {
-    const Rect close = closeButtonRect();
-    drawLucideIcon(renderer, icon_close_32, close.x + (close.width - icon_close_32.w) / 2,
-                   close.y + (close.height - icon_close_32.h) / 2);
-    titleRight = close.x - metrics.optionPopupInnerPadding;
-  }
-#endif
 
   const int titleX = hasModalBackground() ? headerRect.x : headerRect.x + metrics.contentSidePadding;
   const int titleY = headerRect.y + (headerRect.height - titleLineHeight) / 2;
@@ -1745,12 +1556,7 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   if (hasModalBackground()) {
     const int innerPadding = metrics.optionPopupInnerPadding;
     const int footerLineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-#if CROSSINK_APP_CAP_TOUCH
-    const int switchButtonHeight =
-        showTouchDictionarySwitch() ? kDictionarySwitchTouchHeight * (hasClippingRequest_ ? 2 : 1) : 0;
-#else
     constexpr int switchButtonHeight = 0;
-#endif
     const int footerY = modalY_ + modalHeight_ - switchButtonHeight - innerPadding - footerLineHeight;
     const int separatorY = footerY - metrics.optionPopupTitleGap / 2;
     const int footerBottom = modalY_ + modalHeight_ - switchButtonHeight;
@@ -1768,31 +1574,6 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
                       renderer.getScreenWidth() - rightPadding - renderer.getTextWidth(SMALL_FONT_ID, pageInfo),
                       safe.y + safe.height - metrics.verticalSpacing - renderer.getLineHeight(SMALL_FONT_ID), pageInfo);
   }
-
-#if CROSSINK_APP_CAP_TOUCH
-  if (!isWordSelectMode && showTouchDictionarySwitch()) {
-    const Rect buttonRect{modalX_,
-                          modalY_ + modalHeight_ - kDictionarySwitchTouchHeight * (hasClippingRequest_ ? 2 : 1),
-                          modalWidth_, kDictionarySwitchTouchHeight};
-    renderer.drawLine(buttonRect.x, buttonRect.y, buttonRect.x + buttonRect.width, buttonRect.y, true);
-    const char* label = tr(STR_SWITCH_DICTIONARY);
-    const int labelX =
-        buttonRect.x + (buttonRect.width - renderer.getTextWidth(UI_10_FONT_ID, label, EpdFontFamily::BOLD)) / 2;
-    const int labelY = buttonRect.y + (buttonRect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-    renderer.drawText(UI_10_FONT_ID, labelX, labelY, label, true, EpdFontFamily::BOLD);
-    if (hasClippingRequest_) {
-      const Rect clippingRect{modalX_, modalY_ + modalHeight_ - kDictionarySwitchTouchHeight, modalWidth_,
-                              kDictionarySwitchTouchHeight};
-      renderer.drawLine(clippingRect.x, clippingRect.y, clippingRect.x + clippingRect.width, clippingRect.y, true);
-      const char* clippingLabel = tr(STR_SAVE_CLIPPING);
-      const int clippingLabelX =
-          clippingRect.x +
-          (clippingRect.width - renderer.getTextWidth(UI_10_FONT_ID, clippingLabel, EpdFontFamily::BOLD)) / 2;
-      const int clippingLabelY = clippingRect.y + (clippingRect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-      renderer.drawText(UI_10_FONT_ID, clippingLabelX, clippingLabelY, clippingLabel, true, EpdFontFamily::BOLD);
-    }
-  }
-#endif
 
   // Word-select mode: overlay highlighted word(s) and prime snapshot for next frame.
   // The -1 prevWordIdx literal is load-bearing: renderHighlightDifferential uses

@@ -57,39 +57,12 @@ constexpr unsigned long LONG_PRESS_MS = 1000;
 // device. U+2022 bullet: guaranteed by the built-in fonts' default glyph intervals.
 constexpr char ON_DEVICE_MARKER[] = "\xE2\x80\xA2";
 
-// A server book list's header controls on touch devices: the Library's, minus its refresh
-// and search. Sort, whose arrow shows the direction, then filter, right-aligned clear of
-// the battery. A template, so a button-only build, whose call site is dead, never emits it.
-template <typename Screen>
-void addListHeaderControls(Screen& screen, const GfxRenderer& renderer, const bool descending) {
-  using BookOrbitCatalogScreens::HEADER_CONTROL_GAP;
-  using BookOrbitCatalogScreens::HEADER_CONTROL_SIZE;
-  int bounds[4]{};
-  renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
-  const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
-  const int right = renderer.getScreenWidth() - bounds[1] - TouchHeaderBackButton::controlRightInset();
-  const auto y = static_cast<int16_t>(header.y + header.height - HEADER_CONTROL_SIZE);
-  fui::ButtonProps control;
-  control.action = ACTION_CONTROL;
-  control.inputMask = fui::InputTouch;
-  control.styles = fui::plainStyles();
-  control.icon = fui::bitmapFromIcon(descending ? icon_arrow_down_wide_narrow_32 : icon_arrow_up_narrow_wide_32);
-  control.value = HEADER_CONTROL_SORT;
-  screen.button(control, fui::Rect{static_cast<int16_t>(right - 2 * HEADER_CONTROL_SIZE - HEADER_CONTROL_GAP), y,
-                                   HEADER_CONTROL_SIZE, HEADER_CONTROL_SIZE});
-  control.icon = fui::bitmapFromIcon(icon_list_filter_32);
-  control.value = HEADER_CONTROL_FILTER;
-  screen.button(control, fui::Rect{static_cast<int16_t>(right - HEADER_CONTROL_SIZE), y, HEADER_CONTROL_SIZE,
-                                   HEADER_CONTROL_SIZE});
-}
 }  // namespace
 
 BookOrbitCatalogBrowserActivity::BookOrbitCatalogBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                                                 const bool networkBoot, const bool resumeDownload,
-                                                                 BookOrbitCatalogLink link)
+                                                                 const bool networkBoot, BookOrbitCatalogLink link)
     : Activity("BookOrbitCatalogBrowser", renderer, mappedInput),
-      networkBoot(networkBoot || resumeDownload),
-      resumeDownload(resumeDownload),
+      networkBoot(networkBoot),
       entryLink(std::move(link)),
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
@@ -107,8 +80,6 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   visibleRows = 1;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &BookOrbitCatalogBrowserActivity::onRowEvent, this);
-  if (mappedInput.hasTouchHardware()) app.on(ACTION_CONTROL, &BookOrbitCatalogBrowserActivity::onControlEvent, this);
   app.setScreen(&BookOrbitCatalogBrowserActivity::listScreen, this);
 
   selectorIndex = 0;
@@ -119,19 +90,11 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   longPressFired = false;
   errorMessage.clear();
   statusMessage = tr(STR_CHECKING_WIFI);
-  pendingDownload = PendingDownload{};
 
-  // A download boot comes back to the listing it left, whose pages are still in the
-  // list cache; any other entry starts a fresh catalog session.
-  BookOrbitDownloadResume resume;
-  if (resumeDownload && BookOrbitCatalogListCache::takeDownloadResume(resume)) {
-    restoreFromResume(resume);
-  } else {
-    BookOrbitCatalogListCache::clear();
-    // A BOOKORBIT_CATALOG boot the BookOrbit Home asked for brings its link on the SD card.
-    if (networkBoot && entryLink.bookId == 0 && entryLink.sectionId.empty()) {
-      BookOrbitCatalogListCache::takeEntryLink(entryLink);
-    }
+  BookOrbitCatalogListCache::clear();
+  // A BOOKORBIT_CATALOG boot the BookOrbit Home asked for brings its link on the SD card.
+  if (networkBoot && entryLink.bookId == 0 && entryLink.sectionId.empty()) {
+    BookOrbitCatalogListCache::takeEntryLink(entryLink);
   }
 
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -147,10 +110,8 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
 }
 
 void BookOrbitCatalogBrowserActivity::onExit() {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   // The restart below would drop the downloads under way.
   BookOrbitBackgroundDownloads::finish(renderer, mappedInput);
-#endif
   Activity::onExit();
   listOptions.reset();
   window.rows().clear();
@@ -162,26 +123,6 @@ void BookOrbitCatalogBrowserActivity::onExit() {
   } else if (networkBoot) {
     silentRestart();
   }
-}
-
-// The listing a download boot comes back to, and the download it runs once Wi-Fi is up.
-void BookOrbitCatalogBrowserActivity::restoreFromResume(BookOrbitDownloadResume& resume) {
-  navLevel = NavLevel::Books;
-  bookList.query = std::move(resume.listQuery);
-  bookList.defaultReadStatus = std::move(resume.listDefaultReadStatus);
-  bookList.title = std::move(resume.listTitle);
-  bookList.page = resume.listPage;
-  bookList.fromFacet = resume.booksFromFacet;
-  selectorIndex = resume.selectorIndex;
-  topIndex = resume.topIndex;
-  facetList.sectionId = std::move(resume.facetSectionId);
-  facetList.title = std::move(resume.facetTitle);
-  facetList.page = resume.facetPage;
-  facetList.selectorIndex = resume.facetSelectorIndex;
-  facetList.topIndex = resume.facetTopIndex;
-  downloadFromHome = resume.fromHome;
-  pendingDownload = {resume.bookId, resume.fileId, std::move(resume.title), std::move(resume.path),
-                     std::move(resume.fileVariant)};
 }
 
 void BookOrbitCatalogBrowserActivity::checkAndConnectWifi() {
@@ -199,10 +140,6 @@ void BookOrbitCatalogBrowserActivity::launchWifiSelection() {
 }
 
 void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connected) {
-  if (pendingDownload.fileId != 0) {
-    runPendingDownload(connected);
-    return;
-  }
   if (!connected) {
     leaveCatalog();
     return;
@@ -306,9 +243,7 @@ void BookOrbitCatalogBrowserActivity::leaveCatalog() {
 }
 
 void BookOrbitCatalogBrowserActivity::openLocalBook(const std::string& path) {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   BookOrbitBackgroundDownloads::finish(renderer, mappedInput);  // the restart skips onExit()
-#endif
   // Pushing the reader here would never survive: onExit() reboots while the
   // radio is still up, so the reader is torn down before onEnter() records
   // the book. Persist the path and let the reboot land on it instead.
@@ -334,9 +269,7 @@ void BookOrbitCatalogBrowserActivity::showFetchError() {
 }
 
 bool BookOrbitCatalogBrowserActivity::preventAutoSleep() {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   if (BookOrbitBackgroundDownloads::pending() > 0) return true;
-#endif
   switch (state) {
     case BrowserState::CHECK_WIFI:
     case BrowserState::WIFI_SELECTION:
@@ -715,9 +648,7 @@ void BookOrbitCatalogBrowserActivity::loop() {
 
   // The compact header carries a back button on touch devices. It sits above the
   // app's content margin, so no list row can claim the same tap.
-  const bool backRequested =
-      mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-      TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::compactHeaderRect(renderer));
+  const bool backRequested = mappedInput.wasReleased(MappedInputManager::Button::Back);
 
   switch (state) {
     case BrowserState::ERROR:
@@ -778,21 +709,9 @@ void BookOrbitCatalogBrowserActivity::handleBrowsingInput(const bool backRequest
     return;
   }
 
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent or onControlEvent
-      if (state != BrowserState::BROWSING) return;
-    }
-  }
-
   // A server book list on a button-only device takes the Library's layout: Left sorts,
   // Right filters, and Up and Down alone move through the rows.
-  const bool listButtons = listOptionsAvailable() && !mappedInput.hasTouchHardware();
+  const bool listButtons = listOptionsAvailable();
   if (listButtons) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
       showListOptions(ListOption::Sort);
@@ -824,11 +743,6 @@ void BookOrbitCatalogBrowserActivity::moveThroughRows(const bool listButtons) {
   // pages a move loads or drops leave the screen-page boundaries where they were.
   const int pageItems = visibleRows;
 
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    swipeRows(/*forward=*/swipe == MappedInputManager::SwipeDir::Up);
-    return;
-  }
   buttonNavigator.onRelease(nextButtons, [this, pageItems] { selectNext(pageItems); });
   buttonNavigator.onRelease(previousButtons, [this] { selectPrevious(); });
   buttonNavigator.onContinuous(nextButtons, [this, pageItems] { pageForward(pageItems); });
@@ -886,25 +800,6 @@ void BookOrbitCatalogBrowserActivity::pageBackward(const int pageItems) {
   if (!reachSelection()) return holdPosition();
   followSelection();
   requestUpdate();
-}
-
-// Swipes move the viewport and leave the selection where it is. Reaching the end of
-// what is loaded pulls the next page in, so a finger can walk a long listing the way
-// the buttons already do.
-void BookOrbitCatalogBrowserActivity::swipeRows(const bool forward) {
-  if (forward) {
-    const int wantedCount = topIndex + 2 * visibleRows;
-    while (window.end() < wantedCount && hasMorePages()) {
-      if (!appendNextPageForCurrentList()) break;
-    }
-  }
-  // A screen with section headings holds fewer rows: the next one starts where it ended.
-  const int rowsOnScreen = screenRows();
-  const int delta = forward ? rowsOnScreen : -rowsOnScreen;
-  const int previousTop = topIndex;
-  topIndex = scrollListBy(topIndex, delta, visibleRows, window.end());
-  if (!revealRow(topIndex)) topIndex = window.start();
-  if (topIndex != previousTop) requestUpdate();
 }
 
 void BookOrbitCatalogBrowserActivity::holdPosition() {
@@ -1129,9 +1024,8 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   // the copy they had, and a new book never sits half-written under its own name.
   const std::string finalPath =
       replacePath.empty() ? BookOrbitCatalogDownload::destination(detail, epubFile) : replacePath;
-  // A copy already at that path opens instead of downloading again (on the X3/X4, a
-  // restart too), and the index records it for the next listings. A different size
-  // downloads, and the update replaces it.
+  // A copy already at that path opens instead of downloading again, and the index records it for the next listings. A
+  // different size downloads, and the update replaces it.
   if (openExisting && BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
     LOG_INF("BookOrbit", "Book %lld is already at %s, opening it", static_cast<long long>(bookId), finalPath.c_str());
     BookOrbitDownloadIndex::record(bookId, finalPath);
@@ -1145,12 +1039,10 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
     return;
   }
 
-  if (restartForDownload(bookId, epubFile, title, finalPath)) return;
   transferBook(bookId, epubFile.id, epubFile.downloadVariant, finalPath);
 }
 
 bool BookOrbitCatalogBrowserActivity::queueInBackground(const int64_t bookId, const std::string& title) {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   switch (BookOrbitBackgroundDownloads::enqueue(bookId, title.c_str())) {
     case BookOrbitBackgroundDownloads::Enqueued::Added:
     case BookOrbitBackgroundDownloads::Enqueued::AlreadyQueued:
@@ -1169,15 +1061,9 @@ bool BookOrbitCatalogBrowserActivity::queueInBackground(const int64_t bookId, co
       return false;  // the download screen instead
   }
   return false;
-#else
-  (void)bookId;
-  (void)title;
-  return false;
-#endif
 }
 
 void BookOrbitCatalogBrowserActivity::followBackgroundDownloads() {
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   const uint32_t changes = BookOrbitBackgroundDownloads::changeCount();
   if (changes == backgroundChanges) return;
   backgroundChanges = changes;
@@ -1190,74 +1076,6 @@ void BookOrbitCatalogBrowserActivity::followBackgroundDownloads() {
     entry.path = path;
   }
   requestUpdate();
-#endif
-}
-
-bool BookOrbitCatalogBrowserActivity::restartForDownload(const int64_t bookId, const BookOrbitCatalogFile& file,
-                                                         const std::string& title, const std::string& path) {
-#if FREEINK_MCU_C3
-  // A BookOrbit Home shelf opens the catalog's network boot straight onto its book, and
-  // that session ends on Home without browsing. Only the book's details were fetched, so
-  // the heap is still the clean one a download boot gives: a second restart would only
-  // add a second Wi-Fi connection.
-  if (networkBoot && downloadFromHome) {
-    LOG_INF("BookOrbit", "Downloading book %lld in the catalog's network boot, without restarting",
-            static_cast<long long>(bookId));
-    return false;
-  }
-  BookOrbitDownloadResume resume;
-  resume.bookId = bookId;
-  resume.fileId = file.id;
-  resume.fileVariant = file.downloadVariant;
-  resume.title = title;
-  resume.path = path;
-  resume.listQuery = bookList.query;
-  resume.listDefaultReadStatus = bookList.defaultReadStatus;
-  resume.listTitle = bookList.title;
-  resume.listPage = bookList.page;
-  resume.booksFromFacet = bookList.fromFacet;
-  resume.selectorIndex = selectorIndex;
-  resume.topIndex = topIndex;
-  resume.facetSectionId = facetList.sectionId;
-  resume.facetTitle = facetList.title;
-  resume.facetPage = facetList.page;
-  resume.facetSelectorIndex = facetList.selectorIndex;
-  resume.facetTopIndex = facetList.topIndex;
-  resume.fromHome = downloadFromHome;
-  if (!BookOrbitCatalogListCache::saveDownloadResume(resume)) {
-    LOG_ERR("BookOrbit", "Cannot save the download for its restart; downloading in place");
-    return false;
-  }
-  LOG_INF("BookOrbit", "Restarting into the download of book %lld (row %d, top %d, page %d)",
-          static_cast<long long>(bookId), selectorIndex, topIndex, bookList.page);
-  silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_DOWNLOAD);
-  // Only returns when deep sleep is already under way, which ends this session anyway.
-  BookOrbitCatalogListCache::discardDownloadResume();
-  return true;
-#else
-  (void)bookId;
-  (void)file;
-  (void)title;
-  (void)path;
-  return false;
-#endif
-}
-
-void BookOrbitCatalogBrowserActivity::runPendingDownload(const bool wifiConnected) {
-  const PendingDownload job = std::move(pendingDownload);
-  pendingDownload = PendingDownload{};
-  if (!wifiConnected) {
-    // Backing out of Wi-Fi cancels the download: back to where it was started.
-    if (downloadFromHome) {
-      leaveCatalog();
-      return;
-    }
-    restoreBookListAfterDownload();
-    requestUpdate();
-    return;
-  }
-  showDownloadScreen(job.title);
-  transferBook(job.bookId, job.fileId, job.variant, job.path);
 }
 
 void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const int64_t fileId,
@@ -1319,10 +1137,6 @@ void BookOrbitCatalogBrowserActivity::reportProgress(const size_t downloaded, co
 bool BookOrbitCatalogBrowserActivity::cancelRequested() {
   mappedInput.update();
   bool cancel = false;
-  if (mappedInput.wasHomeGesture()) {
-    goHomeAfterCancel = true;
-    cancel = true;
-  }
   if (mappedInput.isPressed(MappedInputManager::Button::Back) ||
       mappedInput.wasPressed(MappedInputManager::Button::Back) ||
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -1332,30 +1146,6 @@ bool BookOrbitCatalogBrowserActivity::cancelRequested() {
 }
 
 // --- Rendering --------------------------------------------------------------------
-
-void BookOrbitCatalogBrowserActivity::onControlEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<BookOrbitCatalogBrowserActivity*>(user);
-  self->app.clearTapFlash();
-  if (!self->listOptionsAvailable()) return;
-  self->showListOptions(event.value == HEADER_CONTROL_FILTER ? ListOption::Filter : ListOption::Sort);
-}
-
-void BookOrbitCatalogBrowserActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<BookOrbitCatalogBrowserActivity*>(user);
-  // The list was given the rows in memory, so its action values index them.
-  const int row = self->window.start() + event.value;
-  const Entry* entry = self->window.at(row);
-  if (!entry) return;
-  self->selectorIndex = row;
-  // Activation loads a new listing or starts a download; a lingering flash
-  // would gray an unrelated row of whatever comes next.
-  self->app.clearTapFlash();
-  if (event.longPress && entry->type == EntryType::BOOK) {
-    self->showBookActionMenu(/*ignoreInitialConfirmRelease=*/false);
-    return;
-  }
-  self->activateSelected();
-}
 
 void BookOrbitCatalogBrowserActivity::listScreen(UiApp::ScreenType& screen, void* user) {
   static_cast<BookOrbitCatalogBrowserActivity*>(user)->buildListScreen(screen);
@@ -1368,9 +1158,6 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   screen.setContentMargin(fui::Insets{static_cast<int16_t>(CompactHeader::contentTop(metrics)), 0,
                                       static_cast<int16_t>(metrics.buttonHintsHeight), 0});
 
-  if (mappedInput.hasTouchHardware() && listOptionsAvailable()) {
-    addListHeaderControls(screen, renderer, BookOrbitCatalogListOptions::sortsDescending(bookList.query));
-  }
   // A filter that matches nothing leaves the header controls to undo it; render() says
   // the listing is empty.
   if (window.empty()) return;
@@ -1381,11 +1168,9 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   // rows in memory, so its indices are those rows' own (row - window.start()).
   std::vector<fui::ListItem> items;
   items.reserve(rows.size());
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
   // A queued book's row says how far its download is. Pointers into this, for this frame.
   char queueValues[BookOrbitBackgroundDownloads::MAX_QUEUED][8];
   int queueValueCount = 0;
-#endif
   for (size_t i = 0; i < rows.size(); i++) {
     const auto& entry = rows[i];
     fui::ListItem item;
@@ -1394,7 +1179,6 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
     // indistinguishable.
     if (!entry.subtitle.empty()) item.subtitle = entry.subtitle.c_str();
     if (entry.onDevice) item.value = ON_DEVICE_MARKER;
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
     if (!entry.onDevice && entry.type == EntryType::BOOK &&
         queueValueCount < BookOrbitBackgroundDownloads::MAX_QUEUED) {
       const auto status = BookOrbitBackgroundDownloads::status(entry.bookId);
@@ -1414,7 +1198,6 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
         queueValueCount++;
       }
     }
-#endif
     if (sections) item.sectionHeading = window.heading(i);
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);
@@ -1526,7 +1309,6 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   const Entry* selected = window.at(selectorIndex);
   const bool onRemoteBook = selected && selected->type == EntryType::BOOK && !selected->onDevice;
   const char* confirmLabel = !selected ? "" : onRemoteBook ? tr(STR_DOWNLOAD) : tr(STR_OPEN);
-  BookOrbitCatalogScreens::drawListHints(renderer, mappedInput, confirmLabel,
-                                         listOptionsShown && !mappedInput.hasTouchHardware());
+  BookOrbitCatalogScreens::drawListHints(renderer, mappedInput, confirmLabel, listOptionsShown);
   renderer.displayBuffer();
 }

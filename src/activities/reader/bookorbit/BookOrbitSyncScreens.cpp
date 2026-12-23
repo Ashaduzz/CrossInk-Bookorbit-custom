@@ -102,26 +102,15 @@ void drawProgressCard(const GfxRenderer& renderer, const Rect& card, const Progr
 }
 }  // namespace
 
-TouchActionButtons::Layout resultActionLayout(const Rect& screen, const ThemeMetrics& metrics, const bool hasTouch) {
+TouchActionButtons::Layout resultActionLayout(const Rect& screen, const ThemeMetrics& metrics) {
   constexpr uint8_t buttonCount = 2;
-  const int buttonHeight = hasTouch ? TouchActionButtons::kDefaultHeight : RESULT_NON_TOUCH_ACTION_HEIGHT;
-  const int buttonGap = hasTouch ? TouchActionButtons::kDefaultGap : RESULT_NON_TOUCH_ACTION_GAP;
-  // Touch devices spend the button-hint band on content: nothing reads it there.
-  const int reservedBottom = hasTouch ? metrics.verticalSpacing : metrics.buttonHintsHeight + metrics.verticalSpacing;
+  constexpr int buttonHeight = RESULT_NON_TOUCH_ACTION_HEIGHT;
+  constexpr int buttonGap = RESULT_NON_TOUCH_ACTION_GAP;
+  const int reservedBottom = metrics.buttonHintsHeight + metrics.verticalSpacing;
   const int totalHeight = buttonHeight * buttonCount + buttonGap * (buttonCount - 1);
   const Rect container{screen.x + metrics.contentSidePadding, screen.y + screen.height - reservedBottom - totalHeight,
                        std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
   return TouchActionButtons::vertical(container, buttonCount, buttonHeight, buttonGap);
-}
-
-TouchActionButtons::Layout noRemoteProgressActionLayout(const Rect& screen, const ThemeMetrics& metrics) {
-  constexpr uint8_t buttonCount = 2;
-  constexpr int totalHeight =
-      TouchActionButtons::kDefaultHeight * buttonCount + TouchActionButtons::kDefaultGap * (buttonCount - 1);
-  const Rect container{screen.x + metrics.contentSidePadding,
-                       screen.y + screen.height - metrics.verticalSpacing - totalHeight,
-                       std::max(1, screen.width - metrics.contentSidePadding * 2), totalHeight};
-  return TouchActionButtons::vertical(container, buttonCount);
 }
 
 void drawStatus(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, const int top,
@@ -150,7 +139,7 @@ void drawStatus(const GfxRenderer& renderer, const Rect& screen, const ThemeMetr
 }
 
 void drawResult(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, const int top,
-                const ProgressCard& remote, const ProgressCard& local, const int selectedOption, const bool hasTouch) {
+                const ProgressCard& remote, const ProgressCard& local, const int selectedOption) {
   renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_PROGRESS_FOUND), true, EpdFontFamily::BOLD);
 
   const long remoteTenths = displayedTenths(remote.percentage);
@@ -175,13 +164,12 @@ void drawResult(const GfxRenderer& renderer, const Rect& screen, const ThemeMetr
                      localAhead);
   }
 
-  const auto actions = resultActionLayout(screen, metrics, hasTouch);
+  const auto actions = resultActionLayout(screen, metrics);
   const char* actionLabels[] = {tr(STR_APPLY_REMOTE), tr(STR_UPLOAD_LOCAL)};
   TouchActionButtons::draw(renderer, actions, actionLabels, selectedOption, selectedOption, UI_10_FONT_ID);
 }
 
-void drawUpdateOffer(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, const int top,
-                     const bool withButtons) {
+void drawUpdateOffer(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, const int top) {
   UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, top, tr(STR_BOOKORBIT_COPY_OUTDATED), true,
                             EpdFontFamily::BOLD);
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
@@ -190,11 +178,6 @@ void drawUpdateOffer(const GfxRenderer& renderer, const Rect& screen, const Them
                                                screen.width - metrics.contentSidePadding * 2, 3)) {
     lineY += lineHeight + metrics.verticalSpacing;
     UITheme::drawCenteredText(renderer, screen, UI_10_FONT_ID, lineY, line.c_str());
-  }
-  if (withButtons) {
-    const auto actions = noRemoteProgressActionLayout(screen, metrics);
-    const char* actionLabels[] = {tr(STR_UPDATE), tr(STR_NOT_NOW)};
-    TouchActionButtons::draw(renderer, actions, actionLabels, 0, -1, UI_10_FONT_ID);
   }
 }
 

@@ -22,7 +22,6 @@ bool GlobalReadingStats::loadForUpload(GlobalReadingStats& out) {
   return true;
 }
 GlobalReadingStats GlobalReadingStats::load() { return savedGlobal; }
-uint32_t GlobalReadingStats::localResetRevision() { return 0; }
 
 TEST(ReadingStreak, AnchoredCalendarAllowsTodayToBeUnreadAndExpiresAfterAGap) {
   std::array<uint8_t, READING_HISTORY_BYTES> bits{};

@@ -134,7 +134,6 @@ TEST_F(StatsStorageTest, DatedBackupHasAChecksumAndRecoversTheOriginalCounterIde
   EXPECT_EQ(GlobalReadingStats::load().totalReadingSeconds, 97000u);
   EXPECT_EQ(GlobalReadingStats::load().counterId.bytes, history.counterId.bytes);
   EXPECT_EQ(Storage.files.at(path + ".damaged.0")->bytes, damaged);
-  EXPECT_EQ(GlobalReadingStats::localResetRevision(), 1u);
 }
 
 TEST_F(StatsStorageTest, InterruptedBackupUpdatesRetainThePreviousCompleteSnapshot) {

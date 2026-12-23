@@ -738,8 +738,6 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
 #ifdef ESP_ERR_HTTP_EAGAIN
       lastReadMs = millis();
 #endif
-      if (sink.total > 0 && sink.total <= PROGRESS_UPDATE_BYTES) {
-      }
       progressNotifier.notify(sink.downloaded, false);
       if (sink.total > 0 && sink.downloaded >= sink.total) break;
       delay(0);
@@ -786,30 +784,6 @@ HttpDownloader::DownloadError runGet(const std::string& url, const std::string& 
 }  // namespace
 
 int HttpDownloader::lastHttpStatus = 0;
-
-bool HttpDownloader::fetchUrl(const std::string& url, Stream& outContent, const std::string& username,
-                              const std::string& password) {
-  return fetchUrl(
-      url, [&outContent](const uint8_t* data, size_t len) { return outContent.write(data, len) == len; }, username,
-      password);
-}
-
-bool HttpDownloader::fetchUrl(const std::string& url, std::string& outContent, const std::string& username,
-                              const std::string& password) {
-  outContent.clear();
-  return fetchUrl(
-      url,
-      [&outContent](const uint8_t* data, size_t len) {
-        outContent.append(reinterpret_cast<const char*>(data), len);
-        return true;
-      },
-      username, password);
-}
-
-bool HttpDownloader::fetchUrl(const std::string& url, const DataCallback& onData, const std::string& username,
-                              const std::string& password) {
-  return streamUrl(url, onData, nullptr, username, password) == OK;
-}
 
 HttpDownloader::DownloadError HttpDownloader::streamUrl(const std::string& url, const DataCallback& onData,
                                                         ProgressCallback progress, const std::string& username,

@@ -1,12 +1,11 @@
 """
 PlatformIO pre: script: compile the reader's hot code for speed.
 
-The Arduino core compiles everything with -Os. Environments that list this
-script build the files below with -O2 instead: text drawing, fonts, the display
+The Arduino core compiles everything with -Os. This script builds the files
+below with -O2 instead: text drawing, fonts, the display
 driver, page layout, and decompression. The rest stays at -Os, so the firmware
 keeps room in its app partition: this list costs about 160 KB, so add to it only
-code that runs for every letter, pixel, or byte. The C3 build has no room to spare
-and does not use this script.
+code that runs for every letter, pixel, or byte.
 """
 
 import os

@@ -2,11 +2,13 @@
 
 // Read side of the CLX1 index.
 //
-// Holds one open file handle. Browsers can opt into a bounded single-row cache;
-// nothing proportional to the library stays resident. The fixed record stride
+// Holds one open file handle. Browsers can opt into a bounded single-row cache. With PSRAM
+// the file is copied there once it is read often; without it, nothing proportional to the
+// library stays resident. The fixed record stride
 // locates record k at recordStart + 128k without a resident offset table.
 
 #include <HalStorage.h>
+#include <Memory.h>
 
 #include <cstdint>
 #include <memory>
@@ -115,6 +117,7 @@ class LibraryIndexFile {
  private:
   bool openImpl(const char* path, bool acceptStaleFold);
   bool readAt(uint32_t offset, void* dst, size_t len);
+  bool copyToMemory();
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);
 
   // Optional browser scratch: one record and at most one serialized row, never
@@ -136,6 +139,11 @@ class LibraryIndexFile {
   const bool cacheDisplayRow;
   bool cacheAllocationAttempted = false;
   std::unique_ptr<DisplayRowCache> displayRowCache;
+  // The whole index in PSRAM once it is read often enough to pay for the copy.
+  static constexpr uint32_t MEMORY_COPY_AFTER_READS = 32;
+  static constexpr size_t MEMORY_COPY_MAX_BYTES = 1024 * 1024;
+  HeapByteBuffer memoryCopy;
+  uint32_t cardReads = 0;
   HalFile file;
   ClixHeader head{};
   bool opened = false;

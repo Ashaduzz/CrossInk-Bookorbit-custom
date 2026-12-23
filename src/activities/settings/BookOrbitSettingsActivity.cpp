@@ -33,7 +33,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int MENU_ITEMS = 10 + (CROSSINK_APP_SLEEP_SYNC_REPEAT ? 2 : 0);
+constexpr int MENU_ITEMS = 10 + (2);
 // The folder row reuses the OPDS strings: "Download Folder" and "SD Root" are
 // generic and already translated in every language file.
 const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
@@ -45,18 +45,14 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
                                      StrId::STR_SYNC_BEHAVIOR,
                                      StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
                                      StrId::STR_BOOKORBIT_AUTO_DOWNLOAD,
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
                                      StrId::STR_BOOKORBIT_SLEEP_SYNC_REPEAT,
                                      StrId::STR_BOOKORBIT_LAST_SLEEP_SYNC,
-#endif
                                      StrId::STR_HOME};
 constexpr int AUTO_DOWNLOAD_ROW = 8;
 // Sync While Asleep sits under Download Missing Books where the board has it; -1 elsewhere.
-constexpr int SLEEP_SYNC_REPEAT_ROW = CROSSINK_APP_SLEEP_SYNC_REPEAT ? 9 : -1;
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
+constexpr int SLEEP_SYNC_REPEAT_ROW = 9;
 // Shows how the last sleep sync went; selecting it does nothing.
 constexpr int LAST_SLEEP_SYNC_ROW = 10;
-#endif
 constexpr int HOME_ROW = MENU_ITEMS - 1;
 // The Home page: the refresh of the lists Customize picks shelves from.
 constexpr int HOME_ITEMS = 1;
@@ -76,7 +72,6 @@ std::string normalizeDownloadFolder(std::string folder) {
   return folder;
 }
 
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
 // "22:41, Done" for a sync of today, "Dec 21, No Wi-Fi" for an older one.
 std::string lastSleepSyncText() {
   const LastSleepSync::Report report = LastSleepSync::read();
@@ -114,7 +109,6 @@ std::string lastSleepSyncText() {
   }
   return std::string(when) + ", " + outcome;
 }
-#endif
 }  // namespace
 
 BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -127,16 +121,6 @@ BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, Mapp
 
 int BookOrbitSettingsActivity::rowCount() const { return page == Page::Home ? HOME_ITEMS : MENU_ITEMS; }
 
-void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<BookOrbitSettingsActivity*>(user);
-  if (event.value < 0 || event.value >= self->rowCount()) return;
-  self->selectedIndex = static_cast<size_t>(event.value);
-  // Activation opens a keyboard/sub-activity or repaints a new value; a
-  // lingering flash would gray an unrelated row.
-  self->app.clearTapFlash();
-  self->handleSelection();
-}
-
 void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
 
@@ -145,15 +129,12 @@ void BookOrbitSettingsActivity::onEnter() {
   visibleRows = 1;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &BookOrbitSettingsActivity::onRowEvent, this);
   app.setScreen(&BookOrbitSettingsActivity::listScreen, this);
   // The network boot counts the lists once its refresh is over: its TLS session comes first.
   if (page == Page::Home && !networkBoot) {
     hasShelfOptions = BookOrbitHomeStore::countShelfOptions(optionCollections, optionScopes);
   }
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
   if (page == Page::Main) lastSleepSync = lastSleepSyncText();
-#endif
   if (networkBoot) {
     fetching = true;
     startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
@@ -181,8 +162,7 @@ void BookOrbitSettingsActivity::loop() {
     fetchFailed = false;
     requestUpdate();
   }
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     if (page == Page::Home) {
       leaveHome();
     } else {
@@ -194,17 +174,6 @@ void BookOrbitSettingsActivity::loop() {
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     handleSelection();
     return;
-  }
-
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
   }
 
   const int count = rowCount();
@@ -400,10 +369,8 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
         snprintf(every, sizeof(every), tr(STR_EVERY_HOURS_FORMAT), static_cast<unsigned>(hours));
         values[i] = every;
       }
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
     } else if (i == LAST_SLEEP_SYNC_ROW) {
       values[i] = lastSleepSync;
-#endif
     } else if (i == HOME_ROW) {
       // A page of its own: no value.
     } else {
@@ -443,11 +410,7 @@ void BookOrbitSettingsActivity::render(RenderLock&&) {
   // indicator; the rest of the screen renders through the app.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   const char* title = page == Page::Home ? tr(STR_HOME) : tr(STR_BOOKORBIT_SYNC);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
-  } else {
-    GUI.drawHeader(renderer, header, title);
-  }
+  GUI.drawHeader(renderer, header, title);
 
   uiReady = false;
   app.render();

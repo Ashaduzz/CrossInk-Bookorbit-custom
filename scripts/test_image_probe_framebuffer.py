@@ -47,7 +47,7 @@ class GfxRenderer {
   uint32_t frameBufferLoans = 0;
   uint32_t frameBufferLoanCount() const { return frameBufferLoans; }
   bool hasFrameBuffer() const { return frameBuffer != nullptr; }
-  void clearScreen(int) { frameBuffer[0] = 0xff; }
+  void clearScreen(int = 0xFF) { frameBuffer[0] = 0xff; }
   void displayBuffer() {}
 
   void releaseFrameBufferForBuild();
@@ -165,7 +165,7 @@ struct EpubReaderActivity : Activity {
     ++handoffs; dictionaryReusesPage = child->reuse;
   }
   SNAPSHOT_METHOD
-  void openWordSelect(bool, int, int, bool);
+  void openWordSelect(bool);
   void onInputLockChanged(bool);
   void restoreStalePageBufferForInputLock();
   void requestUpdate() { ++updates; }
@@ -204,7 +204,7 @@ int main() {
   assert(reader.updates == 1 && reader.pageBufferStale);
   assert(reader.canSnapshotForSleepOverlay());  // Preserve global screenshot dispatch to the reader.
   assert(reader.renderer.frameBuffer[0] == 0x99);  // Error frame, never a white base.
-  reader.openWordSelect(true, 0, 0, false);
+  reader.openWordSelect(true);
   assert(reader.handoffs == 1 && !reader.dictionaryReusesPage);
   activityManager.active = false;
   reader.onInputLockChanged(true);
@@ -212,7 +212,7 @@ int main() {
   activityManager.active = true;
   reader.onInputLockChanged(true);
   assert(reader.syncRenders == 1 && !reader.pageBufferStale);
-  reader.openWordSelect(true, 0, 0, false);
+  reader.openWordSelect(true);
   assert(reader.handoffs == 2 && reader.dictionaryReusesPage);
   for (bool rejected : {false, true}) {
     reader.pageBufferStale = true;

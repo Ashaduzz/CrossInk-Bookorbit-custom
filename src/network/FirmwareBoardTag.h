@@ -5,9 +5,8 @@
 
 // Board-identity tag embedded in every CrossInk image, plus a streaming
 // scanner the firmware update paths use to reject an image built for a
-// different board before it can boot and drive another device's pins. Sticky
-// and X4 Pro both use ESP32-S3, so the ESP image chip ID cannot distinguish
-// them.
+// different board before it can boot and drive another device's pins. Other
+// readers use the ESP32-S3 too, so the ESP image chip ID cannot distinguish them.
 //
 // The tag is "CROSSPOINT-BOARD-V1:<board>;" stored once in .rodata. Keep the
 // established marker for compatibility with the upstream scanner. Images

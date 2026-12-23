@@ -24,7 +24,6 @@ class UiListActivity : public Activity, protected UiAppHost<24, 6> {
  protected:
   using Host = UiAppHost<24, 6>;
   using UiScreen = Host::Screen;
-  bool routeTouch(const MappedInputManager& input);
   // Base-owned row action; subclass-registered actions start at ACTION_USER.
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_USER = 2;
@@ -41,15 +40,10 @@ class UiListActivity : public Activity, protected UiAppHost<24, 6> {
   // leave this screen should call app.clearTapFlash() so a lingering flash
   // can't gray an unrelated element on the next render.
   virtual void activateIndex(int index) = 0;
-  // Touch long-press on a row whose input flags include InputLongPress.
-  virtual void onRowLongPress(int index) {}
   // The selection/viewport state the loop, sync, and row dispatch operate on.
   // Default is the single `nav` member; UiTabListActivity redirects it to the
   // active tab's per-tab state.
   virtual freeink::ui::ListNav& activeNav() { return nav; }
-  // Bounds-checked ACTION_ROW dispatch. Default: selection follows the tapped
-  // row, then long-press/activate. UiTabListActivity remaps row -> ring.
-  virtual void onRowAction(const freeink::ui::ActionEvent& event);
   // The button-navigation tail of loop(): press steps the selection, hold
   // jumps by page. UiTabListActivity replaces it with the ring walk.
   virtual void navigateButtons();
@@ -85,8 +79,4 @@ class UiListActivity : public Activity, protected UiAppHost<24, 6> {
 
  private:
   static void screenTrampoline(UiScreen& screen, void* user);
-  static void rowActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
-  // Named apart from UiAppHost::routeTouch so the host overload stays visible
-  // (not name-hidden) to subclasses with extra touch surfaces.
-  bool routeListTouch();
 };

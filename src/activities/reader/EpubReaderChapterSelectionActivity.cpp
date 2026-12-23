@@ -41,7 +41,6 @@ void EpubReaderChapterSelectionActivity::onEnter() {
   }
   ignoreInitialUpRelease = mappedInput.isPhysicalPressed(MappedInputManager::Button::Up);
   ignoreInitialDownRelease = mappedInput.isPhysicalPressed(MappedInputManager::Button::Down);
-  mappedInput.setReaderTouchscreenOverride(true);
 
   // epub is a required collaborator: the caller dereferences it before constructing
   // this activity, and loop()/render() use it unguarded on every frame.
@@ -52,15 +51,11 @@ void EpubReaderChapterSelectionActivity::onEnter() {
   initialViewportPending = true;
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &EpubReaderChapterSelectionActivity::onRowEvent, this);
   app.setScreen(&EpubReaderChapterSelectionActivity::chapterScreen, this);
   requestUpdate();
 }
 
-void EpubReaderChapterSelectionActivity::onExit() {
-  mappedInput.setReaderTouchscreenOverride(false);
-  Activity::onExit();
-}
+void EpubReaderChapterSelectionActivity::onExit() { Activity::onExit(); }
 
 void EpubReaderChapterSelectionActivity::selectChapter() {
   const auto tocItem = epub->getTocItem(selectorIndex);
@@ -74,14 +69,6 @@ void EpubReaderChapterSelectionActivity::selectChapter() {
   finish();
 }
 
-void EpubReaderChapterSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<EpubReaderChapterSelectionActivity*>(user);
-  if (event.value < 0 || event.value >= self->getTotalItems()) return;
-  self->selectorIndex = event.value;
-  self->app.clearTapFlash();
-  self->selectChapter();
-}
-
 void EpubReaderChapterSelectionActivity::loop() {
   // A held side shortcut opens this list before its release. Keep that hold
   // from scrolling the new list or selecting a different chapter.
@@ -92,35 +79,11 @@ void EpubReaderChapterSelectionActivity::loop() {
   }
 
   const int totalItems = getTotalItems();
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (TouchHeaderBackButton::wasTapped(mappedInput, header) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     ActivityResult result;
     result.isCancelled = true;
     setResult(std::move(result));
     finish();
-    return;
-  }
-
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-    const int next = scrollListBy(topIndex, delta, visibleRows, totalItems);
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
     return;
   }
 
@@ -193,14 +156,9 @@ void EpubReaderChapterSelectionActivity::buildChapterScreen(UiApp::ScreenType& s
 
 void EpubReaderChapterSelectionActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_SELECT_CHAPTER), true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_SELECT_CHAPTER), nullptr, true);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_SELECT_CHAPTER), nullptr, true);
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;

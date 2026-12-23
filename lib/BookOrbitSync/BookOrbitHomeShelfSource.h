@@ -3,8 +3,6 @@
 #include <cstdint>
 #include <cstring>
 
-#include "AppCapabilities.h"
-
 // What a shelf of the BookOrbit Home's Library page lists. Saved as a number in
 // bookorbit.json and on the SD card, so values are only ever appended.
 enum class BookOrbitHomeShelfKind : uint8_t {
@@ -22,22 +20,13 @@ constexpr int BOOKORBIT_HOME_SHELF_KIND_COUNT = 6;
 // downloaded", it stands in for "Recently added", which the picker no longer offers; the C3
 // reads it back as "Recently added".
 constexpr BookOrbitHomeShelfKind homeShelfKindOnThisBoard(const BookOrbitHomeShelfKind kind) {
-#if CROSSINK_APP_NEW_BOOKS_SHELF
   if (kind == BookOrbitHomeShelfKind::RECENTLY_ADDED) return BookOrbitHomeShelfKind::NEW_ON_READER;
-#else
-  if (kind == BookOrbitHomeShelfKind::NEW_ON_READER) return BookOrbitHomeShelfKind::RECENTLY_ADDED;
-#endif
   return kind;
 }
 
 // The kinds the shelf picker offers before the collections and SmartScopes, in its order.
-#if CROSSINK_APP_NEW_BOOKS_SHELF
 constexpr BookOrbitHomeShelfKind BOOKORBIT_HOME_BUILT_IN_SHELVES[] = {
     BookOrbitHomeShelfKind::DISCOVER, BookOrbitHomeShelfKind::NEW_ON_READER, BookOrbitHomeShelfKind::WANT_TO_READ};
-#else
-constexpr BookOrbitHomeShelfKind BOOKORBIT_HOME_BUILT_IN_SHELVES[] = {
-    BookOrbitHomeShelfKind::DISCOVER, BookOrbitHomeShelfKind::RECENTLY_ADDED, BookOrbitHomeShelfKind::WANT_TO_READ};
-#endif
 constexpr int BOOKORBIT_HOME_BUILT_IN_SHELF_COUNT =
     static_cast<int>(sizeof(BOOKORBIT_HOME_BUILT_IN_SHELVES) / sizeof(BOOKORBIT_HOME_BUILT_IN_SHELVES[0]));
 

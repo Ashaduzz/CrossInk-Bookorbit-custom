@@ -1,9 +1,5 @@
 #pragma once
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_SYNC_RECENT_BOOKS
-
 #include <string>
 
 class GfxRenderer;
@@ -32,5 +28,3 @@ bool syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*
 bool pullBeforeOpening(GfxRenderer& renderer, const std::string& path);
 
 }  // namespace BookOrbitRecentBooksSync
-
-#endif

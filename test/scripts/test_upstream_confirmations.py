@@ -79,7 +79,6 @@ struct PluginCatalogActivity : UiListActivity {
     ++prompts; confirmation = std::move(value); callback = std::move(done);
   }
   void confirmUninstallPlugin(int);
-  void onRowLongPress(int);
   bool handleButtons();
 };
 constexpr int PLUGIN_UNINSTALL_HOLD_MS = 1000;
@@ -108,7 +107,7 @@ int main() {
   Storage.folders = {"/plugins/same", "/.crosspoint/plugins/same", "/.plugins/next"};
   activity.confirmUninstallPlugin(0);
   assert(activity.prompts == 0); // Hub install row
-  activity.onRowLongPress(1);
+  activity.confirmUninstallPlugin(1);
   assert(activity.prompts == 1 && Storage.removed.empty());
   activity.callback({true});
   assert(Storage.removed.empty());
@@ -163,7 +162,6 @@ int main() {
 plugin = 'src/activities/plugins/PluginCatalogActivity.cpp'
 code = prefix + '\n'.join(function(plugin, signature) for signature in (
     'void PluginCatalogActivity::confirmUninstallPlugin(',
-    'void PluginCatalogActivity::onRowLongPress(',
     'bool PluginCatalogActivity::handleButtons(',
 )) + function('src/activities/util/BmpViewerActivity.cpp', 'void BmpViewerActivity::confirmSetSleepCover(') + main
 with tempfile.TemporaryDirectory(prefix='crossink-confirmations-') as temp:

@@ -162,27 +162,6 @@ struct OpdsCatalogSmokeTest {
         editor->selectedIndex = 5;
         editor->topIndex = 4;
         render();
-#if CROSSINK_APP_CAP_TOUCH
-        if (mappedInputManager.hasTouchHardware()) {
-          freeink::ui::Interaction hit;
-          bool found = false;
-          for (int y = 0; y < renderer.getScreenHeight(); ++y) {
-            if (editor->app.hitPublished(renderer.getScreenWidth() / 2, y, 1, hit) && hit.value == 5) {
-              found = true;
-              break;
-            }
-          }
-          require(found, "filename toggle touch target missing");
-          const int x = hit.rect.x + hit.rect.width / 2;
-          const int y = hit.rect.y + hit.rect.height / 2;
-          mappedInputManager.simulatorInjectTouchDown(x, y);
-          editor->loop();
-          mappedInputManager.simulatorClearInputFrame();
-          mappedInputManager.simulatorInjectTouchRelease(x, y);
-          editor->loop();
-          mappedInputManager.simulatorClearInputFrame();
-        } else
-#endif
         {
           editor->handleSelection();
         }
@@ -218,27 +197,6 @@ struct OpdsCatalogSmokeTest {
         editor->selectedIndex = 6;
         editor->topIndex = 6;
         render();
-#if CROSSINK_APP_CAP_TOUCH
-        if (mappedInputManager.hasTouchHardware()) {
-          freeink::ui::Interaction hit;
-          bool found = false;
-          for (int y = 0; y < renderer.getScreenHeight(); ++y) {
-            if (editor->app.hitPublished(renderer.getScreenWidth() / 2, y, 1, hit) && hit.value == 6) {
-              found = true;
-              break;
-            }
-          }
-          require(found, "folder touch target missing");
-          const int x = hit.rect.x + hit.rect.width / 2;
-          const int y = hit.rect.y + hit.rect.height / 2;
-          mappedInputManager.simulatorInjectTouchDown(x, y);
-          editor->loop();
-          mappedInputManager.simulatorClearInputFrame();
-          mappedInputManager.simulatorInjectTouchRelease(x, y);
-          editor->loop();
-          mappedInputManager.simulatorClearInputFrame();
-        } else
-#endif
         {
           editor->handleSelection();
         }

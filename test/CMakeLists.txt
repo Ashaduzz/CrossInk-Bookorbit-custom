@@ -53,6 +53,7 @@ add_subdirectory(clip_word_store)
 add_subdirectory(clipping_preview)
 add_subdirectory(clipping_store)
 add_subdirectory(hal_file_write_anchor)
+add_subdirectory(sd_sector_cache)
 add_subdirectory(dict_layout)
 add_subdirectory(reader_progress_save_debouncer)
 add_subdirectory(calibre_progress)
@@ -65,17 +66,13 @@ add_subdirectory(section_page_index)
 add_subdirectory(section_persistence)
 add_subdirectory(compact_table_layout)
 add_subdirectory(quick_lock)
-add_subdirectory(frontlight_schedule)
-add_subdirectory(pinch_font_resize)
+add_subdirectory(reader_font_size_step)
 add_subdirectory(font_catalog_index)
 add_subdirectory(ui_font_errors)
 add_subdirectory(sd_card_font_intervals)
 add_subdirectory(reader_font_sizes)
-add_subdirectory(reader_status_bar_tap_target)
 add_subdirectory(reader_status_bar_config)
 add_subdirectory(date_formatting)
-add_subdirectory(two_finger_swipe)
-add_subdirectory(edge_slide)
 add_subdirectory(option_popup)
 add_subdirectory(sleep_wake_policy)
 add_subdirectory(sleep_image_deck)
@@ -146,15 +143,10 @@ add_subdirectory(screen_calibration)
 add_subdirectory(keyboard_tips)
 add_subdirectory(interval_selection_layout)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-add_test(NAME CrashTaskContextRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_task_context.py)
 add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_metadata_build_io.py)
-add_subdirectory(frontlight_settings_boot)
-add_subdirectory(eego_frontlight)
-add_subdirectory(eego_uid)
 add_test(NAME TransferReliabilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_transfer_reliability.py)
 add_test(NAME UsbDriveStorageRegression
@@ -172,8 +164,6 @@ add_test(NAME UploadFailureRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_upload_cancellation.py)
 add_test(NAME StorageAndBrowsingRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_storage_and_browsing_ports.py)
-add_test(NAME PiccoSleepRenderLockRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/test_picco_sleep_render_lock.py)
 add_test(NAME RecentTxtProgressRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_recent_txt_progress.py)
 add_test(NAME DecodedImageRevisionRegression
@@ -190,14 +180,10 @@ add_subdirectory(asset_companion_index)
 add_subdirectory(asset_companion_store)
 add_subdirectory(asset_catalog_signature)
 add_subdirectory(http_header)
-add_subdirectory(swipe_delete)
-add_subdirectory(touch_action_buttons)
 add_test(NAME LanguageAssetPublicationRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_language_asset_publication.py)
 add_test(NAME ReleaseDownloadPreparationRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_release_download_preparation.py)
-add_test(NAME SleepChargeOverlayRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_sleep_charge_overlay.py)
 add_test(NAME DisplaySdkCompatibilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_display_sdk_compatibility.py)
 
@@ -217,8 +203,6 @@ add_subdirectory(reader_plugin_events)
 add_subdirectory(plugin_event_outbox)
 add_subdirectory(ipc_task_stack)
 add_subdirectory(hal_power_manager)
-add_subdirectory(hal_frontlight)
-add_subdirectory(picco_slide_switch)
 add_subdirectory(input_wake)
 add_subdirectory(button_navigation)
 add_subdirectory(button_capture)
@@ -236,8 +220,6 @@ add_test(NAME SharedBuiltinFontTables
 add_subdirectory(gif_support)
 add_subdirectory(clipping_sync)
 add_subdirectory(progress_slots)
-add_test(NAME PiccoDisplayIdleRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_picco_display_idle.py)
 add_test(NAME PluginNetworkBootRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_plugin_network_boot.py)
 FetchContent_GetProperties(arduinojson)
@@ -261,5 +243,3 @@ add_test(NAME IdleTtfLookaheadGuardsTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_idle_ttf_lookahead.py)
 add_subdirectory(xtc_parser)
 
-add_test(NAME EegoPanelIdleRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)

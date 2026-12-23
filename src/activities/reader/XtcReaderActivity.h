@@ -64,7 +64,6 @@ class XtcReaderActivity final : public Activity {
   bool shortcutPreviousPagePending = false;
   bool shortcutPreviousPagePendingFromSide = false;
   // Session-only display toggle; fixed-layout XTC pages are never regenerated.
-  bool statusBarVisible = true;
   bool longPressMenuHandled = false;
   ReaderButtonShortcuts readerButtonShortcuts;
   bool longPressBackHandled = false;
@@ -106,7 +105,6 @@ class XtcReaderActivity final : public Activity {
   bool formatTimeLeftLabel(char* buf, size_t len, uint32_t pageToRender, bool bookEstimate) const;
   void commitReadingStats();
   void finalizeReadingStatsOnExit();
-  uint32_t globalStatsResetRevisionAtPanelOpen = 0;
   void applyBookStatsEditsFromDisk();
   void resetCurrentBookStatsAfterDelete();
   void setBookCompleted(bool isCompleted);
@@ -118,7 +116,6 @@ class XtcReaderActivity final : public Activity {
   void deleteBookCache();
   void openReaderMenu();
   void onReaderMenuConfirm(int action);
-  void toggleHomeButtonInReader();
   static bool supportsQuickAction(CrossPointSettings::SHORT_PWRBTN action);
   bool executeReaderShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
   bool executeLongPressBackAction();
@@ -148,9 +145,6 @@ class XtcReaderActivity final : public Activity {
   }
   void loop() override;
   void render(RenderLock&&) override;
-#if CROSSINK_APP_CAP_TOUCH
-  bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
-#endif
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     return true;
@@ -158,33 +152,14 @@ class XtcReaderActivity final : public Activity {
   bool isReaderActivity() const override { return true; }
   bool isBookReaderActivity() const override { return true; }
   bool usesMenuButtonOrientation() const override;
-  bool usesFullScreenReaderVerticalSwipes() const override {
-    return mappedInput.hasTouchHardware() && !mappedInput.hasHomeKey();
-  }
   void onInputLockChanged(bool locked) override;
   bool handleQuickLockUnlock(QuickLockTrigger trigger) override;
   bool canSnapshotForSleepOverlay() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return quickActionsPopup.isActive(); }
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
-  bool openReaderSettingsMenu() override {
-    if (!xtc) {
-      return false;
-    }
-    openReaderMenu();
-    return true;
-  }
   std::string getCurrentBookPath() const override { return xtc ? xtc->getPath() : std::string{}; }
-  std::string getCurrentBookTitle() const override { return xtc ? xtc->getTitle() : std::string{}; }
-  bool getFrontlightPanelBookDetails(FrontlightPanelBookDetails& details) override;
-  std::unique_ptr<Activity> createFrontlightReadingStatsActivity() override;
-  void onFrontlightPanelOpened() override {
-    pauseReadingStatsTimer("frontlight_panel");
-    saveProgressBeforeRestart();
-    globalStatsResetRevisionAtPanelOpen = GlobalReadingStats::localResetRevision();
-  }
-  void onFrontlightPanelClosed() override;
-  bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
+  std::unique_ptr<Activity> createReadingStatsActivity();
 
   // Renders the last saved page to the frame buffer without flushing to display.
   // Used by SleepActivity to prepare the background for the overlay sleep mode.

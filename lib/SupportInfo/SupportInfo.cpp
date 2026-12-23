@@ -140,9 +140,6 @@ bool Writer::snapshot(const Snapshot& d) {
   field("uptimeSeconds", h.uptimeSeconds);
   field("panelWidth", h.width);
   field("panelHeight", h.height);
-  stringField("touch", presence(h.touch));
-  stringField("touchController", h.touchController);
-  stringField("frontlight", presence(h.frontlight));
   stringField("externalRtc", presence(h.rtc));
   stringField("imu", presence(h.imu));
   stringField("sdTransport", h.simulated ? "simulated" : h.sdmmc ? "sdmmc" : "spi");

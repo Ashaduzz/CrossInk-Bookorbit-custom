@@ -3,7 +3,6 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
-#include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
@@ -34,9 +33,7 @@ struct MenuEntry {
 
 // Display order. A section heading precedes the first visible row of its section.
 constexpr MenuEntry MENU_ENTRIES[] = {
-#if CROSSINK_APP_CAP_OPDS
     {NetworkMode::OPDS_BROWSER, StrId::STR_OPDS_BROWSER, StrId::STR_OPDS_SERVERS, UIIcon::Opds, MenuSection::None},
-#endif
     {NetworkMode::JOIN_NETWORK, StrId::STR_JOIN_NETWORK, StrId::STR_JOIN_DESC, UIIcon::Wifi, MenuSection::None},
     {NetworkMode::CONNECT_CALIBRE, StrId::STR_CALIBRE_WIRELESS, StrId::STR_CALIBRE_DESC, UIIcon::Library,
      MenuSection::None},
@@ -44,9 +41,7 @@ constexpr MenuEntry MENU_ENTRIES[] = {
      MenuSection::None},
     {NetworkMode::PHONE_WIFI_SETUP, StrId::STR_WIFI_FROM_PHONE, StrId::STR_WIFI_FROM_PHONE_DESC, UIIcon::Wifi,
      MenuSection::None},
-#if CROSSINK_APP_CAP_USB_DRIVE
     {NetworkMode::USB_DRIVE, StrId::STR_USB_DRIVE, StrId::STR_USB_DRIVE_DESC, UIIcon::Transfer, MenuSection::None},
-#endif
     {NetworkMode::SYNC_BOOKS, StrId::STR_SYNC_BOOKS, StrId::STR_SYNC_BOOKS_DESC, UIIcon::Transfer,
      MenuSection::SyncServer},
     {NetworkMode::SYNC_READING_STATS, StrId::STR_SYNC_READING_STATS, StrId::STR_SYNC_READING_STATS_DESC, UIIcon::Chart,
@@ -68,11 +63,7 @@ bool entryVisible(const NetworkMode mode) {
   switch (mode) {
     case NetworkMode::JOIN_NETWORK:
     case NetworkMode::CONNECT_CALIBRE:
-#if CROSSINK_APP_HOME_WIFI
       return !SETTINGS.wifiAtHome;
-#else
-      return true;
-#endif
     case NetworkMode::OPDS_BROWSER:
       return OPDS_STORE.hasServers();
     case NetworkMode::SYNC_BOOKS:
@@ -131,28 +122,17 @@ void NetworkModeSelectionActivity::selectCurrent() {
   if (selectedIndex >= 0 && selectedIndex < menuCount) onModeSelected(MENU_ENTRIES[menuEntries[selectedIndex]].mode);
 }
 
-void NetworkModeSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<NetworkModeSelectionActivity*>(user);
-  if (event.value < 0 || event.value >= self->menuCount) return;
-  self->selectedIndex = event.value;
-  // Selection leaves this screen; a lingering flash would gray an unrelated
-  // element on the next render.
-  self->ui.app.clearTapFlash();
-  self->selectCurrent();
-}
-
 void NetworkModeSelectionActivity::onEnter() {
   Activity::onEnter();
 
   buildMenu();
   selectedIndex = 0;
-  buttonSelectionActive = !mappedInput.hasTouchHardware();
+  buttonSelectionActive = true;
   ui.closeRouting();
   visibleRows = 1;
   topIndex = 0;
   listNav.reset(buttonSelectionActive ? listIndexForMenuIndex(selectedIndex) : -1);
   ui.reset();
-  ui.app.on(ACTION_ROW, &NetworkModeSelectionActivity::onRowEvent, this);
   ui.app.setScreen(&NetworkModeSelectionActivity::listScreen, this);
   requestUpdate();
 }
@@ -160,10 +140,6 @@ void NetworkModeSelectionActivity::onEnter() {
 void NetworkModeSelectionActivity::onExit() { Activity::onExit(); }
 
 void NetworkModeSelectionActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    onCancel();
-    return;
-  }
   // Handle back button - cancel
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     onCancel();
@@ -177,38 +153,8 @@ void NetworkModeSelectionActivity::loop() {
     return;
   }
 
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (ui.routingReady()) {
-    fui::ActionEvent event{};
-    if (ui.routeTouch(mappedInput, event)) {
-      if (ui.app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
-  }
-
   // Swipes scroll the viewport; the selection stays put and button
   // navigation pulls the view back to it.
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    bool moved = false;
-    {
-      RenderLock lock(*this);
-      listNav.selected = buttonSelectionActive ? listIndexForMenuIndex(selectedIndex) : -1;
-      listNav.top = topIndex;
-      listNav.visibleRows = visibleRows;
-      // Page by the rows the last layout measured, not the fixed-height
-      // estimate: wrapped subtitles fit fewer rows, and paging by the larger
-      // estimate would skip the ones in between.
-      const int page = listNav.pageRowsFor(listCount);
-      moved = listNav.scrollBy(swipe == MappedInputManager::SwipeDir::Up ? page : -page, listCount);
-      topIndex = listNav.top;
-    }
-    if (moved) {
-      requestUpdate();
-    }
-    return;
-  }
 
   // Handle navigation
   buttonNavigator.onNext([this] {
@@ -321,11 +267,7 @@ void NetworkModeSelectionActivity::render(RenderLock&&) {
     // Wrapped rows can move the viewport after layout. Erase the previous pass
     // before drawing the corrected list, including its section headings.
     renderer.clearScreen();
-    if (mappedInput.hasTouchHardware()) {
-      TouchHeaderBackButton::draw(renderer, ui.target, header, tr(STR_FILE_TRANSFER), false);
-    } else {
-      GUI.drawHeader(renderer, header, tr(STR_FILE_TRANSFER));
-    }
+    GUI.drawHeader(renderer, header, tr(STR_FILE_TRANSFER));
     ui.render();
     if (!listNav.consumeRebuildNeeded()) break;
   }

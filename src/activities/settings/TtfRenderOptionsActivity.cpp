@@ -153,7 +153,6 @@ void TtfRenderOptionsActivity::onEnter() {
   initialProfile_ = profile_;
   rebuildRows();
   applySharedUiTheme(app_, uiTarget_);
-  app_.on(ACTION_ROW, &TtfRenderOptionsActivity::onRowEvent, this);
   app_.setScreen(&TtfRenderOptionsActivity::optionsScreen, this);
   requestUpdate();
 }
@@ -225,27 +224,9 @@ void TtfRenderOptionsActivity::activateSelected() {
 
 void TtfRenderOptionsActivity::loop() {
   if (optionPopup_.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     finishWithResult();
     return;
-  }
-  if (uiReady_) {
-    const fui::InputSnapshot snapshot = touchSnapshotFrom(mappedInput);
-    if (snapshot.touchPressed || snapshot.touchReleased) {
-      const auto event = app_.route(snapshot);
-      if (app_.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-  if (mappedInput.hasTouch()) {
-    const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_;
-      topIndex_ = scrollListBy(topIndex_, delta, visibleRows_, static_cast<int>(rows_.size()));
-      requestUpdate();
-      return;
-    }
   }
   buttonNavigator_.onNextRelease([this] {
     selectedIndex_ = ButtonNavigator::nextIndex(selectedIndex_, static_cast<int>(rows_.size()));
@@ -264,17 +245,9 @@ void TtfRenderOptionsActivity::optionsScreen(UiApp::ScreenType& screen, void* us
   static_cast<TtfRenderOptionsActivity*>(user)->buildOptionsScreen(screen);
 }
 
-void TtfRenderOptionsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<TtfRenderOptionsActivity*>(user);
-  if (self->optionPopup_.isActive() || event.value < 0 || event.value >= static_cast<int>(self->rows_.size())) return;
-  self->selectedIndex_ = event.value;
-  self->app_.clearTapFlash();
-  self->activateSelected();
-}
-
 void TtfRenderOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouchHardware(), false);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   setUiContentMargin(screen, renderer,
                      fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput, safe.y)),
                                  static_cast<int16_t>(renderer.getScreenWidth() - safe.x - safe.width),
@@ -325,14 +298,10 @@ void TtfRenderOptionsActivity::render(RenderLock&&) {
   if (optionPopup_.processRender(renderer, mappedInput)) return;
   renderer.clearScreen();
   Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouchHardware(), false);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   header.x = safe.x;
   header.width = safe.width;
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_TTF_RENDERING), true);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_TTF_RENDERING), nullptr, true);
-  }
+  GUI.drawHeader(renderer, header, tr(STR_TTF_RENDERING), nullptr, true);
   uiReady_ = false;
   renderUiApp(app_, uiTarget_);
   uiReady_ = true;

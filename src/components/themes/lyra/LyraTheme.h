@@ -34,19 +34,12 @@ constexpr ThemeMetrics values = {.batteryWidth = StatusBarMetrics::batteryWidth,
                                  .headerTitleAlign = 0,
                                  .headerBatterySide = 0,
                                  .headerBatteryDetached = true,
-                                 .menuRowHeight = 56,
-                                 .menuSpacing = 6,
-                                 .tabSpacing = 8,
                                  .tabBarHeight = 40,
                                  .tabBarAppearance = ThemeTabBarAppearance::Pill,
                                  .scrollBarWidth = 4,
                                  .scrollBarRightOffset = 5,
                                  .homeTopPadding = 56,
                                  .homeCoverHeight = 226,
-                                 .homeCoverTileHeight = 242,
-                                 .homeRecentBooksCount = 1,
-                                 .homeContinueReadingInMenu = false,
-                                 .homeMenuTopOffset = 16,
                                  .buttonHintsHeight = 40,
                                  .sideButtonHintsWidth = 30,
                                  .progressBarHeight = 16,
@@ -77,7 +70,6 @@ constexpr ThemeMetrics values = {.batteryWidth = StatusBarMetrics::batteryWidth,
                                  .optionPopupSelectionHPadding = 16,
                                  .optionPopupSelectionVPadding = 12,
                                  .optionPopupTitleGap = 16,
-                                 .optionPopupUseSmallFont = true,
                                  .optionPopupOptionFontBold = false,
                                  .optionPopupSelectionRadius = 6,
                                  .optionPopupSelectionLight = true,
@@ -95,12 +87,6 @@ class LyraTheme : public BaseTheme {
   // Component drawing methods
   void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
                      const char* rightLabel = nullptr) const override;
-  void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                  bool selected) const override;
-  bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                         int& index) const override;
-  int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const override;
-  int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const override;
   void drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                 const std::function<std::string(int index)>& rowTitle,
                 const std::function<std::string(int index)>& rowSubtitle,
@@ -108,24 +94,7 @@ class LyraTheme : public BaseTheme {
                 bool highlightValue, const std::function<bool(int index)>& rowDimmed = nullptr,
                 const std::function<bool(int index)>& isHeader = nullptr, int rowHeightScale = 1,
                 bool showSelection = true, int totalItemCount = -1) const override;
-  void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3, const char* btn4,
-                       bool allowInvertedText = false) const override;
   void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const override;
-  // Most rows per page of the home menu; the page shown is the one holding the selection, so
-  // a caller moves pages by moving the selection (see HomeActivity's swipe paging).
-  static constexpr int kMenuPageItems = 7;
-  // Rows per page drawButtonMenu() shows in rect: kMenuPageItems, or fewer when the rect is
-  // too short for them (landscape, calibrated screen edges).
-  static int menuPageItems(const Rect& rect);
-  void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
-                      const std::function<const char*(int index)>& buttonLabel,
-                      const std::function<UIIcon(int index)>& rowIcon) const override;
-  void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                           int selectorIndex, bool& coverRendered, bool& coverBufferStored, bool& bufferRestored,
-                           const std::function<bool()>& storeCoverBuffer, const BookReadingStats* stats = nullptr,
-                           float progressPercent = -1.0f, const GlobalReadingStats* globalStats = nullptr,
-                           const char* currentChapterTitle = nullptr) const override;
-  void drawEmptyRecents(const GfxRenderer& renderer, const Rect rect) const;
   bool showsFileIcons() const override { return true; }
 
  protected:

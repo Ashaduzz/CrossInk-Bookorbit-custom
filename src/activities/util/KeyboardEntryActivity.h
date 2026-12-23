@@ -35,7 +35,7 @@ class KeyboardEntryActivity : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
-  uint8_t inputPollDelayMs() const override { return mappedInput.hasTouchHardware() ? 2 : 10; }
+  uint8_t inputPollDelayMs() const override { return 10; }
 
  private:
 #ifdef SIMULATOR
@@ -66,14 +66,6 @@ class KeyboardEntryActivity : public Activity {
   // loop() routes touch snapshots against them. Cyrillic's wider rows register
   // 48 keys, so 56 retains headroom for the double-buffered interaction table.
   freeink::ui::InteractionBuffer<56> interactions;
-#if CROSSINK_APP_CAP_TOUCH
-  // Render-only state prevents live contact changes from altering a frame's
-  // feedback. Fixed storage is reused for the lifetime of this activity.
-  freeink::ui::InteractionBuffer<56> paintInteractions;
-  std::atomic<uint32_t> pendingFeedback{0};
-  uint16_t feedbackSequence = 0;  // Main task only; distinguishes repeated keys.
-  void showTouchFeedback(int16_t value);
-#endif
 
   // GPIO selection over the current layout grid (row/col in layout terms;
   // the bottom action row is just the last row).
@@ -97,26 +89,12 @@ class KeyboardEntryActivity : public Activity {
   size_t savedCursorPos = 0;
   size_t rightStartCursorPos = 0;
 
-  // Tap/hold routing (threshold long-press, release swallow, slide re-arm)
-  // lives in the SDK; loop() feeds it the level-triggered touch state.
-  freeink::ui::TouchHoldRouter touchRouter;
-
-  // loop() runs on the main task while render() rebuilds the interaction
-  // table on the render task. This is only the first-published-table gate;
-  // later renders publish into the SDK's double buffer without clearing it,
-  // so the previous complete table remains routable during a rebuild. Atomic
-  // release/acquire ordering pairs the first publish with the main task.
-  std::atomic<bool> interactionsReady{false};
-
   int delPressCount = 0;
   bool hintVisible = false;
   unsigned long hintShowTime = 0;
 
-  enum class InputFieldTouchTarget { None, Cursor, PasswordToggle };
-
   void onComplete(std::string text);
   void onCancel();
-  InputFieldTouchTarget inputFieldTouchTargetFromPoint(int x, int y, size_t& position) const;
   std::string displayTextForCurrentState() const;
   // Advance of s[start, end) measured in place by temporarily null-terminating
   // at `end` — avoids a substr temporary per measurement.
@@ -133,7 +111,6 @@ class KeyboardEntryActivity : public Activity {
   void clampSelection();
   void moveSelectionRow(int delta);
   void moveSelectionCol(int delta);
-  bool syncSelectionToValue(int16_t value);
   // Handles one key activation (by stable key id). Returns true when the
   // screen needs a repaint; OK/cancel finish the activity instead.
   bool activateValue(int16_t value, bool longPress);
@@ -149,8 +126,6 @@ class KeyboardEntryActivity : public Activity {
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;
-  static constexpr uint16_t TOUCH_LONG_PRESS_MS = 350;
-  static constexpr uint16_t TOUCH_DEL_LONG_PRESS_MS = 900;
 
   // App-specific key id: toggles the URL snippet panel (URL fields only).
   static constexpr int16_t URL_PANEL_KEY = -3;

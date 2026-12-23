@@ -156,11 +156,6 @@ void BmpViewerActivity::requestImageRedraw() {
   requestUpdate();
 }
 
-void BmpViewerActivity::onFrontlightPanelClosed() {
-  // The drop-down panel drew over the top of the image in the shared framebuffer.
-  requestImageRedraw();
-}
-
 void BmpViewerActivity::render(RenderLock&&) {
   if (!needsImageRedraw.exchange(false, std::memory_order_acq_rel)) return;
   drawImage();
@@ -357,97 +352,6 @@ void BmpViewerActivity::unpinBootFavorite() {
   LOG_INF("BmpViewer", "Cleared favorite boot image");
 }
 
-void BmpViewerActivity::promptDeleteImage() {
-  const std::string path = filePath;
-  needsImageRedraw.store(true, std::memory_order_release);  // the prompt draws over the image
-  startActivityForResult(
-      std::make_unique<ConfirmationActivity>(renderer, mappedInput, BookActions::confirmationHeading(StrId::STR_DELETE),
-                                             imageDisplayName(path)),
-      [this, path](const ActivityResult& result) {
-        if (result.isCancelled) return;
-        if (!Storage.remove(path.c_str())) {
-          LOG_ERR("BmpViewer", "Failed to delete image: %s", path.c_str());
-          return;
-        }
-        ImageFolderIndex::invalidateForPath(path.c_str());
-        sdFontSystem.markRegistryDirtyForPath(path.c_str());
-        if (APP_STATE.favoriteSleepImagePath == path) {
-          unpinSleepFavorite();
-        }
-        if (APP_STATE.favoriteBootImagePath == path) {
-          unpinBootFavorite();
-        }
-        activityManager.goToFileBrowser(path);
-      });
-}
-
-void BmpViewerActivity::showContextMenu() {
-  std::vector<FileBrowserActionActivity::MenuItem> items = BookActions::buildBookActionItems(filePath, false);
-  if (BookActions::canSendNearby(filePath)) {
-    items.push_back({FileBrowserAction::SendNearby, StrId::STR_SEND_NEARBY_BOOK});
-  }
-
-  const bool isPinned = APP_STATE.favoriteSleepImagePath == filePath;
-  items.push_back({isPinned ? FileBrowserAction::UnpinFavorite : FileBrowserAction::PinFavorite,
-                   isPinned ? StrId::STR_UNPIN_AS_FAVORITE : StrId::STR_PIN_AS_FAVORITE});
-
-  if (FsHelpers::hasBmpExtension(filePath)) {
-    const bool isBootPinned = APP_STATE.favoriteBootImagePath == filePath;
-    items.push_back({isBootPinned ? FileBrowserAction::UnpinBootFavorite : FileBrowserAction::PinBootFavorite,
-                     isBootPinned ? StrId::STR_CLEAR_BOOT_SCREEN : StrId::STR_SET_AS_BOOT_SCREEN});
-  }
-
-  needsImageRedraw.store(true, std::memory_order_release);  // the menu draws over the image
-  startActivityForResult(std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, imageDisplayName(filePath),
-                                                                     std::move(items), false, false),
-                         [this](const ActivityResult& result) {
-                           if (result.isCancelled) return;
-
-                           const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
-                           if (actionResult == nullptr) return;
-
-                           switch (static_cast<FileBrowserAction>(actionResult->action)) {
-                             case FileBrowserAction::Delete:
-                               promptDeleteImage();
-                               return;
-                             case FileBrowserAction::SendNearby:
-                               activityManager.goToNearbyBookSend(filePath, false);
-                               return;
-                             case FileBrowserAction::PinFavorite:
-                               confirmSetSleepCover();
-                               return;
-                             case FileBrowserAction::UnpinFavorite:
-                               unpinSleepFavorite();
-                               return;
-                             case FileBrowserAction::PinBootFavorite:
-                               pinBootFavorite();
-                               return;
-                             case FileBrowserAction::UnpinBootFavorite:
-                               unpinBootFavorite();
-                               return;
-                             case FileBrowserAction::DeleteCache:
-                             case FileBrowserAction::ReadingStats:
-                             case FileBrowserAction::ToggleBookStatsTracking:
-                             case FileBrowserAction::SyncProgress:
-                             case FileBrowserAction::UploadFolderProgress:
-                             case FileBrowserAction::SetSleepFolder:
-                             case FileBrowserAction::ClearSleepFolder:
-                             case FileBrowserAction::ToggleCompleted:
-                             case FileBrowserAction::RemoveFromRecents:
-                             case FileBrowserAction::DeleteStats:
-                             case FileBrowserAction::ViewBookmarks:
-                             case FileBrowserAction::ViewClippings:
-                             case FileBrowserAction::DeleteBookmarks:
-                             case FileBrowserAction::DeleteClippings:
-                             case FileBrowserAction::EpubRenderMode:
-                             case FileBrowserAction::ResetReaderSettings:
-                             case FileBrowserAction::Rename:
-                             case FileBrowserAction::RateBook:
-                               return;
-                           }
-                         });
-}
-
 void BmpViewerActivity::loop() {
   // Keep CPU awake/polling so 1st click works
   Activity::loop();
@@ -474,31 +378,6 @@ void BmpViewerActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     activityManager.goToFileBrowser(filePath);
-    return;
-  }
-
-  if (mappedInput.hasTouchHardware()) {
-    constexpr unsigned long CONTEXT_MENU_HOLD_MS = 1000;
-    int touchX = 0;
-    int touchY = 0;
-    if (mappedInput.isScreenTouchLongPress(touchX, touchY, CONTEXT_MENU_HOLD_MS)) {
-      mappedInput.suppressCurrentTouchContact();
-      showContextMenu();
-      return;
-    }
-    if (mappedInput.wasScreenTapped(touchX, touchY)) {
-      showContextMenu();
-      return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Left) {
-    openSibling(1);
-    return;
-  }
-  if (swipe == MappedInputManager::SwipeDir::Right) {
-    openSibling(-1);
     return;
   }
 

@@ -90,7 +90,6 @@ void show(OptionPopup& popup, const Picker picker, const BookOrbitBookQuery& que
     popup.show(StrId::STR_BOOKORBIT_READ_STATUS, labels, READ_STATUS_CHOICE_COUNT,
                readStatusChoiceIndex(query.readStatus), std::move(onPick));
   }
-  popup.setDismissOnOutsideTouchDown(true);
 }
 
 Change apply(const Picker picker, const int choice, const BookOrbitBookQuery& current, BookOrbitBookQuery& next) {

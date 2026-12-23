@@ -139,7 +139,6 @@ constexpr const ImageTonePalette& paletteFor(ImageToneProfile profile) {
     case ImageToneProfile::Legacy:
       return legacyTonePalette;
     case ImageToneProfile::Even:
-    case ImageToneProfile::PiccoCover:
       return evenTonePalette;
   }
   return legacyTonePalette;

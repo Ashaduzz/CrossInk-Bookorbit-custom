@@ -144,7 +144,6 @@ class FontDownloadActivity : public Activity {
   int topIndex_ = 0;     // viewport scroll position, decoupled from the selection
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
   void activateSelected();
   bool pollCancelInput(bool includeDownloadScreenButton);

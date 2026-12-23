@@ -46,6 +46,10 @@ inline HeapByteBuffer makeAlignedByteBufferNoThrow(const size_t count, const Mem
   return HeapByteBuffer(static_cast<uint8_t*>(std::malloc(count)));
 }
 
+inline HeapByteBuffer makePsramByteBufferNoThrow(const size_t count) {
+  return makeAlignedByteBufferNoThrow(count, MemoryPool::Psram);
+}
+
 template <typename F>
 struct [[nodiscard]] ScopedCleanup final {
   const F fn;

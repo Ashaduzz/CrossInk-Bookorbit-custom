@@ -4,7 +4,6 @@
 #include <BoardConfig.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
-#include <HalFrontlight.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <HalTiltSensor.h>
@@ -17,25 +16,6 @@
 namespace HalDeviceInfo {
 namespace {
 #ifndef SIMULATOR
-const char* touchName(BoardConfig::TouchController controller) {
-  switch (controller) {
-    case BoardConfig::TouchController::None:
-      return nullptr;
-    case BoardConfig::TouchController::Chsc6x:
-      return "CHSC6X";
-    case BoardConfig::TouchController::Gt911:
-      return "GT911";
-    case BoardConfig::TouchController::Ft5x06:
-      return "FT5x06";
-    case BoardConfig::TouchController::Ft6336u:
-      return "FT6336U";
-    case BoardConfig::TouchController::Gslx680:
-      return "GSLX680";
-    case BoardConfig::TouchController::Cst816s:
-      return "CST816S";
-  }
-  return nullptr;
-}
 Presence presence(bool configured, bool available) {
   return !configured ? Presence::Absent : available ? Presence::Available : Presence::Unavailable;
 }
@@ -53,8 +33,6 @@ Snapshot capture() {
 #ifdef SIMULATOR
   info.simulated = true;
   info.sdmmc = FREEINK_SD_SDMMC;
-  info.touch = gpio.hasTouch() ? Presence::Simulated : Presence::Absent;
-  info.frontlight = Frontlight.present() ? Presence::Simulated : Presence::Absent;
   info.rtc = halClock.isAvailable() ? Presence::Simulated : Presence::Absent;
   info.imu = halTiltSensor.isAvailable() ? Presence::Simulated : Presence::Absent;
 #else
@@ -62,10 +40,7 @@ Snapshot capture() {
   const auto& board = BoardConfig::ACTIVE;
   info.displayController = display.getControllerName();
   info.displayPanel = display.getPanelName();
-  info.touchController = touchName(board.touch.controller);
   info.sdmmc = board.sdmmc.busWidth != 0;
-  info.touch = presence(board.touch.controller != BoardConfig::TouchController::None, gpio.hasTouch());
-  info.frontlight = Frontlight.present() ? Presence::Available : Presence::Absent;
   info.rtc = presence(board.sensors.rtcType != BoardConfig::RtcType::None, halClock.isAvailable());
   info.imu = presence(board.sensors.imuType != BoardConfig::ImuType::None, halTiltSensor.isAvailable());
   info.chip = ESP.getChipModel();

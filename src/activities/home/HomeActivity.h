@@ -20,19 +20,13 @@ struct RecentBook;
 struct Rect;
 
 class HomeActivity final : public Activity {
- public:
-  // Most recent books the Minimal fallback Home loads.
-  static constexpr int kMaxCachedBooks = 3;
-
  private:
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
   friend struct PluginCatalogSmokeTest;
-  friend struct ScreenCalibrationSmokeTest;
 #endif
   ButtonNavigator buttonNavigator;
   std::unique_ptr<BookOrbitHomeUi> bookOrbitUi;
-  int selectorIndex = 0;
   bool recentsLoading = false;
   bool recentsLoaded = false;
   // BookOrbit Home: a bit per book and size of the cover plan whose thumb this visit tried.
@@ -48,15 +42,8 @@ class HomeActivity final : public Activity {
   bool hasPlugins = false;
   bool minimalMenuOpen = false;
   bool minimalSuppressInitialFrontRelease = false;
-  bool homeBookSwapLongPressHandled = false;
   bool quickActionsLongPowerHandled = false;
   int minimalMenuIndex = 0;
-  int minimalHomeNavIndex = -1;
-  bool coverRendered = false;      // Track if cover has been rendered once
-  bool coverBufferStored = false;  // Track if cover buffer is stored
-  // Cached cover pixels already include Dark Mode's image-polarity correction.
-  // They must be redrawn rather than reused when the output polarity changes.
-  bool coverBufferInverted = false;
   // Home can be entered while Back is still held (e.g. leaving Settings with
   // Back): ignore that stale release until a fresh press is seen here.
   bool backPressSeen = false;
@@ -89,26 +76,12 @@ class HomeActivity final : public Activity {
   // The collections or SmartScopes the shelf list shows, while it is open: at most 64 of
   // 67 bytes.
   std::vector<BookOrbitHomeShelfSource> shelfOptions;
-  uint8_t* coverBuffer = nullptr;  // HomeActivity's own buffer for cover image
-  size_t coverBufferSize = 0;      // Bytes allocated to coverBuffer
-  // Logical rect last passed to drawRecentBookCover. The cover snapshot only
-  // needs to cover this region, not the entire framebuffer, so we cache the
-  // tile instead of all 48 KB. Set in render() before the call.
-  int coverRectX = 0;
-  int coverRectY = 0;
-  int coverRectW = 0;
-  int coverRectH = 0;
   float currentBookProgressPercent = -1.0f;
   std::string currentBookChapterTitle;
   BookReadingStats currentBookStats;
   GlobalReadingStats globalStats;
   GlobalReadingStats allDevicesGlobalStats;
   bool showAllDevicesStats = false;
-
-  ScreenInsets insetsBeforeFrontlightPanel;
-  uint8_t scaleBeforeFrontlightPanel = 0;
-  uint32_t filenameFontBeforeFrontlightPanel = 0;
-  uint8_t statusSizeBeforeFrontlightPanel = 0;
 
   std::vector<RecentBook> recentBooks;
   const HomeMenuItem initialMenuItem;
@@ -117,7 +90,6 @@ class HomeActivity final : public Activity {
   void promptRateBook(const std::string& path);
   void onSelectBook(const std::string& path);
   void onFileBrowserOpen();
-  void onContinueReading();
   void onLibraryOpen();
   void onSettingsOpen();
   void onFileTransferOpen();
@@ -126,23 +98,16 @@ class HomeActivity final : public Activity {
   void onReadingStatsOpen(bool yearPage = false);
   void onSavedItemsOpen();
 
-  bool storeCoverBuffer();    // Store frame buffer for cover image
-  bool restoreCoverBuffer();  // Restore frame buffer from stored cover
-  void freeCoverBuffer();     // Free the stored cover buffer
-  void invalidateCoverCache();
-  void invalidatePolarityMismatchedCaches();
-  int getHighlightedBookIndex() const;
-  int getVisibleRecentBookCount() const;
-  bool canSwapHomeBook() const;
-  void showNextRecentBookOnHome();
-  // Whether the caller already holds the (non-recursive) RenderLock, as
-  // ActivityManager does around onFrontlightPanelClosed().
-  enum class RenderLockHeld : uint8_t { No, Yes };
-  void updateHighlightedBookContext(bool allowChapterTitleRead = true, RenderLockHeld lockHeld = RenderLockHeld::No);
+  bool showBookFirst(const std::string& path);
+  void loadGlobalStats();
+  void updateCurrentBookContext();
   void loadRecentBooks(int maxBooks);
   void beginBookOrbitUi();
   bool waitingForInitialFrontRelease();
   void openMinimalMenu();
+  // Also all there is when the Home UI could not be allocated.
+  bool menuOnScreen() const { return minimalMenuOpen || !bookOrbitUi; }
+  void loopMenu();
   void loopBookOrbitHome();
   void activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop);
   // With Wi-Fi at Home up, a shelf's book not on the card downloads behind Home, under a
@@ -176,7 +141,6 @@ class HomeActivity final : public Activity {
   void showBookOrbitMessage(StrId message);
   void reloadBookOrbitPages();
   bool syncNewBookOrbitShelves();
-  void loadRecentCovers();
 
  public:
   explicit HomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -197,8 +161,4 @@ class HomeActivity final : public Activity {
   bool blocksGlobalInput() const override { return quickActionsPopup.isActive(); }
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action) override;
   std::string getCurrentBookPath() const override;
-  std::string getCurrentBookTitle() const override;
-  std::unique_ptr<Activity> createFrontlightReadingStatsActivity() override;
-  void onFrontlightPanelOpened() override;
-  void onFrontlightPanelClosed() override;
 };

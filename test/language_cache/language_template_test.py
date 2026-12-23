@@ -126,12 +126,12 @@ with tempfile.TemporaryDirectory(prefix="crossink-template-") as temporary:
     # Preserve literal whitespace, escaped multiline and quotes; reject device-invalid input.
     synthetic = output / "synthetic.yaml"
     synthetic.write_text('_language_code: "FR"\n_language_name: "Français"\n'
-                         'STR_SETTINGS_TITLE: " \t "\nSTR_START_READING: "Two\\nlines"\n'
+                         'STR_SETTINGS_TITLE: " \t "\nSTR_NO_OPEN_BOOK: "Two\\nlines"\n'
                          'STR_OBSOLETE_EDITOR_TEST: "removed"\nSTR_NETWORKS_FOUND: "%s unsafe"\n', encoding="utf-8")
     reference, data = template.starter_artifact(synthetic, ("FR", "Français"), catalog["entries"],
                                                "test-template", commit, catalog["englishSourceSha256"], catalog["keysetSha256"])
     parsed = parse_editor_yaml(data)
-    assert parsed["STR_SETTINGS_TITLE"] == " \t " and parsed["STR_START_READING"] == "Two\nlines"
+    assert parsed["STR_SETTINGS_TITLE"] == " \t " and parsed["STR_NO_OPEN_BOOK"] == "Two\nlines"
     assert reference["omittedKeys"] == 2
     synthetic.write_text(synthetic.read_text().replace("Two\\nlines", "bad\x01text"), encoding="utf-8")
     try:
@@ -155,20 +155,4 @@ for invalid in ["", "bad\nversion", "bad\x00version"]:
     except ValueError:
         pass
 
-for workflow in ["release.yml", "release_candidate.yml"]:
-    text = (root / ".github/workflows" / workflow).read_text()
-    # Stable builds package the triggering commit; RC rebuilds may select an
-    # older exact firmware commit and must use that same source for languages.
-    source = '${{ github.sha }}' if workflow == "release.yml" else '$RC_HASH'
-    assert f'--source-commit "{source}" --status release-build' in text
-    if workflow == "release_candidate.yml":
-        assert 'RC_HASH: ${{ inputs.source_commit || github.sha }}' in text
-        assert 'ref: ${{ inputs.source_commit || github.sha }}' in text
-    assert '/language-template/english_template.yaml' in text
-    assert '/language-template/language-template.json' in text
-# Upstream also copies the template to its GitHub Pages source; this fork attaches it to
-# the release only (see release.yml).
-assert "--template-output-dir \"release-firmware/language-template\"" in (root / ".github/workflows/release.yml").read_text()
-assert "copyDirectoryWithoutMacMetadata" in (root / "site/scripts/sync_site_assets.mjs").read_text()
-assert "docs/languages/template" in (root / "site/scripts/sync_site_assets.mjs").read_text()
-print("Language editor contract passed: exact source/keyset/template hashes, parser limits, schema, immutable normalized starters and release artifacts")
+print("Language editor contract passed: exact source/keyset/template hashes, parser limits, schema and immutable normalized starters")

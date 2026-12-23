@@ -13,15 +13,11 @@ from pathlib import Path
 from formats import local_highlight, read_progress_bin, write_progress_bin, write_stats_queue
 from server import (BASE_URL, FRESH_BOOK, annotation_adds, load_seed, peer_device, server_with_failing_progress,
                     verify_device)
-from sim import LIBRARY, SIM_DEVICE_ID, SimFs, needs, sd_card, sleep_sync
+from sim import LIBRARY, SIM_DEVICE_ID, SimFs, sd_card, sleep_sync
 
 from .home import home_snapshot_header
-from .home_wifi import HOME_WIFI_SIM_ENVS, booted, wait_for_page
+from .home_wifi import booted, wait_for_page
 
-# The profiles built with CROSSINK_APP_SYNC_RECENT_BOOKS (!FREEINK_MCU_C3).
-RECENT_SYNC_SIM_ENVS = HOME_WIFI_SIM_ENVS
-# The profile with Sync While Asleep and Last Sleep Sync (CROSSINK_APP_SLEEP_SYNC_REPEAT).
-SLEEP_REPEAT_SIM_ENVS = ("x4-classic-simulator",)
 # LastSleepSync::Outcome
 SYNC_DONE, SYNC_NO_WIFI, SYNC_SERVER_FAILED = 1, 2, 3
 
@@ -34,7 +30,6 @@ def place_book(fs: SimFs, book: dict, progress: tuple[int, int, int]) -> str:
     return sim_path
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_recent_books() -> None:
     """Behind the sleep screen, each recent book goes the way of its newest save: one that
     another reader saved since this device last moved it takes the server's position, one
@@ -75,7 +70,6 @@ def scenario_sleep_sync_recent_books() -> None:
     assert float(remote.get("percentage", 0)) > 0.5, f"server progress not advanced: {remote}"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_without_open_book() -> None:
     """With no book open, the sleep sync still runs under the BookOrbit theme: the recent
     books' positions, then the Home snapshot."""
@@ -97,7 +91,6 @@ def scenario_sleep_sync_without_open_book() -> None:
         assert output.index("Recent book ") < output.rindex("Sleep sync over"), "the order is off"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_recent_book_reading_data() -> None:
     """A book read here, then put down for another before the device slept: the sleep sync
     sends its reading time and its highlights too, before its position."""
@@ -127,7 +120,6 @@ def scenario_sleep_sync_recent_book_reading_data() -> None:
     assert text in texts, f"the highlight is not on the server: {texts}"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_reading_first() -> None:
     """What was read goes up before the card is gone through for new books, so a wake press
     during that work costs none of it. The books found then are still filed."""
@@ -146,7 +138,6 @@ def scenario_sleep_sync_reading_first() -> None:
         assert not fs.path("/Inbox/new.epub").exists(), "the new book was not filed"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_unknown_open_book() -> None:
     """The open book is not in BookOrbit: that is no failed sync. The Home refreshes, the
     other books sync, and the book's reading time stays queued for when BookOrbit has it."""
@@ -181,7 +172,6 @@ def scenario_sleep_sync_unknown_open_book() -> None:
         assert queue.exists(), "the reading time of a book the server does not know was thrown away"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sleep_sync_damaged_open_book() -> None:
     """An open book that does not load leaves the rest of the sleep sync to run."""
     manifest, _ = load_seed()
@@ -202,7 +192,6 @@ def scenario_sleep_sync_damaged_open_book() -> None:
             "the damaged book kept the others from syncing"
 
 
-@needs(*SLEEP_REPEAT_SIM_ENVS)
 def scenario_sleep_sync_outcome() -> None:
     """Each sleep sync leaves how it went for Settings > BookOrbit Sync and for the early retry
     (its timer is armed past the simulator's end: BookOrbitNewBooksTest covers the policy). The
@@ -226,7 +215,6 @@ def scenario_sleep_sync_outcome() -> None:
         assert fs.last_sleep_sync() == SYNC_DONE, f"recorded as {fs.last_sleep_sync()}, not as done"
 
 
-@needs(*RECENT_SYNC_SIM_ENVS)
 def scenario_sync_on_open() -> None:
     """With Wi-Fi at Home up, opening a book first pulls its BookOrbit position: the
     server's newer save is where the book opens."""

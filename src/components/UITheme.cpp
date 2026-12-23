@@ -16,7 +16,6 @@
 #include <string>
 #include <vector>
 
-#include "DeviceCapabilities.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/themes/BaseTheme.h"
@@ -89,13 +88,7 @@ void UITheme::rebuildMetricVariants() {
 const ThemeMetrics& UITheme::getMetrics() const {
   const uint8_t setting = SETTINGS.displayStatusBarTextSize;
   const size_t size = setting < 3 ? setting : 0;
-#if CROSSINK_APP_CAP_TOUCH
-  // Touch initializes after static construction on some profiles. Both sets
-  // already exist, so this lookup never mutates a published metric object.
-  return metricVariants[size + (gpio.hasTouch() ? 3 : 0)];
-#else
   return metricVariants[size];
-#endif
 }
 
 // Screen area excluding the button hints
@@ -133,8 +126,8 @@ Rect UITheme::getScreenSafeArea(const GfxRenderer& renderer, bool hasFrontButton
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
   // Touch capability is fixed per build; the shared layout covers both targets.
   // cppcheck-suppress knownConditionTrueFalse
-  if (hasSideButtonHints && !gpio.hasTouch()) {
-    if (deviceHasEdgeSideButtons(gpio)) left += getMetrics().sideButtonHintsWidth;
+  if (hasSideButtonHints) {
+    left += getMetrics().sideButtonHintsWidth;
     right += getMetrics().sideButtonHintsWidth;
   }
   const int x = std::max(safeArea.x, left);
@@ -296,8 +289,7 @@ int UITheme::getHintSafeX(const GfxRenderer& renderer, const int x, const int wi
 
 int UITheme::getTopStatusBarY(const GfxRenderer& renderer) {
   const int legacyY = getInstance().getMetrics().topPadding + getTopStatusBarInset(renderer);
-  return HalScreenCalibration::panelLayout().topStatusBarY(renderer.getViewableInsets(),
-                                                           static_cast<unsigned>(renderer.getOrientation()), legacyY);
+  return renderer.getViewableInsets().topOrigin(static_cast<unsigned>(renderer.getOrientation()), legacyY);
 }
 
 Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height) {
@@ -305,11 +297,10 @@ Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height) {
   // drawDisplayStatusBar adds the existing board offset exactly once.
   const int y =
       std::max(static_cast<int>(insets.edges[0]), getTopStatusBarY(renderer) - getTopStatusBarInset(renderer));
-  const auto panel = HalScreenCalibration::panelLayout();
   const auto corners = renderer.getViewableInsets().corners(static_cast<unsigned>(renderer.getOrientation()));
   const int left = std::max<int>(insets.edges[3], corners[0]);
   const int right = std::max<int>(insets.edges[1], corners[1]);
-  return Rect{left, y + panel.headerOffsetY, renderer.getScreenWidth() - left - right, height};
+  return Rect{left, y, renderer.getScreenWidth() - left - right, height};
 }
 
 Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height, const Rect& area) {
@@ -322,19 +313,8 @@ Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height, const
 }
 
 int UITheme::getTopStatusBarInset(const GfxRenderer& renderer) {
-#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
-  // The Sticky panel remains usable closer to its top edge than the shared
-  // status-bar layout assumes. Keep the clock and battery in that space.
-  (void)renderer;
-  return -5;
-#elif (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
-    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC)
-  // The X4 Pro and X4 Classic panels sit slightly recessed behind the
-  // portrait top bezel.
+  // The panel sits slightly recessed behind the portrait top bezel.
   return renderer.getOrientation() == GfxRenderer::Orientation::Portrait ? 5 : 0;
-#endif
-
-  return HalScreenCalibration::panelLayout().statusBarOffsetY;
 }
 
 // Centered text implementation that takes the safe area into account

@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--env', default='x4-pro-simulator')
+    parser.add_argument('--env', default='x4-classic-simulator')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -60,8 +60,7 @@ def main():
                 archive.writestr('chapter.xhtml', iv + cipher)
                 archive.writestr('plain.txt', 'plain resource')
         tilt_preferences = {'tiltPageTurn': 1, 'tiltPageTurnDirection': 2, 'tiltNextPageOnly': 1, 'tiltSensitivity': 2}
-        if args.env == 'simulator':
-            write('/.crosspoint/crossink-settings.json', tilt_preferences)
+        write('/.crosspoint/crossink-settings.json', tilt_preferences)
         event_attempts = []
         encoded_downloads = set()
         forbidden_requests = []
@@ -217,35 +216,19 @@ def main():
                     except (urllib.error.URLError, ConnectionError):
                         if time.monotonic() >= deadline: raise TimeoutError(log.read_text()[-5000:])
                         time.sleep(.1)
-                if args.env == 'simulator':
-                    settings_body, _ = request('/api/settings')
-                    settings = {row['key']: row for row in json.loads(settings_body)}
-                    assert not tilt_preferences.keys() & settings.keys(), settings.keys()
-                    for key in ('shortPwrBtn', 'longPwrBtn', 'longPressMenuAction', 'longPressBackAction'):
-                        assert not any('tilt' in option.lower() for option in settings[key]['options'])
-                    last_action = len(settings['shortPwrBtn']['options']) - 1
-                    request('/api/settings', {'shortPwrBtn': last_action} | dict.fromkeys(tilt_preferences, 0))
-                    settings_body, _ = request('/api/settings')
-                    settings = {row['key']: row for row in json.loads(settings_body)}
-                    assert settings['shortPwrBtn']['value'] == last_action
-                    saved = json.loads((sd / '.crosspoint/crossink-settings.json').read_text())
-                    assert all(saved[key] == value for key, value in tilt_preferences.items()), saved
-                elif args.env == 'simulator-X3':
-                    settings_body, _ = request('/api/settings')
-                    settings = {row['key']: row for row in json.loads(settings_body)}
-                    assert settings['tiltSensitivity']['options'] == ['Low', 'Normal', 'High']
-                    assert settings['tiltSensitivity']['value'] == 1
-                    for value in (0, 1, 2):
-                        request('/api/settings', {'tiltSensitivity': value})
-                        settings_body, _ = request('/api/settings')
-                        settings = {row['key']: row for row in json.loads(settings_body)}
-                        assert settings['tiltSensitivity']['value'] == value
-                        saved = json.loads((sd / '.crosspoint/crossink-settings.json').read_text())
-                        assert saved['tiltSensitivity'] == value
-                    request('/api/settings', {'tiltSensitivity': 255})
-                    settings_body, _ = request('/api/settings')
-                    settings = {row['key']: row for row in json.loads(settings_body)}
-                    assert settings['tiltSensitivity']['value'] == 2
+                # The simulator has no motion sensor: tilt stays off the page, and its saved values survive.
+                settings_body, _ = request('/api/settings')
+                settings = {row['key']: row for row in json.loads(settings_body)}
+                assert not tilt_preferences.keys() & settings.keys(), settings.keys()
+                for key in ('shortPwrBtn', 'longPwrBtn', 'longPressMenuAction', 'longPressBackAction'):
+                    assert not any('tilt' in option.lower() for option in settings[key]['options'])
+                last_action = len(settings['shortPwrBtn']['options']) - 1
+                request('/api/settings', {'shortPwrBtn': last_action} | dict.fromkeys(tilt_preferences, 0))
+                settings_body, _ = request('/api/settings')
+                settings = {row['key']: row for row in json.loads(settings_body)}
+                assert settings['shortPwrBtn']['value'] == last_action
+                saved = json.loads((sd / '.crosspoint/crossink-settings.json').read_text())
+                assert all(saved[key] == value for key, value in tilt_preferences.items()), saved
                 assert len(event_attempts) >= 6 and event_attempts[0] == event_attempts[1], event_attempts
                 assert any(p['name'] == 'json' for p in json.loads(plugins))
                 script, script_headers = request('/plugin?name=json&file=plugin.js')

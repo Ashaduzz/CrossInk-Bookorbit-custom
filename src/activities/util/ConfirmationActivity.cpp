@@ -7,10 +7,8 @@
 
 ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const std::string& heading, const std::string& body,
-                                           bool ignoreInitialConfirmRelease, bool overrideDisabledReaderTouchscreen)
-    : Activity("Confirmation", renderer, mappedInput),
-      ignoreConfirmRelease(ignoreInitialConfirmRelease),
-      overrideDisabledReaderTouchscreen(overrideDisabledReaderTouchscreen) {
+                                           bool ignoreInitialConfirmRelease)
+    : Activity("Confirmation", renderer, mappedInput), ignoreConfirmRelease(ignoreInitialConfirmRelease) {
   popupTitle.reserve(heading.size() + body.size() + 1);
   popupTitle = heading;
   if (!heading.empty() && !body.empty()) {
@@ -21,9 +19,6 @@ ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputMan
 
 void ConfirmationActivity::onEnter() {
   Activity::onEnter();
-  if (overrideDisabledReaderTouchscreen) {
-    mappedInput.setReaderTouchscreenOverride(true);
-  }
 
   const char* options[] = {customCancelLabel.empty() ? I18N.get(cancelLabel) : customCancelLabel.c_str(),
                            customConfirmLabel.empty() ? I18N.get(confirmLabel) : customConfirmLabel.c_str()};
@@ -38,12 +33,7 @@ void ConfirmationActivity::onEnter() {
   requestUpdate(true);
 }
 
-void ConfirmationActivity::onExit() {
-  if (overrideDisabledReaderTouchscreen) {
-    mappedInput.setReaderTouchscreenOverride(false);
-  }
-  Activity::onExit();
-}
+void ConfirmationActivity::onExit() { Activity::onExit(); }
 
 void ConfirmationActivity::render(RenderLock&&) {
   if (confirmPopup.processRender(renderer, mappedInput)) return;

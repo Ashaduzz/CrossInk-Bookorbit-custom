@@ -4,40 +4,9 @@
 
 #include <cstring>
 
-// The board name derives from the FREEINK_DEVICE_* build flags so every
-// environment (and any fork built from this source) is tagged automatically.
-// X3/X4 share one ESP32-C3 compatibility binary and one tag.
-#if FREEINK_DEVICE_X4PRO
-#define CROSSINK_BOARD_NAME "x4pro"
-#elif FREEINK_DEVICE_X4CLASSIC
+// The X4 Classic's tag. It must not change: readers already in use compare a new
+// image's tag with their own before they install it.
 #define CROSSINK_BOARD_NAME "x4c"
-#elif FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-#define CROSSINK_BOARD_NAME "x4"
-#elif FREEINK_DEVICE_EEGO_A4
-#define CROSSINK_BOARD_NAME "eego_a4"
-#elif FREEINK_DEVICE_PICCO
-#define CROSSINK_BOARD_NAME "picco"
-#elif FREEINK_DEVICE_STICKY
-#define CROSSINK_BOARD_NAME "sticky"
-#elif FREEINK_DEVICE_PAPERMONO
-#define CROSSINK_BOARD_NAME "papermono"
-#elif FREEINK_DEVICE_M5PAPER
-#define CROSSINK_BOARD_NAME "m5paper"
-#elif FREEINK_DEVICE_LILYGO
-#define CROSSINK_BOARD_NAME "lilygo"
-#elif FREEINK_DEVICE_M5
-#define CROSSINK_BOARD_NAME "m5"
-#elif FREEINK_DEVICE_MURPHY
-#define CROSSINK_BOARD_NAME "murphy"
-#elif FREEINK_DEVICE_MURPHY_M4
-#define CROSSINK_BOARD_NAME "murphy-m4"
-#elif FREEINK_DEVICE_DELINK
-#define CROSSINK_BOARD_NAME "delink"
-#elif FREEINK_DEVICE_PAPERS3
-#define CROSSINK_BOARD_NAME "papers3"
-#else
-#error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
-#endif
 
 namespace board_tag {
 

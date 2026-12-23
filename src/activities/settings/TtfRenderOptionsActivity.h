@@ -53,7 +53,6 @@ class TtfRenderOptionsActivity final : public Activity {
   bool save();
   void finishWithResult();
   static void optionsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildOptionsScreen(UiApp::ScreenType& screen);
 
  public:
@@ -70,7 +69,6 @@ class TtfRenderOptionsActivity final : public Activity {
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return readerMode_; }
   bool allowPowerAsConfirmInReaderMode() const override { return readerMode_; }
-  bool allowGlobalHomeGesture() const override { return false; }
 };
 
 #endif

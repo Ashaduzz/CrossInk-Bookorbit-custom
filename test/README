@@ -13,7 +13,7 @@ More information about PlatformIO Unit Testing:
 Simulator smoke test:
 
 - Run `./scripts/run_simulator_smoke_test.py` from the repo root.
-- The script builds `env:simulator`, creates a temporary `fs_`, copies a test EPUB into it, opens common screens, renders them, drives reader page/menu input, and fails on crashes or missing success output.
+- The script builds `env:x4-classic-simulator`, creates a temporary `fs_`, copies a test EPUB into it, opens common screens, renders them, drives reader page/menu input, and fails on crashes or missing success output.
 - Use `--book path/to/book.epub` to choose a specific EPUB and `--page-turns 10` to change how far the reader flow navigates.
 - Use `--theme lyra-carousel` to run the flow with a specific UI theme. Supported names include `classic`, `lyra`, `lyra-extended`, `roundedraff`, and `lyra-carousel`.
 - Use `--no-build` to reuse the existing simulator binary or `--window` to show the SDL window instead of running headless.
@@ -26,7 +26,7 @@ Expected coverage:
 
 Limits:
 
-- It does not replace hardware testing. The desktop simulator has different memory, filesystem, timing, display, sleep, button, battery, USB, Wi-Fi, and OTA behavior than the ESP32-C3 device.
+- It does not replace hardware testing. The desktop simulator has different memory, filesystem, timing, display, sleep, button, battery, USB, Wi-Fi, and OTA behavior than the X4 Classic.
 - It should not be expected to catch exact hardware heap pressure, SD-card locking/timing issues, e-ink ghosting or refresh quality, real deep-sleep wake behavior, electrical button behavior, subtle visual layout problems, or EPUB cases that are not present in the selected test book.
 - After a simulator pass, still verify important changes on hardware with the same EPUB and theme by turning pages, opening the reader menu, entering Reader Options, toggling a setting, backing out, and watching for crashes or memory-related logs.
 
@@ -90,8 +90,8 @@ Language and hyphenation downloads:
 - `--asset-captures /tmp/asset-captures` writes framebuffer images for offline
   listing, progress, overwrite confirmation, source/runtime state, and error
   screens at small/large scales and portrait/landscape orientations. Repeat with
-  `--env x4-pro-simulator --language-file lib/I18n/translations/arabic.yaml
---language-installer /path/to/I18nIntegrationTool` for actual touch targets and
+  `--language-file lib/I18n/translations/arabic.yaml
+--language-installer /path/to/I18nIntegrationTool` for
   an installed RTL locale. The installer must come from the same source build.
 - The matching-snapshot run also checks installed hyphenation identity and its
   Update action independently of current/previous SD source status. Reapplying
@@ -101,14 +101,14 @@ Language and hyphenation downloads:
   this mock suite. Do not use that configuration for distribution. The simulator
   dependency must implement actual SHA-256 and report directory iteration errors;
   a placeholder hash is unsuitable for these tests.
-- On X3/X4 and a touch S3 device, verify entry restart, saved EPUB position,
-  offline source state, button/touch Cancel, current/previous/unknown source
+- On the X4 Classic, verify entry restart, saved EPUB position,
+  offline source state, Cancel, current/previous/unknown source
   status, overwrite warning, SD full/removal, and a power interruption during
   staging/replacement. Verify a completed download leaves active language and
   installed packs unchanged, then explicit activation restarts to Home. Inspect
   internal heap/largest block and stack high-water marks through catalog fetch,
   YAML/large-pack validation, flash activation, and subsequent reading with an
-  SD font. S3 additionally requires PSRAM and internal/DMA memory checks.
+  SD font, and the free PSRAM and internal/DMA memory.
 - Real endpoint certificate/hostname/redirect qualification and power-loss tests
   remain hardware release checks. Simulator mocks do not establish those claims.
 
@@ -150,6 +150,6 @@ OPDS discovery and scoped requests:
   cannot prove trailer completion. It does not change certificate verification: OPDS WOLFSSL retains its existing
   verification limitation; asset companions stay on CA-verified ESP HTTP.
 - These doubles do not establish hardware TLS peak memory, stale-socket timing
-  or power-loss behavior. Test a Basic-protected local catalog on X3/X4, linked
+  or power-loss behavior. Test a Basic-protected local catalog, linked
   search, repeated entry/exit, an interrupted EPUB download and low-memory
   fallback. OAuth/token grants, federated sign-in and LCP remain unsupported.

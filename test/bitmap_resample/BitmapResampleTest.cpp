@@ -48,40 +48,6 @@ std::vector<uint8_t> create24BitBmp(const int width, const int height, const boo
 
 }  // namespace
 
-TEST(BitmapResample, PiccoConvertsNativeSourceGraysOnceAtOutputSize) {
-  constexpr int width = 128, height = 128, header = 70;
-  std::vector<uint8_t> bytes(header + width / 4 * height, 0xaa);  // Native light gray.
-  std::fill_n(bytes.begin(), header, 0);
-  bytes[0] = 'B';
-  bytes[1] = 'M';
-  writeLe32(bytes, 2, bytes.size());
-  writeLe32(bytes, 10, header);
-  writeLe32(bytes, 14, 40);
-  writeLe32(bytes, 18, width);
-  writeLe32(bytes, 22, height);
-  writeLe16(bytes, 26, 1);
-  writeLe16(bytes, 28, 2);
-  for (int level = 0; level < 4; ++level) std::fill_n(bytes.begin() + 54 + level * 4, 3, level * 85);
-  for (auto profile : {ImageToneProfile::Even, ImageToneProfile::PiccoCover}) {
-    HalFile file(bytes);
-    Bitmap bitmap(file, true, profile);
-    ASSERT_EQ(bitmap.parseHeaders(), BmpReaderError::Ok);
-    const bool source = profile == ImageToneProfile::PiccoCover;
-    EXPECT_EQ(bitmap.setDitheredOutputSize(64, 64), source);
-    std::vector<uint8_t> scratch(bitmap.getRowBytes()), row(bitmap.getWidth() / 4);
-    int whites = 0;
-    for (int y = 0; y < bitmap.getHeight(); ++y) {
-      ASSERT_EQ(bitmap.readNextRow(row.data(), scratch.data()), BmpReaderError::Ok);
-      for (int x = 0; x < bitmap.getWidth(); ++x) {
-        const int shade = row[x / 4] >> (6 - 2 * (x % 4)) & 3;
-        ASSERT_GE(shade, 2);
-        whites += shade == 3;
-      }
-    }
-    EXPECT_EQ(whites, 0);
-  }
-}
-
 TEST(BitmapResample, DownsamplesBeforeDitheringAndRewindsDeterministically) {
   HalFile file(create24BitBmp(480, 800));
   Bitmap bitmap(file, true);

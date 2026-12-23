@@ -8,7 +8,7 @@ fresh checkout — needs these shims applied to the fetched copy under
 the script is idempotent and turns into a no-op as upstream catches up.
 
 Usage: python3 test/integration/ci/patch_simulator_package.py [env...]
-       (default env: simulator)
+       (default env: x4-classic-simulator)
 
 Run `pio pkg install -e <env>` first so the package exists.
 """
@@ -202,7 +202,7 @@ def patch_env(env: str) -> None:
 
 
 def main() -> int:
-    for env in sys.argv[1:] or ["simulator"]:
+    for env in sys.argv[1:] or ["x4-classic-simulator"]:
         patch_env(env)
     return 0
 

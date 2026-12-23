@@ -41,17 +41,6 @@ OpdsServerListActivity::OpdsServerListActivity(GfxRenderer& renderer, MappedInpu
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
 
-void OpdsServerListActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<OpdsServerListActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->getItemCount())) return;
-  self->selectedIndex = event.value;
-  // Activation opens an editor/browser or repaints a new value; a lingering
-  // flash would gray an unrelated row.
-  self->app.clearTapFlash();
-  self->handleSelection();
-  self->requestUpdate();
-}
-
 void OpdsServerListActivity::onEnter() {
   Activity::onEnter();
 
@@ -62,7 +51,6 @@ void OpdsServerListActivity::onEnter() {
   visibleRows = 1;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &OpdsServerListActivity::onRowEvent, this);
   app.setScreen(&OpdsServerListActivity::listScreen, this);
   requestUpdate();
 }
@@ -74,8 +62,7 @@ void OpdsServerListActivity::loop() {
 
   auto activateSelected = [this] { handleSelection(); };
 
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     if (pickerMode) {
       activityManager.goToFileTransfer();
     } else {
@@ -89,31 +76,10 @@ void OpdsServerListActivity::loop() {
     return;
   }
 
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
-  }
-
   const int itemCount = getItemCount();
   if (itemCount > 0) {
     // Swipes scroll the viewport; the selection stays put and button
     // navigation pulls the view back to it.
-    const auto swipe = mappedInput.wasSwipe();
-    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-      const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows;
-      const int next = scrollListBy(topIndex, delta, visibleRows, itemCount);
-      if (next != topIndex) {
-        topIndex = next;
-        requestUpdate();
-      }
-      return;
-    }
     const auto moveSelection = [this, itemCount](const int index) {
       selectedIndex = index;
       topIndex = followListSelection(selectedIndex, topIndex, visibleRows, itemCount);
@@ -257,15 +223,8 @@ void OpdsServerListActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
-
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_OPDS_SERVERS), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_OPDS_SERVERS));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_OPDS_SERVERS));
 
   uiReady = false;
   renderUiApp(app, uiTarget);

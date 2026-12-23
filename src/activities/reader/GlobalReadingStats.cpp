@@ -61,7 +61,6 @@ static constexpr int GLOBAL_STATS_FILE_SIZE = static_cast<int>(GlobalReadingStat
 static constexpr char GLOBAL_STATS_PATH[] = "/.crosspoint/global_stats.bin";
 static constexpr char SYNCED_STATS_DIR[] = "/.crosspoint/synced_stats";
 static bool s_blockDestructiveSave = false;
-static uint32_t s_localResetRevision = 0;
 
 // Bind the cached calendar to the selected server/account without storing credentials.
 std::string serverStreakPath() {
@@ -425,9 +424,6 @@ bool GlobalReadingStats::restoreBackup(const char* backupPath) {
     return false;
   }
   s_blockDestructiveSave = false;
-  // An open reader must replace its live counters after explicit restoration.
-  // resetLocal() and recovery share this revision (defined below).
-  ++s_localResetRevision;
   return true;
 }
 
@@ -512,17 +508,11 @@ bool GlobalReadingStats::resetLocal() {
   fresh.counterId = StatsCounterId::create();
   if (path.empty() || !saveToFile(fresh, path.c_str(), (path + ".bak").c_str())) return false;
   ReadingDailyMinutes::reset();
-  s_localResetRevision++;
   return true;
 }
 
-uint32_t GlobalReadingStats::localResetRevision() { return s_localResetRevision; }
-
 #ifdef STATS_STORAGE_TEST
-void resetGlobalReadingStatsForTest() {
-  s_blockDestructiveSave = false;
-  s_localResetRevision = 0;
-}
+void resetGlobalReadingStatsForTest() { s_blockDestructiveSave = false; }
 #endif
 
 void GlobalReadingStats::recordReadingSpan(const ReadingStatsDateTime& localStart, const uint32_t seconds) {

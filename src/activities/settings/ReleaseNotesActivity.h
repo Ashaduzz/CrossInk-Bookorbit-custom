@@ -26,8 +26,6 @@ class ReleaseNotesActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  // Vertical swipes page the notes, including swipes that start on the bottom actions.
-  bool allowGlobalHomeSwipeGesture() const override { return false; }
 
 #ifdef SIMULATOR
   bool simulatorUpdateOffered() const { return updateOffered; }
@@ -82,7 +80,6 @@ class ReleaseNotesActivity final : public Activity {
   void markSeen();
   void close();
   Rect headerRect() const;
-  bool usesBackHeader() const;
   const char* primaryLabel() const;
   int actionCount() const;
   void addItem(const char* title, const char* body, const StrId* path, uint8_t pathLength, const char* literal,

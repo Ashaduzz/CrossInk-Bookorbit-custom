@@ -14,7 +14,6 @@ class ScreenCalibrationActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool allowGlobalHomeSwipeGesture() const override { return false; }
 #ifdef SIMULATOR
   friend struct ScreenCalibrationSmokeTest;
   const ScreenInsets& simulatorDraft() const { return draft; }
@@ -37,5 +36,4 @@ class ScreenCalibrationActivity final : public Activity {
   void activate();
   void navigate(int delta);
   static void calibrationScreen(UiApp::ScreenType& screen, void* user);
-  static void onControl(const freeink::ui::ActionEvent& event, void* user);
 };

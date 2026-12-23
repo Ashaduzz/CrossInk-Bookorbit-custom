@@ -31,18 +31,13 @@ enum class SettingAction {
   OPDSBrowser,
   Plugins,
   DisplaySleepScreen,
-  DisplayFrontlight,
   ReaderFontOptions,
   ReaderPageLayout,
   ScreenMargin,
   QuickActions,
   ControlsPowerButton,
-  ControlsHomeButton,
   ControlsFrontButtons,
   ControlsSideButtons,
-  ControlsTapsGestures,
-  ControlsTwoFingerSwipe,
-  ControlsEdgeGestures,
   ReleaseNotes,
   About,
   SystemDevice,
@@ -162,18 +157,6 @@ struct SettingInfo {
     return s;
   }
 
-  static SettingInfo Value16(StrId nameId, uint16_t CrossPointSettings::* ptr, const ValueRange valueRange,
-                             const char* key = nullptr, StrId category = StrId::STR_NONE_OPT) {
-    SettingInfo s;
-    s.nameId = nameId;
-    s.type = SettingType::VALUE;
-    s.value16Ptr = ptr;
-    s.valueRange = valueRange;
-    s.key = key;
-    s.category = category;
-    return s;
-  }
-
   static SettingInfo String(StrId nameId, char* ptr, size_t maxLen, const char* key = nullptr,
                             StrId category = StrId::STR_NONE_OPT) {
     SettingInfo s;
@@ -253,19 +236,14 @@ class SettingsActivity final : public Activity {
   // Per-category settings derived from shared list + device-only actions
   std::vector<SettingInfo> displaySettings;
   std::vector<SettingInfo> displaySleepSettings;
-  std::vector<SettingInfo> displayFrontlightSettings;
   std::vector<SettingInfo> readerSettings;
   std::vector<SettingInfo> readerFontSettings;
   std::vector<SettingInfo> readerPageLayoutSettings;
   std::vector<SettingInfo> readerScreenMarginSettings;
   std::vector<SettingInfo> controlsSettings;
   std::vector<SettingInfo> controlsPowerSettings;
-  std::vector<SettingInfo> controlsHomeButtonSettings;
   std::vector<SettingInfo> controlsFrontButtonSettings;
   std::vector<SettingInfo> controlsSideButtonSettings;
-  std::vector<SettingInfo> controlsTapsGesturesSettings;
-  std::vector<SettingInfo> controlsTwoFingerSwipeSettings;
-  std::vector<SettingInfo> controlsEdgeGestureSettings;
   std::vector<SettingInfo> systemSettings;
   std::vector<SettingInfo> systemDeviceSettings;
   std::vector<SettingInfo> systemAdvancedSettings;
@@ -277,13 +255,9 @@ class SettingsActivity final : public Activity {
 
   bool preserveQuickResumeTimeoutOn = false;
   bool quickResumeTimeoutAutoEnabled = false;
-  // The frontlight-panel shortcut opens Settings as a transient Home menu.
-  // Its swipe-up closes the screen; regular Settings keeps swipe scrolling.
-  bool dismissOnUpSwipe = false;
-  // The frontlight drawer pushes Settings over an active reader. Closing that
-  // instance must pop back to the panel instead of replacing the reader with Home.
+  // File Browser pushes its settings over itself. Closing that instance must pop back
+  // to it instead of replacing the stack with Home.
   bool returnToParentOnClose = false;
-  bool touchscreenRecovery = false;
   View view = View::Root;
   // Settings can be created over a landscape reader. Its teardown resets the
   // renderer before this activity enters, so retain the requested layout.
@@ -333,8 +307,6 @@ class SettingsActivity final : public Activity {
   int topIndex = 0;     // viewport scroll position, decoupled from the selection
 
   static void settingsScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onTabEvent(const freeink::ui::ActionEvent& event, void* user);
   static std::string settingValueText(const SettingInfo& setting);
   void buildSettingsScreen(UiApp::ScreenType& screen);
   void applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr);
@@ -361,7 +333,6 @@ class SettingsActivity final : public Activity {
   void toggleCurrentSetting();
   void openSleepTimeoutPicker();
   void openLineHeightPicker();
-  void openFrontlightScheduleTimePicker(uint16_t CrossPointSettings::* valuePtr, StrId titleId);
   void openStringEditor(const SettingInfo& setting);
   void rebuildSettingsLists();
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
@@ -370,15 +341,12 @@ class SettingsActivity final : public Activity {
   bool isFileBrowserView() const { return view == View::FileBrowser; }
 
  public:
-  explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,
-                            bool returnToParentOnClose = false, View view = View::Root);
-  bool allowGlobalHomeSwipeGesture() const override { return !dismissOnUpSwipe && !optionPopup.isActive(); }
-  bool handleHomeGesture() override;
+  explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool returnToParentOnClose = false,
+                            View view = View::Root);
+  bool handleBackHome() override;
   // Opens System > Device with the Download Languages popup once the activity enters.
   void openLanguageDownloadsOnEnter() { openLanguageDownloadsPending = true; }
-  void enableTouchscreenRecovery() { touchscreenRecovery = true; }
 #ifdef SIMULATOR
-  void simulatorOpenFrontButtons();
   int simulatorCategoryIndex() const { return selectedCategoryIndex; }
   int simulatorSelectedIndex() const { return selectedSettingIndex; }
   bool simulatorOptionPopupActive() const { return optionPopup.isActive(); }

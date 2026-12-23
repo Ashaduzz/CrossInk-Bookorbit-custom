@@ -186,8 +186,7 @@ BmpReaderError Bitmap::parseHeaders() {
   //  - Native palette → direct mapping, no processing needed
   //  - High-color + dithering enabled → error-diffusion dithering (Atkinson or Floyd-Steinberg)
   //  - High-color + dithering disabled → simple quantization (no error diffusion)
-  const bool convertSourceLevels = toneProfile == ImageToneProfile::PiccoCover && bpp > 1;
-  if (dithering && (!nativePalette || convertSourceLevels)) {
+  if (dithering && !nativePalette) {
     if (USE_ATKINSON) {
       atkinsonDitherer = new (std::nothrow) AtkinsonDitherer(width, toneProfile);
       if (!atkinsonDitherer || !atkinsonDitherer->isValid()) {

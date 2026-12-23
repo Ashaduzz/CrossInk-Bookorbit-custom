@@ -118,7 +118,6 @@ void SavedItemsHomeActivity::onEnter() {
   visibleRows = 1;
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &SavedItemsHomeActivity::onRowEvent, this);
   app.setScreen(&SavedItemsHomeActivity::listScreen, this);
   requestUpdate();
 }
@@ -129,10 +128,6 @@ void SavedItemsHomeActivity::onExit() {
 }
 
 void SavedItemsHomeActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::compactHeaderRect(renderer))) {
-    onGoHome();
-    return;
-  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onGoHome();
     return;
@@ -159,26 +154,6 @@ void SavedItemsHomeActivity::loop() {
   const int listSize = static_cast<int>(books.size());
   if (listSize == 0) return;
 
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int next = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
-                                  visibleRows, listSize);
-    if (next != topIndex) {
-      topIndex = next;
-      requestUpdate();
-    }
-    return;
-  }
-
   const auto moveSelection = [this, listSize](const int next) {
     selectedIndex = next;
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, listSize);
@@ -194,19 +169,6 @@ void SavedItemsHomeActivity::loop() {
   buttonNavigator.onPreviousContinuous([this, listSize, &moveSelection] {
     moveSelection(ButtonNavigator::previousPageIndex(selectedIndex, listSize, visibleRows));
   });
-}
-
-void SavedItemsHomeActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<SavedItemsHomeActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->books.size())) return;
-  self->selectedIndex = event.value;
-  if (event.longPress) {
-    self->app.clearTapFlash();
-    self->showSavedBookActionMenu(self->selectedIndex, false);
-    return;
-  }
-  self->app.clearTapFlash();
-  self->openSavedItems(self->selectedIndex);
 }
 
 void SavedItemsHomeActivity::listScreen(UiApp::ScreenType& screen, void* user) {
@@ -252,11 +214,7 @@ void SavedItemsHomeActivity::buildListScreen(UiApp::ScreenType& screen) {
 void SavedItemsHomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, tr(STR_BOOKMARKS_AND_CLIPPINGS));
-  } else {
-    CompactHeader::drawTitle(renderer, tr(STR_BOOKMARKS_AND_CLIPPINGS));
-  }
+  CompactHeader::drawTitle(renderer, tr(STR_BOOKMARKS_AND_CLIPPINGS));
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;

@@ -30,7 +30,6 @@
 #include "../reader/EpubReaderUtils.h"
 #include "../reader/TxtReaderActivity.h"
 #include "../reader/XtcReaderActivity.h"
-#include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -53,13 +52,6 @@ constexpr int sleepBuildInfoSideMargin = 20;
 
 ImageToneProfile bookCoverToneProfile(const GfxRenderer& renderer) {
   if (SETTINGS.sleepScreenCoverFilter != CrossPointSettings::NO_FILTER) return ImageToneProfile::Legacy;
-#if FREEINK_DEVICE_PICCO
-  const char* controller = display.getControllerName();
-  if (controller && std::string_view(controller) == "SSD2677") {
-    return SETTINGS.sleepScreen == CrossPointSettings::COVER_OVERLAY ? ImageToneProfile::Even
-                                                                     : ImageToneProfile::PiccoCover;
-  }
-#endif
   return imageToneProfile(renderer.supportsAbsoluteGrayscale());
 }
 
@@ -918,12 +910,10 @@ SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap)
   // Average source pixels before dithering on the screen-sized grid: skipping
   // pixels can erase thin details, while resizing dithered pixels creates seams.
   const bool fit = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::FIT;
-  if ((fit && (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight)) ||
-      (!fit && bitmap.getToneProfile() == ImageToneProfile::PiccoCover && bitmap.getWidth() > pageWidth &&
-       bitmap.getHeight() > pageHeight)) {
+  if (fit && (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight)) {
     const float scaleX = static_cast<float>(pageWidth) / bitmap.getWidth();
     const float scaleY = static_cast<float>(pageHeight) / bitmap.getHeight();
-    const float scale = fit ? std::min(scaleX, scaleY) : std::max(scaleX, scaleY);
+    const float scale = std::min(scaleX, scaleY);
     const int targetWidth = static_cast<int>(std::floor((bitmap.getWidth() - 1) * scale)) + 1;
     const int targetHeight = static_cast<int>(std::floor((bitmap.getHeight() - 1) * scale)) + 1;
     bitmap.setDitheredOutputSize(targetWidth, targetHeight);
@@ -1039,10 +1029,9 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   const auto toneProfile = bookCoverToneProfile(renderer);
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
-  bool sourceBitmap = false;
-  std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
+  std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
   if (coverBmpPath.empty() && SleepCoverAssets::prepareFullCoverForPath(path, cropped, &renderer, toneProfile)) {
-    coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
+    coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
   }
   if (coverBmpPath.empty()) {
     return renderNoCoverSleepScreen();
@@ -1050,9 +1039,8 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   FsFile file;
   if (Storage.openFileForRead("SLP", coverBmpPath, file)) {
-    // Converted caches already contain panel levels; copied BMPs and XTC covers contain source levels.
     const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
-    Bitmap bitmap(file, useImageLevels, sourceBitmap ? toneProfile : imageToneProfile(useImageLevels));
+    Bitmap bitmap(file, useImageLevels, toneProfile);
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
       LOG_DBG("SLP", "Rendering sleep cover: %s", coverBmpPath.c_str());
       if (SETTINGS.sleepScreen == CrossPointSettings::COVER_OVERLAY) {
@@ -1219,19 +1207,10 @@ bool SleepActivity::renderDashboardShelfSleepScreen() const {
 
 void SleepActivity::renderLastScreenSleepScreen() const {
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer);
-  if (ReaderUtils::readerDarkModeEnabled()) {
-    renderer.drawImageInverted(MoonIcon, safe.x, safe.y + safe.height - MOONICON_HEIGHT, MOONICON_WIDTH,
-                               MOONICON_HEIGHT);
-  } else {
-    renderer.drawImage(MoonIcon, safe.x, safe.y + safe.height - MOONICON_HEIGHT, MOONICON_WIDTH, MOONICON_HEIGHT);
-  }
+  renderer.drawImage(MoonIcon, safe.x, safe.y + safe.height - MOONICON_HEIGHT, MOONICON_WIDTH, MOONICON_HEIGHT);
   // Only the moon differs from the displayed frame, so a differential FAST
   // update avoids the flashing clean pass on an inverted night-mode page.
-  if (gpio.deviceIsX3()) {
-    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
-  } else {
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-  }
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
 void SleepActivity::renderBlankSleepScreen() const {

@@ -35,16 +35,6 @@ OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputMan
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
 
-void OpdsSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<OpdsSettingsActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->getMenuItemCount())) return;
-  self->selectedIndex = static_cast<size_t>(event.value);
-  // Activation opens a keyboard or leaves the screen; a lingering flash would
-  // gray an unrelated row.
-  self->app.clearTapFlash();
-  self->handleSelection();
-}
-
 int OpdsSettingsActivity::getMenuItemCount() const {
   return isNewServer ? BASE_ITEMS : BASE_ITEMS + 1;  // +1 for Delete
 }
@@ -75,7 +65,6 @@ void OpdsSettingsActivity::onEnter() {
   visibleRows = 1;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_ROW, &OpdsSettingsActivity::onRowEvent, this);
   app.setScreen(&OpdsSettingsActivity::listScreen, this);
   requestUpdate();
 }
@@ -83,21 +72,6 @@ void OpdsSettingsActivity::onEnter() {
 void OpdsSettingsActivity::onExit() { Activity::onExit(); }
 
 void OpdsSettingsActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    finish();
-    return;
-  }
-  // Touch goes through the FreeInkApp: render() registered the row hit rects;
-  // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
-  }
-
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     finish();
     return;
@@ -109,13 +83,6 @@ void OpdsSettingsActivity::loop() {
   }
 
   const int menuItems = getMenuItemCount();
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    topIndex = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
-                            visibleRows, menuItems);
-    requestUpdate();
-    return;
-  }
   buttonNavigator.onNext([this, menuItems] {
     selectedIndex = (selectedIndex + 1) % menuItems;
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, menuItems);
@@ -369,19 +336,13 @@ void OpdsSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
 void OpdsSettingsActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto pageWidth = renderer.getScreenWidth();
   // Reuse STR_OPDS_BROWSER as the "edit existing server" title.
   // New server creation uses STR_ADD_SERVER.
   const char* header = isNewServer ? tr(STR_ADD_SERVER) : tr(STR_OPDS_BROWSER);
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   const Rect headerRect = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget, headerRect, header, false);
-  } else {
-    GUI.drawHeader(renderer, headerRect, header);
-  }
+  GUI.drawHeader(renderer, headerRect, header);
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;

@@ -12,10 +12,8 @@ import urllib.error
 import urllib.request
 
 from server import load_seed
-from sim import PROGRAM, VERBOSE, SimFs, free_portal_port, needs, sd_card
+from sim import PROGRAM, VERBOSE, SimFs, free_portal_port, sd_card
 
-# The simulator profiles built with CROSSINK_APP_HOME_WIFI (!FREEINK_MCU_C3).
-HOME_WIFI_SIM_ENVS = ("x4-classic-simulator", "sticky-simulator", "x4-pro-simulator")
 # Boot, the first Home paint and the join are done well inside this.
 PAGE_TIMEOUT_S = 30
 # How long a run that must not serve the page is watched before it is called quiet.
@@ -73,7 +71,6 @@ def assert_quiet(url: str, log, what: str) -> None:
         time.sleep(0.5)
 
 
-@needs(*HOME_WIFI_SIM_ENVS)
 def scenario_home_wifi_serves_web_page() -> None:
     """From a boot to Home, the saved network joins without a screen of its own and the web
     page answers, named library.local, with the file list served from the card."""
@@ -88,7 +85,6 @@ def scenario_home_wifi_serves_web_page() -> None:
         assert "WifiSelection" not in output, "a Wi-Fi screen opened for the background join"
 
 
-@needs(*HOME_WIFI_SIM_ENVS)
 def scenario_home_wifi_off_in_book() -> None:
     """Waking into a book leaves the radio off: no join, no web page."""
     manifest, library = load_seed()
@@ -100,7 +96,6 @@ def scenario_home_wifi_off_in_book() -> None:
             assert "-> connected" not in log(), "Wi-Fi at Home joined inside a book"
 
 
-@needs(*HOME_WIFI_SIM_ENVS)
 def scenario_home_wifi_returns_after_book() -> None:
     """Back from a book to Home brings Wi-Fi at Home and the web page back."""
     manifest, library = load_seed()
@@ -112,7 +107,6 @@ def scenario_home_wifi_returns_after_book() -> None:
             assert "-> connected" in log(), "Wi-Fi at Home did not rejoin on Home"
 
 
-@needs(*HOME_WIFI_SIM_ENVS)
 def scenario_home_wifi_setting_off() -> None:
     """With Wi-Fi at Home switched off, Home leaves the radio alone and serves no page."""
     manifest, _ = load_seed()

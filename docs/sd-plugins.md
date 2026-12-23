@@ -86,7 +86,7 @@ Library, choose **Refresh Library** or look in **Browse Files**.
 - **Disable all plugins:** Choose **Disabled** in **Settings > System > Plugins**.
   This stops plugin features and background activity while keeping their files.
 - **Remove one plugin:** In **Home > Plugins**, highlight it and hold **Confirm**
-  for about one second, or touch and hold its row. Choose **Uninstall** and
+  for about one second. Choose **Uninstall** and
   confirm. This deletes that plugin's folder and everything inside it, including
   settings and sign-in details stored there. Books saved elsewhere stay on the
   card. **Cancel** keeps the plugin.

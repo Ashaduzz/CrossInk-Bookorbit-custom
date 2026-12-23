@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <cstring>
 
-#include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
@@ -260,13 +259,11 @@ void BookOrbitHomeModel::loadDevice() {
   device.hasUsage = BatteryUsage::summarize(device.usage);
   device.runningBuild = firmware_version::parseBuildNumber(AppVersion::version());
   device.readyBuild = 0;
-#if CROSSINK_APP_SLEEP_UPDATE_CHECK
   // A popup already answered with Later still counts: the build is still waiting.
   UpdateNotice::Notice notice;
   if (UpdateNotice::load(notice) && firmware_version::compare(notice.tag.c_str(), AppVersion::version()) > 0) {
     device.readyBuild = firmware_version::parseBuildNumber(notice.tag.c_str());
   }
-#endif
 }
 
 namespace {
@@ -395,7 +392,6 @@ void BookOrbitHomeModel::loadRecentStats() {
 
 void BookOrbitHomeModel::loadRatings(const bool favourites, const bool toRate) {
   ratings = Ratings{};
-#if CROSSINK_APP_BOOK_RATINGS
   // ~28 KB on the heap while Home opens, freed when this returns.
   BookRatings::ListStars stars;
   stars.reload();
@@ -464,10 +460,6 @@ void BookOrbitHomeModel::loadRatings(const bool favourites, const bool toRate) {
   }
   LOG_INF("HOME", "Home ratings: %u rated, %u favourites, %u to rate", static_cast<unsigned>(ratings.rated),
           static_cast<unsigned>(ratings.favouriteCount), static_cast<unsigned>(ratings.toRateTotal));
-#else
-  (void)favourites;
-  (void)toRate;
-#endif
 }
 
 void BookOrbitHomeModel::loadDownloads() {

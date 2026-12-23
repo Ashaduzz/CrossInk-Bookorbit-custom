@@ -168,7 +168,7 @@ def read_back(server, path, credentials):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/simulator/program")
+    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/x4-classic-simulator/program")
     parser.add_argument("--server")
     parser.add_argument("--credentials-file", type=Path)
     args = parser.parse_args()

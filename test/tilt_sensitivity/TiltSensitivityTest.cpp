@@ -11,11 +11,7 @@ static_assert(TiltSensitivity::HIGH_SENSITIVITY == 2);
 static_assert(LOW == 0 && HIGH == 1);
 
 unsigned long testNow = 0;
-#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
-constexpr float NORMAL_THRESHOLD = 200.0f;
-#else
 constexpr float NORMAL_THRESHOLD = 270.0f;
-#endif
 
 void start(HalTiltSensor& sensor, uint8_t sensitivity) {
   testNow = 0;
@@ -68,7 +64,7 @@ int main() {
        {TiltSensitivity::LOW_SENSITIVITY, TiltSensitivity::NORMAL, TiltSensitivity::HIGH_SENSITIVITY}) {
     const float strong = NORMAL_THRESHOLD * 1.2f;
     // Presets must remain reachable within the physical gyro range.
-    assert(strong < (NORMAL_THRESHOLD == 200 ? 245.0f : 512.0f));
+    assert(strong < 512.0f);
     for (const float sign : {-1.0f, 1.0f}) {
       HalTiltSensor sensor;
       start(sensor, level);

@@ -55,34 +55,11 @@ lookup, the reader can try preparing it again next time.
 
 The **Look Up Word** option in the reader menu is only visible when a dictionary is active.
 
-### Buttons
-
 1. Open the reader menu and choose **Look Up Word**.
 2. The page becomes a word-select overlay - one word is highlighted, initially near the centre of the page.
 3. Use **Up/Down** to move between rows, **Left/Right** to move between words on the same row.
 4. Press **Confirm** to look up the highlighted word.
 5. Press **Back** to exit word-select without looking anything up.
-
-### Touchscreen
-
-In an EPUB with the touchscreen enabled, touch and hold a
-word for about one second, then lift your finger to open its definition.
-Under **Settings > Controls > Taps & Gestures > Long-press Text**, choose
-**Clip** to save the word immediately or **Ask** to show the floating
-**Look Up** and **Clip** toolbar. Dragging across words opens the toolbar
-in all three modes.
-Drag either selection handle to adjust the highlighted range. To select a phrase,
-keep holding after selection opens, drag to the last word, then lift your
-finger. Hold on the page's final word for about one second to continue onto
-the next page. You do not need to open the reader menu first. **Clip**
-is available without a dictionary; **Look Up** is disabled until one is active.
-The toolbar sits near the selection and hides while you drag. Press **Back** to clear the range,
-or tap outside the selection and toolbar to return to reading.
-
-From a definition, touch and hold a word for about one second to start another
-lookup. Keep holding and drag to select a phrase, then lift your finger to look
-it up. Once word selection is open, touching a word starts the range
-immediately.
 
 ### Quick Lookup
 
@@ -118,8 +95,8 @@ When a word is found, the definition screen shows the headword at the top and th
 
 From a definition screen, you can look up any word within the definition text without returning to the reader.
 
-1. Press **Confirm** (**Look Up Word**) on the definition screen. On a touchscreen, touch and hold the word you want to look up instead.
-2. A word in the definition becomes highlighted. Navigate to any word and press **Confirm**, or lift your finger after the touchscreen selection starts.
+1. Press **Confirm** (**Look Up Word**) on the definition screen.
+2. A word in the definition becomes highlighted. Navigate to any word and press **Confirm**.
 3. A new definition screen opens for that word.
 4. You can chain further by pressing **Look Up Word** again from the new definition.
 5. Short-press **Back** to exit word-select and return to the current definition.
@@ -144,17 +121,7 @@ In word-select mode, you can select a sequence of words to look up as a phrase.
 
 Multi-word select works in both the reader word-select and the definition word-select (chained lookup).
 
-On a touchscreen, use a press-and-drag selection instead of the button
-sequence: touch the first word, drag to the last word, and lift your finger.
-In the EPUB reader, adjust the handles if needed and choose **Look Up** from
-the floating toolbar. Inside a definition, lifting your finger starts the
-lookup immediately. The first long hold on the reading page is only needed
-to enter selection; once word selection is open, touching a word starts the
-range immediately.
-
-Touch selection in the EPUB reader can continue onto the next page in the
-same chapter: drag to the final word and hold there for about one second.
-Button selection and selection inside definitions stay on the current page.
+A selection stays on the current page.
 
 ---
 

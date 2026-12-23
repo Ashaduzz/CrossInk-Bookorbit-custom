@@ -256,13 +256,7 @@ bool ReadingSyncUpload::canSyncReadingStats() {
          KOREADER_STORE.getSyncStats() && SETTINGS.shouldTrackReadingStats();
 }
 
-bool ReadingSyncUpload::syncEntriesOffered() {
-#if CROSSINK_APP_CAP_KOREADER_SYNC
-  return true;
-#else
-  return KOREADER_STORE.hasCredentials();
-#endif
-}
+bool ReadingSyncUpload::syncEntriesOffered() { return KOREADER_STORE.hasCredentials(); }
 
 bool ReadingSyncUpload::canSyncClippings() {
   return KOREADER_STORE.hasCredentials() && KOREADER_STORE.getServerSupport() == SyncServerSupport::SUPPORTED &&

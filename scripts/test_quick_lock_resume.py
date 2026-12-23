@@ -28,7 +28,6 @@ def check_resume(program: Path, suffix: str, activity: str, orientation: int) ->
             "lastSleepFromReader": True,
             "showBootScreen": False,
             "quickLockResumePending": True,
-            "quickLockRestoreFrontlight": True,
         }))
         env = os.environ.copy()
         for key in list(env):
@@ -42,15 +41,14 @@ def check_resume(program: Path, suffix: str, activity: str, orientation: int) ->
         if result.returncode or entered < 0 or "Quick Lock enabled" in output:
             raise AssertionError(f"{suffix} orientation={orientation}: Quick Lock remained active after wake\n{output}")
         state = json.loads((state_dir / "state.json").read_text())
-        if (state.get("openEpubPath") != f"/book.{suffix}" or state.get("quickLockResumePending", False)
-                or state.get("quickLockRestoreFrontlight", False)):
+        if (state.get("openEpubPath") != f"/book.{suffix}" or state.get("quickLockResumePending", False)):
             raise AssertionError(f"{suffix}: wake did not clear transient Quick Lock state: {state}")
         print(f"PASS: {suffix} orientation={orientation} resumes without Quick Lock")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", choices=("simulator", "x4-pro-simulator", "sticky-simulator"), default="simulator")
+    parser.add_argument("--env", default="x4-classic-simulator")
     args = parser.parse_args()
     program = ROOT / ".pio/build" / args.env / "program"
     for orientation in (0, 3):

@@ -85,11 +85,7 @@ void BookOrbitAuthActivity::render(RenderLock&&) {
   // Nothing on this screen is a list, so the header carries the only way out
   // for a finger: the same back button the settings screens use.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_BOOKORBIT_AUTH), /*readerContext=*/false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_BOOKORBIT_AUTH));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_BOOKORBIT_AUTH));
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 
@@ -114,8 +110,7 @@ void BookOrbitAuthActivity::loop() {
     // nothing to return to: both buttons go home. When WiFi came up, onExit() restarts
     // silently to the home screen anyway.
     if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
-        TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+        mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       onGoHome();
     }
   }

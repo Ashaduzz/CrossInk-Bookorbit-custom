@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 
-// The reader menu and the frontlight panel show the same compact progress line.
+// The reader menus show the same compact progress line.
 // A zero page count means that the current format has no chapter page count.
 inline void formatReaderBookProgress(char* buffer, size_t size, uint32_t chapterPage, uint32_t chapterPageCount,
                                      bool chapterPageCountEstimated, int bookPercent) {

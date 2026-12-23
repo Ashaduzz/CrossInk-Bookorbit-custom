@@ -36,6 +36,4 @@ class ClockOffsetActivity final : public Activity {
   void saveToSettings() const;
   void adjustActiveField(int delta);
   void clampForSign();
-  bool fieldFromPoint(int x, int y, Field& field) const;
-  void getTouchControlRects(Rect& upRect, Rect& downRect) const;
 };

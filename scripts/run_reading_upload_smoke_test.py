@@ -39,7 +39,7 @@ def read_progress_snapshot(fs, name='progress-result.json'):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--program', type=Path, default=ROOT / '.pio/build/simulator/program')
+    parser.add_argument('--program', type=Path, default=ROOT / '.pio/build/x4-classic-simulator/program')
     parser.add_argument('--mode', action='append', help='Run only the named scenarios (repeatable)')
     parser.add_argument('--touch', action='store_true', help='Include the touch Back check (requires a touch simulator)')
     args = parser.parse_args()

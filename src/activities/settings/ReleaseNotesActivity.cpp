@@ -30,14 +30,9 @@ constexpr char PATH_SEPARATOR[] = " > ";
 ReleaseNotesActivity::ReleaseNotesActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const Mode mode)
     : Activity("ReleaseNotes", renderer, mappedInput), mode(mode) {}
 
-bool ReleaseNotesActivity::usesBackHeader() const {
-  return mode == Mode::FromSettings && mappedInput.hasTouchHardware();
-}
-
 Rect ReleaseNotesActivity::headerRect() const {
-  if (usesBackHeader()) return TouchHeaderBackButton::headerRect(renderer, mappedInput);
   // Keep the header beside the button hints, which sit on a side edge in landscape.
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   return UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
 }
 
@@ -45,7 +40,7 @@ const char* ReleaseNotesActivity::primaryLabel() const { return primaryText; }
 
 int ReleaseNotesActivity::actionCount() const {
   // Touch FirstRun adds Later; button devices close with Back, so only the main action is on screen.
-  return mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
+  return 1;
 }
 
 namespace {
@@ -65,7 +60,7 @@ TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const bool 
 
 #ifdef SIMULATOR
 Rect ReleaseNotesActivity::simulatorActionRect(const int index) const {
-  const auto actions = actionLayout(renderer, !mappedInput.hasTouch(), actionCount());
+  const auto actions = actionLayout(renderer, true, actionCount());
   return index >= 0 && index < actions.count ? actions.buttons[index] : Rect();
 }
 #endif
@@ -150,13 +145,13 @@ void ReleaseNotesActivity::layout() {
   pageStarts.clear();
   layoutWidth = renderer.getScreenWidth();
   layoutHeight = renderer.getScreenHeight();
-  layoutTouch = mappedInput.hasTouch();
+  layoutTouch = false;
   layoutOrientation = renderer.getOrientation();
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   // Button hints sit on the bottom edge in portrait but on a side edge in landscape.
-  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
+  const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   contentX = safe.x + metrics.contentSidePadding;
   contentWidth = std::max(1, safe.width - 2 * metrics.contentSidePadding);
   const int width = contentWidth;
@@ -170,7 +165,7 @@ void ReleaseNotesActivity::layout() {
 
   const Rect header = headerRect();
   bodyTop = header.y + header.height + metrics.verticalSpacing;
-  bodyBottom = actionLayout(renderer, !mappedInput.hasTouch(), actionCount()).container.y;
+  bodyBottom = actionLayout(renderer, true, actionCount()).container.y;
   bodyBottom -= lineHeight + metrics.verticalSpacing;  // Reserved row for the page indicator, clear of the buttons.
 
   lines.reserve(48);
@@ -241,7 +236,7 @@ void ReleaseNotesActivity::onPrimaryAction() {
     return;
   }
   markSeen();
-  activityManager.goToSettings(false, true);
+  activityManager.goToSettings(true);
 }
 
 // Mirrors SettingsActivity::startLanguageDownload(): persist, then reboot into the network downloader.
@@ -264,41 +259,13 @@ void ReleaseNotesActivity::startUpdate() {
 }
 
 void ReleaseNotesActivity::loop() {
-  if (renderer.getScreenWidth() != layoutWidth || renderer.getScreenHeight() != layoutHeight ||
-      mappedInput.hasTouch() != layoutTouch || renderer.getOrientation() != layoutOrientation) {
+  if (renderer.getScreenWidth() != layoutWidth || renderer.getScreenHeight() != layoutHeight || false != layoutTouch ||
+      renderer.getOrientation() != layoutOrientation) {
     {
       RenderLock lock(*this);
       layout();
     }
     requestUpdate();
-  }
-
-  if (usesBackHeader() && TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    close();
-    return;
-  }
-
-  int x = 0;
-  int y = 0;
-  // Act on a completed tap, so a swipe that starts on the buttons pages instead of dismissing.
-  if (mappedInput.hasTouch() && mappedInput.wasScreenTapped(x, y)) {
-    const int action = TouchActionButtons::indexAt(actionLayout(renderer, false, actionCount()), x, y,
-                                                   TouchActionButtons::kDefaultGap / 2);
-    if (action == 0) {
-      onPrimaryAction();
-      return;
-    }
-    if (action == 1) {
-      close();
-      return;
-    }
-  }
-
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up) {
-    nextPage();
-  } else if (swipe == MappedInputManager::SwipeDir::Down) {
-    previousPage();
   }
 
   buttonNavigator.onNextRelease([this] { nextPage(); });
@@ -322,11 +289,7 @@ void ReleaseNotesActivity::render(RenderLock&&) {
   snprintf(version, sizeof(version), "v%s", RELEASE_NOTES_VERSION);
   const char* title = mode == Mode::FirstRun ? tr(STR_WHATS_NEW) : tr(STR_RELEASE_NOTES);
   const Rect header = headerRect();
-  if (usesBackHeader()) {
-    TouchHeaderBackButton::draw(renderer, header, title, false, 0, version);
-  } else {
-    GUI.drawHeader(renderer, header, title, version);
-  }
+  GUI.drawHeader(renderer, header, title, version);
 
   const size_t first = pageStarts[page];
   const size_t last = page + 1 < static_cast<int>(pageStarts.size()) ? pageStarts[page + 1] : lines.size();
@@ -371,16 +334,12 @@ void ReleaseNotesActivity::render(RenderLock&&) {
   }
 
   const char* labels[2] = {primaryLabel(), tr(STR_LATER)};
-  if (mappedInput.hasTouch()) {
-    TouchActionButtons::draw(renderer, actionLayout(renderer, false, actionCount()), labels, 0, -1, UI_10_FONT_ID);
-  } else {
-    // The on-screen action is the only focusable element, so it is always selected and Confirm presses it.
-    TouchActionButtons::draw(renderer, actionLayout(renderer, true, actionCount()), labels, 0, 0, UI_10_FONT_ID);
-    const auto hints =
-        mappedInput.mapLabels(mappedInput.withBackArrow(mode == Mode::FirstRun ? tr(STR_DONE) : tr(STR_BACK)),
-                              tr(STR_CONFIRM), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
-  }
+  // The on-screen action is the only focusable element, so it is always selected and Confirm presses it.
+  TouchActionButtons::draw(renderer, actionLayout(renderer, true, actionCount()), labels, 0, 0, UI_10_FONT_ID);
+  const auto hints =
+      mappedInput.mapLabels(mappedInput.withBackArrow(mode == Mode::FirstRun ? tr(STR_DONE) : tr(STR_BACK)),
+                            tr(STR_CONFIRM), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  GUI.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
 
   renderer.displayBuffer();
 }

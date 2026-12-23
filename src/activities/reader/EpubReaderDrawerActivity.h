@@ -1,6 +1,5 @@
 #pragma once
 
-#include <AppCapabilities.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FreeInkApp.h>
@@ -50,16 +49,8 @@ class EpubReaderDrawerActivity final : public Activity {
       GlobalSettingsEditCallback endGlobalSettingsEditCallback = nullptr, void* endGlobalSettingsEditContext = nullptr,
       const char* dictionaryFontFamilyName = nullptr, uint8_t dictionaryFontPointSize = 0,
       bool hasDictionaryFontOverride = false, DictionaryFontChangedCallback dictionaryFontChangedCallback = nullptr,
-      void* dictionaryFontChangedContext = nullptr,
-      ReaderDrawerState initialState = initialReaderDrawerState(CROSSINK_APP_CAP_TOUCH),
+      void* dictionaryFontChangedContext = nullptr, ReaderDrawerState initialState = {},
       std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr);
-
-  using SaveBookWordHoldAction = bool (*)(void* ctx, uint8_t action);
-  // Uses the reader settings context supplied to the constructor.
-  void setBookWordHoldAction(uint8_t action, SaveBookWordHoldAction save) {
-    bookWordHoldAction = action;
-    saveBookWordHoldAction = save;
-  }
 
   // Button menu only: shown under the book title. Set before the activity starts.
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
@@ -89,7 +80,6 @@ class EpubReaderDrawerActivity final : public Activity {
 
 #ifdef SIMULATOR
   friend struct ReaderDrawerLayoutSmokeTest;
-  freeink::ui::Rect simulatorHandleRect() const { return drawerHandleRect; }
   const ReaderDrawerState& simulatorState() const { return state; }
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
@@ -101,23 +91,13 @@ class EpubReaderDrawerActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return true; }
-  bool allowFrontlightPanelGesture() const override { return false; }
   // A dirty preview can rebuild the page area itself; after a TTF ID change,
   // an unavailable text snapshot is replaced with a safe blank background.
   bool requiresFreshBackdrop() const override {
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
     return false;  // The full-screen menu paints every pixel itself.
-#else
-    return readerDrawerNeedsExternalBackdrop(previewDirty, previewModel && previewModel->valid(),
-                                             previewFontMetricsChanged);
-#endif
   }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
-  bool allowGlobalHomeGesture() const override { return true; }
-  // Route the touch-screen edge swipe through loop() so it can go Home while
-  // preserving the capacitive Home key's existing drawer-back behavior.
-  bool allowGlobalHomeSwipeGesture() const override { return false; }
-  bool handleHomeGesture() override;
+  bool handleBackHome() override;
 
  private:
   using RowId = ReaderDrawerCatalogItem;
@@ -198,7 +178,6 @@ class EpubReaderDrawerActivity final : public Activity {
   bool previewFontMetricsChanged = false;
   bool fontPreviewLoading = false;
   int16_t previousDrawerEdge = -1;
-  bool draggingSlider = false;
   bool sliderTapPending = false;
   bool buttonFocusActive = false;
   ReaderButtonSliderState buttonSliderState{};
@@ -232,8 +211,6 @@ class EpubReaderDrawerActivity final : public Activity {
 
   SaveSettingsCallback saveReaderSettingsCallback = nullptr;
   void* saveReaderSettingsContext = nullptr;
-  SaveBookWordHoldAction saveBookWordHoldAction = nullptr;
-  uint8_t bookWordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
   SaveGlobalSettingsCallback saveGlobalSettingsCallback = nullptr;
   void* saveGlobalSettingsContext = nullptr;
   GlobalSettingsEditCallback beginGlobalSettingsEditCallback = nullptr;
@@ -250,18 +227,8 @@ class EpubReaderDrawerActivity final : public Activity {
   UiApp app;
   std::atomic<bool> uiReady{false};
   int visibleRows = 1;
-  freeink::ui::Rect drawerHandleRect{};
 
   static void drawerScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onTabEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onBackEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onSliderEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onStepEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onConfirmEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onKeypadKeyEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onKeypadBackspaceEvent(const freeink::ui::ActionEvent& event, void* user);
 
   void buildDrawer(UiApp::ScreenType& screen);
   void drawButtonBookHeader();
@@ -285,7 +252,6 @@ class EpubReaderDrawerActivity final : public Activity {
   // devices move focus through the grid and press Confirm on OK.
   void buildDrawerKeypad(UiApp::ScreenType& screen, bool allowDecimal, const char* value);
   void buildAutoPageTurnPane(UiApp::ScreenType& screen);
-  void buildConfirmButton(UiApp::ScreenType& screen);
   void buildDictionaryPane(UiApp::ScreenType& screen);
   int currentFontSelectionIndex() const;
   void buildFontFamilyPane(UiApp::ScreenType& screen);
@@ -306,7 +272,6 @@ class EpubReaderDrawerActivity final : public Activity {
   static void applySettings(const ReaderSettingsDraft& settings);
   void markSettingChanged(ReaderSettingsChangeMask mask);
   void moveSelection(bool forward, bool page);
-  void scrollBy(int delta);
   void showEnumOptions(RowId row);
   void openEnumOptions(RowId row, StrId title, std::vector<std::string> labels, std::vector<uint8_t> values,
                        int selectedIndex);
@@ -333,7 +298,6 @@ class EpubReaderDrawerActivity final : public Activity {
   int16_t drawerHeight() const;
   freeink::ui::Rect previewBounds() const;
   bool renderPreview(int& previewFontId, std::optional<FontCacheManager::PrewarmScope>& prewarmScope);
-  void renderPreviewWithAntiAliasing(int previewFontId);
   void renderPreviewContents(const ReaderSettingsDraft& previewSettings, int previewFontId);
   void renderPreviewText(const ReaderSettingsDraft& previewSettings, int previewFontId);
   void discoverFonts();

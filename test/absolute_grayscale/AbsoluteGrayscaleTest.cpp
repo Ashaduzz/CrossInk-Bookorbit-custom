@@ -81,16 +81,6 @@ TEST(AbsoluteGrayscale, ImageQuantizersRetainFourEvenLevels) {
   EXPECT_EQ(overlay.processPixel(85, 0), 2);
 }
 
-TEST(AbsoluteGrayscale, PiccoImageMatchesAbsoluteCoverAcrossTheRamp) {
-  AtkinsonDitherer picco(256, ImageToneProfile::PiccoCover), reference(256, ImageToneProfile::Even);
-  for (int y = 0; y < 8; ++y) {
-    for (int x = 0; x < 256; ++x) ASSERT_EQ(picco.processPixel(x, x), reference.processPixel(x, x));
-    picco.nextRow();
-    reference.nextRow();
-  }
-  EXPECT_STREQ(coverToneSuffix(ImageToneProfile::PiccoCover), "_picco_image");
-}
-
 TEST(AbsoluteGrayscale, NonDitheredPngQuantizationUsesFourEvenLevels) {
   EXPECT_EQ(quantizeGrayTo4Level(0), 0);
   EXPECT_EQ(quantizeGrayTo4Level(63), 0);

@@ -12,7 +12,7 @@ import urllib.request
 
 from formats import listings_by_key
 from server import load_seed, server_with_failing_progress, sim_device, want_to_read_epubs
-from sim import (BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, RESTARTS_FOR_DOWNLOAD, SimFs, file_transfer_portal,
+from sim import (BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, file_transfer_portal,
                  run_simulator, sd_card, sleep_sync)
 
 # /.crosspoint/bookorbit_home.bin, BookOrbitHomeSnapshot.
@@ -494,8 +494,7 @@ def scenario_home_portal_pages() -> None:
 
 def scenario_home_download_returns_home() -> None:
     """A book downloaded from a BookOrbit Home shelf ends on Home, not on a catalog listing:
-    after the C3's download boot, or on the S3 boards after the download screen or, with
-    Wi-Fi at Home up, behind Home itself."""
+    after the download screen or, with Wi-Fi at Home up, behind Home itself."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
         fs.write_settings()
@@ -504,21 +503,18 @@ def scenario_home_download_returns_home() -> None:
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
 
         # Library page, then its first stop: the first Discover cover, not on the card yet.
-        script = "3000:RIGHT:120;4500:CONFIRM:120" + ("" if RESTARTS_FOR_DOWNLOAD else ";40000:QUIT")
+        script = "3000:RIGHT:120;4500:CONFIRM:120;40000:QUIT"
         output = run_simulator(fs, input_script=script, choice="none", timeout_s=60)
-        if not RESTARTS_FOR_DOWNLOAD and "Queued book" in output:
+        if "Queued book" in output:
             # Behind Home: it never left.
             assert re.search(r"Background download of book \d+ done", output), "the shelf book never downloaded"
             assert "Listing page" not in output, "the download went through a catalog listing"
             return
         assert "Downloading file" in output, "the shelf book did not start a download"
-        if RESTARTS_FOR_DOWNLOAD:
-            assert "Restarting into the download of book" in output, "the shelf book did not start a download"
         downloaded = output.index("Downloading file")
         after = output[downloaded:]
         assert "Card space read" in after, "Home did not open after the download"
         assert "Listing page" not in after, "the download went back to a catalog listing"
-        assert not (fs.crosspoint / "bookorbit_download.json").exists(), "the download was left to resume"
 
 
 def scenario_home_also_reading_link() -> None:

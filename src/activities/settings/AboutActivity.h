@@ -14,14 +14,12 @@ class AboutActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool allowGlobalHomeSwipeGesture() const override { return !scopePopup.isActive(); }
 #ifdef SIMULATOR
   int simulatorVisibleRows() const { return visibleRows; }
   int simulatorRowCount() const;
   int simulatorTopIndex() const { return topIndex; }
   StrId simulatorExportStatus() const { return exportStatus; }
   const Rect& simulatorExportButtonRect() const { return exportButtonRect; }
-  const OptionPopup& simulatorScopePopup() const { return scopePopup; }
   bool simulatorScopePopupActive() const { return scopePopup.isActive(); }
   bool simulatorExportPressed() const { return app.touchActive(); }
   const char* simulatorFirstHeading() const { return simulatorHeading; }
@@ -38,9 +36,6 @@ class AboutActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   HalDeviceInfo::Snapshot snapshot;
-#if FREEINK_DEVICE_EEGO_A4
-  char uid[9]{};
-#endif
   // Reused by the render-only row provider; no strings/arrays per row or frame.
   char valueBuffer[96]{};
   OptionPopup scopePopup;  // At most three scope choices; reuse the existing popup lifecycle.
@@ -49,7 +44,6 @@ class AboutActivity final : public Activity {
   StrId exportStatus = StrId::STR_SUPPORT_EXPORT_SHORT;
   void chooseExportScope();
   void confirmExport(bool includeBook);
-  static void onExport(const freeink::ui::ActionEvent& event, void* user);
   int topIndex = 0;
   int visibleRows = 1;
 #ifdef SIMULATOR

@@ -441,10 +441,6 @@ std::string Epub::cachePathForFilePath(const std::string& filepath, const std::s
   return cacheDir + "/epub_" + std::to_string(ZipFile::fnvHash64(filepath.c_str(), filepath.size()));
 }
 
-bool Epub::hasCache(const std::string& filepath, const std::string& cacheDir) {
-  return BookMetadataCache::exists(cachePathForFilePath(filepath, cacheDir));
-}
-
 std::string Epub::resolveCachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
   const std::string cachePath = cachePathForFilePath(filepath, cacheDir);
   if (Storage.exists(cachePath.c_str())) {
@@ -1465,27 +1461,6 @@ bool Epub::generateThumbBmp(int width, int height, const GfxRenderer* renderer, 
   return generateThumbBmpInternal(width, height, false, renderer, readerFontId);
 }
 
-bool Epub::generateThumbBmpFromSource(int height, const GfxRenderer* renderer, const int readerFontId) {
-  return generateThumbBmpFromSource(0, height, renderer, readerFontId);
-}
-
-bool Epub::generateThumbBmpFromSource(int width, int height, const GfxRenderer* renderer, const int readerFontId) {
-  normalizeThumbDimensions(width, height);
-  const std::string thumbPath = getThumbBmpPathForDimensions(cachePath, width, height);
-  if (cachedBmpMatchesDimensions(thumbPath, width, height)) return true;
-
-  auto metadata = makeUniqueNoThrow<BookMetadataCache::BookMetadata>();
-  if (!metadata) {
-    LOG_ERR("EBP", "Cannot allocate cover metadata");
-    return false;
-  }
-  setupCacheDir();
-  if (!parseContentOpf(*metadata, /*writeSpineEntries=*/false, /*collectCssFiles=*/false)) {
-    return false;
-  }
-  return generateThumbBmpInternal(width, height, false, renderer, readerFontId, &metadata->coverItemHref);
-}
-
 bool Epub::generateAdaptiveThumbBmp(int width, int height, const GfxRenderer* renderer, const int readerFontId) const {
   return generateThumbBmpInternal(width, height, true, renderer, readerFontId);
 }
@@ -2423,27 +2398,6 @@ bool Epub::isNavigationDocumentSpine(const int spineIndex, bool* const scanSucce
   }
   if (scanSucceeded) *scanSucceeded = true;
   return scanner.isContentsDocument();
-}
-
-// work out the section index for a toc index
-int Epub::getSpineIndexForTocIndex(const int tocIndex) const {
-  if (!bookMetadataCache || !bookMetadataCache->isLoaded()) {
-    LOG_ERR("EBP", "getSpineIndexForTocIndex called but cache not loaded");
-    return 0;
-  }
-
-  if (tocIndex < 0 || tocIndex >= bookMetadataCache->getTocCount()) {
-    LOG_ERR("EBP", "getSpineIndexForTocIndex: tocIndex %d out of range", tocIndex);
-    return 0;
-  }
-
-  const int spineIndex = bookMetadataCache->getTocEntry(tocIndex).spineIndex;
-  if (spineIndex < 0) {
-    LOG_DBG("EBP", "Section not found for TOC index %d", tocIndex);
-    return 0;
-  }
-
-  return spineIndex;
 }
 
 int Epub::getTocIndexForSpineIndex(const int spineIndex) const { return getSpineItem(spineIndex).tocIndex; }

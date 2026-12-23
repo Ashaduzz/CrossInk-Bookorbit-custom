@@ -204,7 +204,6 @@ class PluginCatalogActivity final : public CatalogActivity {
   int listCount() const override { return rowCount(); }
   // Row dispatch: pager rows page, picker rows pick, item rows open/download.
   void activateIndex(int index) override;
-  void onRowLongPress(int index) override;
   bool handleButtons() override;
   void confirmUninstallPlugin(int pickerIndex);
   bool uninstallHoldHandled = false;

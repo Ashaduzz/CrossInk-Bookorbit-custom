@@ -1,7 +1,5 @@
 #include "LastSleepSync.h"
 
-#if CROSSINK_APP_SLEEP_SYNC_REPEAT
-
 #include <HalStorage.h>
 #include <Logging.h>
 #include <WallClock.h>
@@ -52,5 +50,3 @@ Report read() {
 bool worthRetryingSoon() { return recordedThisBoot == Outcome::NoWifi || recordedThisBoot == Outcome::Failed; }
 
 }  // namespace LastSleepSync
-
-#endif

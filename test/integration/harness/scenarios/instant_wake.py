@@ -9,9 +9,8 @@ from __future__ import annotations
 
 from scenarios.device import enter_pin, write_pin
 from server import FRESH_BOOK, load_seed
-from sim import SHORT_PWRBTN_SLEEP, needs, run_simulator, sd_card
+from sim import SHORT_PWRBTN_SLEEP, run_simulator, sd_card
 
-X4_CLASSIC = "x4-classic-simulator"
 WAKE_BOOK = FRESH_BOOK["instant_wake"]
 RUN_TIMEOUT_S = 40
 SLEPT = "Instant Wake: light sleep for up to"
@@ -24,7 +23,6 @@ def instant_wake_env(window_ms: int) -> dict[str, str]:
     return {"CROSSINK_SIM_INSTANT_WAKE_MS": str(window_ms)}
 
 
-@needs(X4_CLASSIC)
 def scenario_instant_wake_wakes_in_place() -> None:
     """A Power press in the light sleep brings the device back without a restart, into the
     book it went to sleep in, and Battery Use sees the wake."""
@@ -44,7 +42,6 @@ def scenario_instant_wake_wakes_in_place() -> None:
         assert WINDOW_OVER not in output and "Entering deep sleep" not in output, "the sleep went on past the wake"
 
 
-@needs(X4_CLASSIC)
 def scenario_instant_wake_pin_lock() -> None:
     """With a Device PIN set, a wake from the light sleep asks for it again before Home."""
     manifest, _ = load_seed()
@@ -66,7 +63,6 @@ def scenario_instant_wake_pin_lock() -> None:
         assert output.count(BOOTED) == 1, "the wake restarted the device"
 
 
-@needs(X4_CLASSIC)
 def scenario_instant_wake_auto_sleep() -> None:
     """The auto-sleep timer ends in the light sleep too, and Power wakes it in place."""
     manifest, _ = load_seed()
@@ -80,7 +76,6 @@ def scenario_instant_wake_auto_sleep() -> None:
         assert output.count(BOOTED) == 1, "the wake restarted the device"
 
 
-@needs(X4_CLASSIC)
 def scenario_instant_wake_hands_off_to_sleep_sync() -> None:
     """When the window runs out untouched, the sleep goes on to the BookOrbit sleep sync,
     behind the same sleep screen."""
@@ -98,7 +93,6 @@ def scenario_instant_wake_hands_off_to_sleep_sync() -> None:
         assert WOKEN not in output, "the device woke without a press"
 
 
-@needs(X4_CLASSIC)
 def scenario_instant_wake_hands_off_to_deep_sleep() -> None:
     """Without Sync on Sleep, a window that runs out ends in deep sleep, and the next Power
     press is an ordinary wake: a fresh boot."""

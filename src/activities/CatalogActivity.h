@@ -70,7 +70,6 @@ class CatalogActivity : public UiListActivity {
   bool buildStatusScreen(UiScreen& screen, bool boldError = true, bool showDownloadTotal = false);
 
  private:
-  static void onSearchEvent(const freeink::ui::ActionEvent&, void* user);
   static void onCancelEvent(const freeink::ui::ActionEvent&, void* user);
 
   // Download input consumes home gestures before ActivityManager sees them.

@@ -138,7 +138,6 @@ class NearbyBookTransferActivity final : public Activity {
   int menuItemCount() const;
   void activateSelected();
   static void menuScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildMenuScreen(UiApp::ScreenType& screen);
 
   static bool supportedFile(const std::string& path);

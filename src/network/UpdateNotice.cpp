@@ -1,9 +1,5 @@
 #include "UpdateNotice.h"
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_SLEEP_UPDATE_CHECK
-
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -99,5 +95,3 @@ void checkQuietly() {
 }
 
 }  // namespace UpdateNotice
-
-#endif  // CROSSINK_APP_SLEEP_UPDATE_CHECK

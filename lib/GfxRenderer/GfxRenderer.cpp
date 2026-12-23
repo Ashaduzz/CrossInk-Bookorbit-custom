@@ -2169,43 +2169,6 @@ void GfxRenderer::drawImage(const uint8_t bitmap[], const int x, const int y, co
   display.drawImage(bitmap, rotatedX, rotatedY, width, height);
 }
 
-void GfxRenderer::drawImageInverted(const uint8_t bitmap[], const int x, const int y, const int width,
-                                    const int height) const {
-  int rotatedX = 0;
-  int rotatedY = 0;
-  rotateCoordinates(orientation, x, y, &rotatedX, &rotatedY, panelWidth, panelHeight);
-  switch (orientation) {
-    case Portrait:
-      rotatedY = rotatedY - height;
-      break;
-    case PortraitInverted:
-      rotatedX = rotatedX - width;
-      break;
-    case LandscapeClockwise:
-      rotatedY = rotatedY - height;
-      rotatedX = rotatedX - width;
-      break;
-    case LandscapeCounterClockwise:
-      break;
-  }
-
-  const int imageWidthBytes = width / 8;
-  if (!frameBuffer || imageWidthBytes <= 0 || rotatedX < 0 || rotatedY < 0) return;
-
-  const int destByteX = rotatedX / 8;
-  for (int row = 0; row < height; row++) {
-    const int destY = rotatedY + row;
-    if (destY >= panelHeight) break;
-
-    const int destOffset = destY * panelWidthBytes + destByteX;
-    const int srcOffset = row * imageWidthBytes;
-    for (int col = 0; col < imageWidthBytes; col++) {
-      if (destByteX + col >= panelWidthBytes) break;
-      frameBuffer[destOffset + col] = static_cast<uint8_t>(~bitmap[srcOffset + col]);
-    }
-  }
-}
-
 void GfxRenderer::drawIcon(const uint8_t bitmap[], const int x, const int y, const int size) const {
   drawIcon(bitmap, x, y, size, size);
 }
@@ -2644,7 +2607,7 @@ void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
   language_benchmark::DisplayScope timing;
 #endif
-  display.displayBuffer(refreshMode, fadingFix || turnOffScreen);
+  display.displayBuffer(refreshMode, turnOffScreen);
 }
 
 size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t* dst,
@@ -2684,12 +2647,6 @@ void GfxRenderer::displayBufferAsync(const HalDisplay::RefreshMode refreshMode) 
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
   language_benchmark::DisplayScope timing;
 #endif
-  // The async path has no turn-off-screen hook, which the sunlight fading fix
-  // relies on; keep those users on the blocking path.
-  if (fadingFix) {
-    display.displayBuffer(refreshMode, fadingFix);
-    return;
-  }
   display.displayBufferAsync(refreshMode);
 }
 
@@ -2700,9 +2657,9 @@ void GfxRenderer::waitRefreshComplete() const {
   display.waitRefreshComplete();
 }
 
-bool GfxRenderer::supportsAsyncRefresh() const { return !fadingFix && display.supportsAsyncRefresh(); }
+bool GfxRenderer::supportsAsyncRefresh() const { return display.supportsAsyncRefresh(); }
 
-bool GfxRenderer::supportsAsyncGrayscaleBase() const { return !fadingFix && display.supportsAsyncGrayscaleBase(); }
+bool GfxRenderer::supportsAsyncGrayscaleBase() const { return display.supportsAsyncGrayscaleBase(); }
 
 std::string GfxRenderer::truncatedText(const int fontId, const char* text, const int maxWidth,
                                        const EpdFontFamily::Style style) const {
@@ -2842,35 +2799,6 @@ int GfxRenderer::getScreenHeight() const {
       return panelHeight;
   }
   return panelWidth;
-}
-
-void GfxRenderer::tapToLogical(float nx, float ny, int& outX, int& outY) const {
-  int phyX = static_cast<int>(nx * panelWidth);
-  int phyY = static_cast<int>(ny * panelHeight);
-  if (phyX < 0) phyX = 0;
-  if (phyX > panelWidth - 1) phyX = panelWidth - 1;
-  if (phyY < 0) phyY = 0;
-  if (phyY > panelHeight - 1) phyY = panelHeight - 1;
-
-  switch (orientation) {
-    case Portrait:
-      outX = panelHeight - 1 - phyY;
-      outY = phyX;
-      break;
-    case PortraitInverted:
-      outX = phyY;
-      outY = panelWidth - 1 - phyX;
-      break;
-    case LandscapeClockwise:
-      outX = panelWidth - 1 - phyX;
-      outY = panelHeight - 1 - phyY;
-      break;
-    case LandscapeCounterClockwise:
-    default:
-      outX = phyX;
-      outY = phyY;
-      break;
-  }
 }
 
 // Translate a logical rect through rotateCoordinates and take the bounding
@@ -3506,7 +3434,7 @@ bool GfxRenderer::displayRetainedGrayscaleOverlay(int x, int y, int width, int h
 
 void GfxRenderer::displayGrayscaleBase(HalDisplay::RefreshMode fallback, const bool turnOffScreen) const {
   absoluteGrayPlanes = false;
-  display.displayGrayscaleBase(fallback, fadingFix || turnOffScreen);
+  display.displayGrayscaleBase(fallback, turnOffScreen);
 }
 
 void GfxRenderer::preconditionGrayscale() const { display.preconditionGrayscale(); }
@@ -3537,7 +3465,7 @@ void GfxRenderer::displayGrayBuffer(const bool turnOffScreen) const {
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
   language_benchmark::DisplayScope timing;
 #endif
-  display.displayGrayBuffer(fadingFix || turnOffScreen);
+  display.displayGrayBuffer(turnOffScreen);
   absoluteGrayPlanes = false;
 }
 
@@ -3672,7 +3600,7 @@ bool GfxRenderer::displayAbsoluteGrayscaleBase(HalDisplay::RefreshMode fallback)
 #ifdef SIMULATOR
   return false;
 #else
-  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, fallback, fadingFix)) return false;
+  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, fallback, false)) return false;
   absoluteGrayPlanes = true;
   return true;
 #endif
@@ -3683,7 +3611,7 @@ bool GfxRenderer::displayDirectGrayscaleBase(HalDisplay::RefreshMode fallback) c
 #ifdef SIMULATOR
   return false;
 #else
-  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, fallback, fadingFix)) return false;
+  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, fallback, false)) return false;
   // Direct uploads complete planes, so grayPlanePixel() must use the absolute
   // encoding rather than overlay masks.
   absoluteGrayPlanes = true;
@@ -3778,16 +3706,10 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
   return chosenId;
 }
 
-bool GfxRenderer::supportsDeferredGrayscaleBase() const {
-  return !fadingFix && display.supportsDeferredGrayscaleBase();
-}
+bool GfxRenderer::supportsDeferredGrayscaleBase() const { return display.supportsDeferredGrayscaleBase(); }
 
 bool GfxRenderer::displayGrayscaleBaseAsync(HalDisplay::RefreshMode fallback) const {
   absoluteGrayPlanes = false;
-  if (fadingFix) {
-    displayGrayscaleBase(fallback);
-    return false;
-  }
   return display.displayGrayscaleBaseAsync(fallback);
 }
 

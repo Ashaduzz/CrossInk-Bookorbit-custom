@@ -60,23 +60,17 @@ EpubReaderPercentSelectionActivity::EpubReaderPercentSelectionActivity(GfxRender
 
 void EpubReaderPercentSelectionActivity::onEnter() {
   Activity::onEnter();
-  mappedInput.setReaderTouchscreenOverride(true);
   ReaderSliderHints::bindFont(uiTarget);
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
-  app.on(ACTION_KEYPAD_KEY, &EpubReaderPercentSelectionActivity::onKeypadKeyEvent, this);
-  app.on(ACTION_KEYPAD_BACKSPACE, &EpubReaderPercentSelectionActivity::onKeypadBackspaceEvent, this);
   app.setScreen(&EpubReaderPercentSelectionActivity::percentScreen, this);
   // Touch devices always use the keypad; it has no slider fallback to return to.
-  keypadActive = mappedInput.hasTouch();
+  keypadActive = false;
   // Set up rendering task and mark first frame dirty.
   requestUpdate();
 }
 
-void EpubReaderPercentSelectionActivity::onExit() {
-  mappedInput.setReaderTouchscreenOverride(false);
-  Activity::onExit();
-}
+void EpubReaderPercentSelectionActivity::onExit() { Activity::onExit(); }
 
 int EpubReaderPercentSelectionActivity::deltaForDisplayStep(const int displaySteps) const {
   // StablePage steps by whole pages; Percent stores centipercent, so a "1" or "10"
@@ -101,7 +95,7 @@ void EpubReaderPercentSelectionActivity::adjustValue(const int delta) {
   requestUpdate();
 }
 
-bool EpubReaderPercentSelectionActivity::isKeypadVisible() const { return mappedInput.hasTouch() || keypadActive; }
+bool EpubReaderPercentSelectionActivity::isKeypadVisible() const { return keypadActive; }
 
 void EpubReaderPercentSelectionActivity::enterKeypad() {
   keypadActive = true;
@@ -239,14 +233,6 @@ void EpubReaderPercentSelectionActivity::confirmKeypad() {
   confirm();
 }
 
-void EpubReaderPercentSelectionActivity::onKeypadKeyEvent(const fui::ActionEvent& event, void* user) {
-  static_cast<EpubReaderPercentSelectionActivity*>(user)->handleKeypadValue(static_cast<int16_t>(event.value));
-}
-
-void EpubReaderPercentSelectionActivity::onKeypadBackspaceEvent(const fui::ActionEvent&, void* user) {
-  static_cast<EpubReaderPercentSelectionActivity*>(user)->backspaceEntry();
-}
-
 void EpubReaderPercentSelectionActivity::cancel() {
   ActivityResult result;
   result.isCancelled = true;
@@ -264,19 +250,6 @@ void EpubReaderPercentSelectionActivity::confirm() {
 }
 
 void EpubReaderPercentSelectionActivity::loop() {
-  // Touch goes through the FreeInkApp: render() registered the keypad grid and its
-  // backspace icon. Runs before the Back handler for the same reason as elsewhere in
-  // this codebase: a release routed to a UI control must not also read as a gesture.
-  fui::InputSnapshot snap{};
-  if (uiReady) {
-    snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchHeld || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
-  }
-
   // A long-press Confirm already fired this press: swallow input until it's physically
   // released so the next press starts cleanly.
   if (confirmLongPressFired) {
@@ -286,16 +259,8 @@ void EpubReaderPercentSelectionActivity::loop() {
     return;
   }
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, screen);
-  if (TouchHeaderBackButton::wasTapped(mappedInput, header)) {
-    cancel();
-    return;
-  }
-
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-    if (keypadActive && !mappedInput.hasTouch()) {
+    if (keypadActive) {
       // Back out of keypad entry to the slider first; a second Back cancels the screen.
       exitKeypad();
     } else {
@@ -332,15 +297,6 @@ void EpubReaderPercentSelectionActivity::loop() {
   }
 
   // Slider mode (non-touch only; touch is always keypadVisible above).
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Right) {
-    adjustValue(deltaForDisplayStep(kLargeStep));
-    return;
-  }
-  if (swipe == MappedInputManager::SwipeDir::Left) {
-    adjustValue(deltaForDisplayStep(-kLargeStep));
-    return;
-  }
 
   if (!anyDirectionHeld && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
       mappedInput.getHeldTime() >= kLongPressMs) {
@@ -454,30 +410,18 @@ void EpubReaderPercentSelectionActivity::buildKeypadScreen(UiApp::ScreenType& sc
   const fui::Rect readoutRow = layout.readout;
   const fui::Rect iconRect = layout.backspace;
 
-  if (mappedInput.hasTouch()) {
-    // Backspace stays outside the familiar 1-9/0/./OK grid.
-    screen.target().text(readoutRow, line, readout);
+  screen.target().text(readoutRow, line, readout);
 
-    fui::ButtonProps backspaceBtn;
-    backspaceBtn.icon = fui::bitmapFromIcon(icon_backspace_28);
-    backspaceBtn.action = ACTION_KEYPAD_BACKSPACE;
-    backspaceBtn.inputMask = fui::InputTouch;
-    backspaceBtn.enabled = entryLen > 0;
-    screen.button(backspaceBtn, iconRect);
-  } else {
-    screen.target().text(readoutRow, line, readout);
-
-    // Button-only devices move Up from the first keypad row to this control;
-    // Confirm deletes the final digit. The FreeInk button supplies the same icon
-    // and selected treatment as touch, while the activity owns directional focus.
-    fui::ButtonProps backspaceBtn;
-    backspaceBtn.icon = fui::bitmapFromIcon(icon_backspace_28);
-    backspaceBtn.action = ACTION_KEYPAD_BACKSPACE;
-    backspaceBtn.inputMask = fui::InputNone;
-    backspaceBtn.state = keypadBackspaceFocused ? fui::StateSelected : fui::StateNormal;
-    backspaceBtn.enabled = entryLen > 0;
-    screen.button(backspaceBtn, iconRect);
-  }
+  // Button-only devices move Up from the first keypad row to this control;
+  // Confirm deletes the final digit. The FreeInk button supplies the same icon
+  // and selected treatment as touch, while the activity owns directional focus.
+  fui::ButtonProps backspaceBtn;
+  backspaceBtn.icon = fui::bitmapFromIcon(icon_backspace_28);
+  backspaceBtn.action = ACTION_KEYPAD_BACKSPACE;
+  backspaceBtn.inputMask = fui::InputNone;
+  backspaceBtn.state = keypadBackspaceFocused ? fui::StateSelected : fui::StateNormal;
+  backspaceBtn.enabled = entryLen > 0;
+  screen.button(backspaceBtn, iconRect);
 
   const fui::Rect gridArea = layout.grid;
 
@@ -509,8 +453,7 @@ void EpubReaderPercentSelectionActivity::buildKeypadScreen(UiApp::ScreenType& sc
   gridProps.minTouchSize = std::min<int16_t>(theme.minTouchSize, std::max<int16_t>(1, std::min(cellH, cellW)));
   gridProps.radius = 3;
   // Non-touch shows which key directional nav is on; touch has no such focus concept.
-  gridProps.selectedIndex =
-      mappedInput.hasTouch() || keypadBackspaceFocused ? int16_t{-1} : static_cast<int16_t>(keypadRow * 3 + keypadCol);
+  gridProps.selectedIndex = keypadBackspaceFocused ? int16_t{-1} : static_cast<int16_t>(keypadRow * 3 + keypadCol);
   fui::keyGrid(screen.frame(), gridArea, gridProps);
 }
 
@@ -518,17 +461,11 @@ void EpubReaderPercentSelectionActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   auto& theme = UITheme::getInstance();
-  auto metrics = theme.getMetrics();
   Rect screen = theme.getScreenSafeArea(renderer, true, false);
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, screen);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header,
-                                mode == Mode::StablePage ? tr(STR_GO_TO_STABLE_PAGE) : tr(STR_GO_TO_PERCENT), true);
-  } else {
-    GUI.drawHeader(renderer, header, mode == Mode::StablePage ? tr(STR_GO_TO_STABLE_PAGE) : tr(STR_GO_TO_PERCENT),
-                   nullptr, true);
-  }
+  GUI.drawHeader(renderer, header, mode == Mode::StablePage ? tr(STR_GO_TO_STABLE_PAGE) : tr(STR_GO_TO_PERCENT),
+                 nullptr, true);
 
   // Percent/page readout, keypad or slider, and step controls render through the app.
   uiReady = false;

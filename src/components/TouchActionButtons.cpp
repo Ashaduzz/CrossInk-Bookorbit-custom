@@ -24,19 +24,6 @@ Layout vertical(const Rect container, const uint8_t count, const int buttonHeigh
   return result;
 }
 
-int indexAt(const Layout& layout, const int x, const int y, const int touchPadding) {
-  const int padding = std::max(0, touchPadding);
-  for (uint8_t i = 0; i < layout.count; ++i) {
-    const Rect& button = layout.buttons[i];
-    if (button.width <= 0 || button.height <= 0) continue;
-    if (x >= button.x - padding && x < button.x + button.width + padding && y >= button.y - padding &&
-        y < button.y + button.height + padding) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* labels, const int primaryIndex,
           const int selectedIndex, int fontId) {
   if (labels == nullptr) return;

@@ -35,11 +35,8 @@ class CrossPointState : public PersistableStore<CrossPointState> {
   bool lastSleepFromReader = false;
   bool showBootScreen = true;
   // One-shot marker set when a Quick Lock timeout puts the device to sleep.
-  // The next boot uses it only to discard Quick Lock's temporary frontlight state.
+  // The next boot clears it and starts unlocked.
   bool quickLockResumePending = false;
-  // True only when Quick Lock turned an active frontlight off. It survives a
-  // normal Quick Lock session so its matching unlock can restore the light.
-  bool quickLockRestoreFrontlight = false;
   // Release notes revision the user has dismissed / last auto-tried a language pack update for (0 = never).
   uint16_t releaseNotesSeen = 0;
   uint16_t releaseNotesUpdateTried = 0;

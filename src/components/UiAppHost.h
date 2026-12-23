@@ -33,16 +33,7 @@ class UiAppHost {
     ready.store(true, std::memory_order_release);
   }
 
-  bool routeTouch(const MappedInputManager& input, freeink::ui::ActionEvent& event) {
-    if (!ready.load(std::memory_order_acquire)) return false;
-    const auto snapshot = touchSnapshotFrom(input);
-    if (!snapshot.touchPressed && !snapshot.touchReleased && !snapshot.touchHeld) return false;
-    event = app.route(snapshot);
-    return true;
-  }
-
   void closeRouting() { ready.store(false, std::memory_order_release); }
-  bool routingReady() const { return ready.load(std::memory_order_acquire); }
 
   // The target is declared before the app because FreeInkApp keeps a reference
   // to it. Both are allocation-free and live for the owning Activity lifetime.

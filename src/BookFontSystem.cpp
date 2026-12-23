@@ -7,7 +7,15 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
+#include <iterator>
+#include <numeric>
+
 BookFontSystem bookFontSystem;
+
+namespace {
+uint32_t hashMix(const uint32_t hash, const uint32_t value) { return (hash ^ value) * 16777619U; }
+}  // namespace
 
 int BookFontSystem::fontId(const uint32_t family, const uint8_t points) {
   // A stable ID is useful for the renderer; page caches retain the CSS family instead.
@@ -23,7 +31,7 @@ void BookFontSystem::close() {
         renderer_->removeFont(fontId(faces_[i].family, points));
     }
   }
-  for (auto& face : faces_) face = Face{};
+  std::generate(std::begin(faces_), std::end(faces_), [] { return Face{}; });
   faceCount_ = 0;
   signature_ = 0;
   requestedFaces_ = 0;
@@ -61,10 +69,10 @@ void BookFontSystem::open(Epub& epub, GfxRenderer& renderer) {
     face.family = source.family;
     face.style = style;
     face.href = FsHelpers::normalisePath(FsHelpers::decodeUriEscapes(source.href));
-    for (const uint32_t value : {face.family, static_cast<uint32_t>(style)})
-      signature_ = (signature_ ^ value) * 16777619U;
-    for (const unsigned char c : face.href) signature_ = (signature_ ^ c) * 16777619U;
-    signature_ = (signature_ ^ 0U) * 16777619U;
+    signature_ = hashMix(hashMix(signature_, face.family), static_cast<uint32_t>(style));
+    signature_ = std::accumulate(face.href.begin(), face.href.end(), signature_,
+                                 [](const uint32_t hash, const unsigned char c) { return hashMix(hash, c); });
+    signature_ = hashMix(signature_, 0U);
   }
   renderer.setBookFontResolver(
       this,
@@ -179,9 +187,9 @@ uint32_t BookFontSystem::faceSignature(const uint32_t mask) const {
   for (size_t i = 0; i < faceCount_; ++i) {
     if (!(mask & (1U << i))) continue;
     const auto& face = faces_[i];
-    for (const uint32_t value : {face.family, static_cast<uint32_t>(face.style),
-                                 face.font ? face.font->fingerprint() : 0U, static_cast<uint32_t>(face.registered)})
-      hash = (hash ^ value) * 16777619U;
+    hash = hashMix(hashMix(hash, face.family), static_cast<uint32_t>(face.style));
+    hash = hashMix(hash, face.font ? face.font->fingerprint() : 0U);
+    hash = hashMix(hash, static_cast<uint32_t>(face.registered));
   }
   return hash;
 }

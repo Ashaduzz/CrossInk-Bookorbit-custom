@@ -13,19 +13,15 @@
 #include <algorithm>
 #include <cstring>
 
-#include "AppCapabilities.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookmarkStore.h"
 #include "ClippingStore.h"
 #include "CrossPointState.h"
 #include "RecentBooksStore.h"
+#include "network/BookRatings.h"
 #include "sync/BookSyncFile.h"
 #include "sync/ProgressBookIterator.h"
 #include "sync/SyncPending.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
-#include "network/BookRatings.h"
-#endif
 
 namespace {
 constexpr char READ_FOLDER[] = "/Read";
@@ -224,9 +220,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
     }
     commitMetadata();
     BookOrbitDownloadIndex::relocate(oldPath, newPath);
-#if CROSSINK_APP_BOOK_RATINGS
     BookRatings::relocate(oldPath, newPath);
-#endif
     if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
     updateSyncAfterRename(oldPath, newPath);
     return RenameMigrationResult::KeepRenamed;
@@ -301,9 +295,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
 
   commitMetadata();
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
-#if CROSSINK_APP_BOOK_RATINGS
   BookRatings::relocate(oldPath, newPath);
-#endif
   // A not-yet-uploaded book keeps its place in the next sync's push.
   if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
   updateSyncAfterRename(oldPath, newPath);
@@ -348,9 +340,7 @@ bool migrateMovedEpubState(const std::string& oldPath, const std::string& newPat
   }
 
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
-#if CROSSINK_APP_BOOK_RATINGS
   BookRatings::relocate(oldPath, newPath);
-#endif
   if (!SyncPending::renamePath(oldPath, newPath)) {
     LOG_ERR("BookMove", "Failed to move pending sync entry %s -> %s", oldPath.c_str(), newPath.c_str());
     ok = false;

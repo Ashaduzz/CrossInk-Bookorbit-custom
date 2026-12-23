@@ -124,6 +124,6 @@ def run(program: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", default="simulator")
+    parser.add_argument("--env", default="x4-classic-simulator")
     args = parser.parse_args()
     run(ROOT / ".pio/build" / args.env / "program")

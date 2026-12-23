@@ -30,28 +30,6 @@ class Activity;  // forward declaration
 struct BookOrbitCatalogLink;
 class RenderLock;  // forward declaration
 
-#if CROSSINK_APP_CAP_TOUCH
-struct LiveLightSwipeState {
-  Activity* owner = nullptr;
-  bool tracking = false;
-  bool active = false;
-  bool blocked = false;
-  bool changed = false;
-  bool initialOn = false;
-  uint8_t action = 0;
-  int startX = 0;
-  int startY = 0;
-  int firstX = 0;
-  int firstY = 0;
-  int secondX = 0;
-  int secondY = 0;
-  int direction = 0;
-  int movementSign = 0;
-  bool vertical = false;
-  uint8_t initialValue = 0;
-};
-#endif
-
 enum class RequestUpdateResult { Rendered, Rejected };
 enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, BOOKORBIT_BROWSER, FILE_TRANSFER, SETTINGS_MENU, PLUGINS };
 
@@ -82,10 +60,6 @@ class ActivityManager {
   MappedInputManager& mappedInput;
   std::vector<std::unique_ptr<Activity>> stackActivities;
   std::unique_ptr<Activity> currentActivity;
-#if CROSSINK_APP_CAP_TOUCH
-  LiveLightSwipeState edgeLightSwipe;
-  LiveLightSwipeState twoFingerLightSwipe;
-#endif
 
   void exitActivity(const RenderLock& lock);
   // Apply navigation and render requests without polling the outgoing activity.
@@ -129,9 +103,6 @@ class ActivityManager {
   // with requestUpdateAndWait(), but stale/asynchronous notifications must wait.
   bool enteringActivity = false;
   bool entryRenderRequested = false;
-#if CROSSINK_APP_CAP_TOUCH
-  bool touchHardwareAvailable = false;
-#endif
   void enterCurrentActivity();
   static void renderTaskTrampoline(void* param);
   [[noreturn]] virtual void renderTaskLoop();
@@ -156,7 +127,6 @@ class ActivityManager {
   Activity* findEpubReader() const;
   bool handleHomeReaderShortcut();
   bool continueHomeReaderUnwind();
-  bool handleGlobalHomeGesture();
 
  public:
   explicit ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -183,8 +153,7 @@ class ActivityManager {
   void goToNearbyStatsSync();
   bool goToNearbyBookSend(std::string path, bool returnToReader);
   void goToNearbyBookReceive();
-  void goToSettings(bool dismissOnUpSwipe = false, bool openLanguageDownloads = false,
-                    bool touchscreenRecovery = false);
+  void goToSettings(bool openLanguageDownloads = false);
   void markReleaseNotesShown() { releaseNotesShown = true; }
   void goToFileBrowser(std::string path = {});
   // openSearch: on the search keyboard (BookOrbit Home's Search).
@@ -192,13 +161,10 @@ class ActivityManager {
   void goToBrowser();
   bool goToPlugins(bool networkBootReady = false);
   bool goToOpdsServer(uint32_t serverIndex, bool networkBootReady = false);
-  // networkBootReady: called from the catalog's own minimal network boot; otherwise the
-  // X3 and X4 restart into one first. resumeDownload: the BOOKORBIT_DOWNLOAD boot, running
-  // the download the catalog restarted for. False only when the browser could not be
-  // allocated.
-  bool goToBookOrbitCatalog(bool networkBootReady = false, bool resumeDownload = false);
-  // Enters the catalog at one book, which it downloads, or at a drill-down section. On the
-  // X3 and X4 the link waits on the SD card through the catalog's network boot.
+  // networkBootReady: called from the catalog's own minimal network boot. False only when the
+  // browser could not be allocated.
+  bool goToBookOrbitCatalog(bool networkBootReady = false);
+  // Enters the catalog at one book, which it downloads, or at a drill-down section.
   bool goToBookOrbitCatalog(BookOrbitCatalogLink link);
   void goToBookOrbitAuth();
   void goToReader(std::string path, bool suppressBackRelease = false, bool allowFastInitialRefresh = false,
@@ -254,9 +220,7 @@ class ActivityManager {
   bool isReaderActivity() const;
   // The current screen opts in to Wi-Fi at Home and no book is open beneath it.
   bool allowsHomeWifi() const;
-  bool openReaderSettingsForTouchscreenEscapeHatch();
-  bool handleHomeButtonBackOrHome();
-  bool openReaderMenuFromShortcut();
+  bool handleBackOrHome();
   bool handleShortcutAction(uint8_t action);
   bool hasActivityNamed(const char* activityName) const;
 #ifdef SIMULATOR
@@ -269,8 +233,6 @@ class ActivityManager {
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
   bool handleQuickLockUnlock(QuickLockTrigger trigger);
   void persistGlobalSettings();
-  bool beginGlobalSettingsEdit();
-  void endGlobalSettingsEdit();
   void notifyInputLockChanged(bool locked);
   void notifyUserInput();
   bool skipLoopDelay() const;

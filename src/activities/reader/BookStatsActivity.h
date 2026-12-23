@@ -63,7 +63,6 @@ class BookStatsActivity final : public Activity {
   void exitStatsActivity();
   bool showPreviousStatsPage();
   bool showNextStatsPage();
-  bool selectEditFieldFromTouchTarget(int touchTarget);
   // "This Device" totals sync from here; needs a configured sync account.
   bool canSyncReadingStats() const;
   void startSyncReadingStats();

@@ -22,10 +22,7 @@ int visibleHeaderHeight(const ThemeMetrics& metrics) {
   return std::min(metrics.headerHeight, kHeaderHeight + UITheme::getDisplayStatusBarHeightIncrease());
 }
 
-int headerHeight(const ThemeMetrics& metrics) {
-  return gpio.hasTouch() ? kTouchHeaderHeight + UITheme::getDisplayStatusBarHeightIncrease()
-                         : visibleHeaderHeight(metrics);
-}
+int headerHeight(const ThemeMetrics& metrics) { return visibleHeaderHeight(metrics); }
 
 int titleBaselineY(const GfxRenderer& renderer, const ThemeMetrics& metrics, const Rect& header) {
   const int availableH = header.height - metrics.batteryBarHeight;

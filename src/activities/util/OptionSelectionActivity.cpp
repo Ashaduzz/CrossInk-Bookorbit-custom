@@ -57,41 +57,21 @@ void OptionSelectionActivity::onEnter() {
   initialViewportPending_ = true;
   uiReady_ = false;
   applySharedUiTheme(app_, uiTarget_);
-  app_.on(ACTION_ROW, &OptionSelectionActivity::onRowEvent, this);
   app_.setScreen(&OptionSelectionActivity::optionsScreen, this);
   requestUpdate();
 }
 
 void OptionSelectionActivity::loop() {
-  if ((showTouchHeaderBackButton_ && TouchHeaderBackButton::wasTapped(mappedInput, renderer)) ||
-      mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     mappedInput.suppressNextBackRelease();
     cancel();
     return;
-  }
-  if (uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app_.route(snap);
-      if (app_.invalidated()) requestUpdate();
-      if (event) return;
-    }
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     select();
     return;
   }
   const int listSize = static_cast<int>(options_.size());
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_;
-    const int next = scrollListBy(topIndex_, delta, visibleRows_, listSize);
-    if (next != topIndex_) {
-      topIndex_ = next;
-      requestUpdate();
-    }
-    return;
-  }
   const auto moveSelection = [this, listSize](const int index) {
     selectedIndex_ = index;
     topIndex_ = followListSelection(selectedIndex_, topIndex_, visibleRows_, listSize);
@@ -119,14 +99,6 @@ void OptionSelectionActivity::cancel() {
 void OptionSelectionActivity::select() {
   setResult(OptionSelectionResult{static_cast<uint8_t>(selectedIndex_)});
   finish();
-}
-
-void OptionSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<OptionSelectionActivity*>(user);
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->options_.size())) return;
-  self->selectedIndex_ = event.value;
-  self->app_.clearTapFlash();
-  self->select();
 }
 
 void OptionSelectionActivity::optionsScreen(UiApp::ScreenType& screen, void* user) {
@@ -169,7 +141,6 @@ void OptionSelectionActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
 
 void OptionSelectionActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const auto orientation = renderer.getOrientation();
   const bool landscape = readerMode_ && (orientation == GfxRenderer::Orientation::LandscapeClockwise ||
                                          orientation == GfxRenderer::Orientation::LandscapeCounterClockwise);
@@ -177,11 +148,7 @@ void OptionSelectionActivity::render(RenderLock&&) {
   const int contentX = orientation == GfxRenderer::Orientation::LandscapeClockwise ? gutter : 0;
   const Rect header = TouchHeaderBackButton::headerRect(
       renderer, mappedInput, Rect{contentX, 0, renderer.getScreenWidth() - gutter, renderer.getScreenHeight()});
-  if (showTouchHeaderBackButton_ && mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, I18N.get(titleId_), readerMode_);
-  } else {
-    GUI.drawHeader(renderer, header, I18N.get(titleId_), nullptr, readerMode_);
-  }
+  GUI.drawHeader(renderer, header, I18N.get(titleId_), nullptr, readerMode_);
   uiReady_ = false;
   renderUiApp(app_, uiTarget_);
   uiReady_ = true;

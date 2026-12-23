@@ -21,7 +21,6 @@
 #include <functional>
 #include <optional>
 
-#include "AppCapabilities.h"
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "activities/home/BookActions.h"
@@ -50,7 +49,6 @@ constexpr fui::ActionId ACTION_DELETE = 3;
 constexpr fui::ActionId ACTION_CONTROL = 2;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
-constexpr int HEADER_CONTROL_SIZE = 44;
 constexpr int HEADER_CONTROL_GAP = 10;
 constexpr int FOOTER_HEIGHT = 28;
 constexpr int GRID_COLUMNS = 3;
@@ -98,11 +96,8 @@ void LibraryActivity::onEnter() {
 
   pendingInput.clear();
   inputOverflow = false;
-  touchTracking = false;
   confirmLongPressCaptured = false;
-#if CROSSINK_APP_BOOK_RATINGS
   listStars.reload();
-#endif
   PendingOverlayResume resume;
   const bool restoreSyncReturn = APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library &&
                                  APP_STATE.consumePendingOverlayResume(resume);
@@ -127,9 +122,6 @@ void LibraryActivity::onEnter() {
       descending = resume.pane != 0;
       query = std::move(resume.libraryQuery);
     }
-    app.on(ACTION_ROW, &LibraryActivity::onRowEvent, this);
-    app.on(ACTION_DELETE, &LibraryActivity::onDeleteEvent, this);
-    app.on(ACTION_CONTROL, &LibraryActivity::onControlEvent, this);
     app.setScreen(&LibraryActivity::listScreen, this);
     // The index survives a firmware reflash, but its first boot reconciliation
     // can still take time. Show feedback whenever that scan is due.
@@ -172,9 +164,7 @@ void LibraryActivity::onExit() {
   index.close();
   filterBits.reset();
   filterRanks.reset();
-#if CROSSINK_APP_BOOK_RATINGS
   listStars.clear();
-#endif
   Activity::onExit();
 }
 
@@ -252,23 +242,10 @@ bool LibraryActivity::rebuildIndex(const bool showScanning) {
   return !scanFailed;
 }
 
-bool LibraryActivity::scanTouchEnabled() const {
-  // hasTouch() also honours the Disable Touchscreen setting.
-  return mappedInput.hasTouch();
-}
-
 void LibraryActivity::drawScanScreen(const char* message) const {
   renderer.clearScreen();
-  if (scanTouchEnabled()) {
-    int bounds[4]{};
-    renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
-    renderer.drawCenteredText(UI_10_FONT_ID,
-                              renderer.getScreenHeight() - bounds[2] - renderer.getLineHeight(UI_10_FONT_ID) * 2,
-                              tr(STR_TAP_TO_CANCEL));
-  } else {
-    const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  }
+  const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   // drawPopup() pushes the whole buffer, including the hint above.
   GUI.drawPopup(renderer, message);
 }
@@ -278,14 +255,6 @@ bool LibraryActivity::scanCancelRequested(void* context) {
   auto& input = self->mappedInput;
   // The build blocks the main loop, so poll here as web uploads do.
   input.update();
-  int x = 0;
-  int y = 0;
-  if (self->scanTouchEnabled() && input.wasScreenTouchDown(x, y)) {
-    // The release must not reach the list as a tap once the scan unwinds.
-    input.suppressCurrentTouchContact();
-    return true;
-  }
-  if (input.wasHomeGesture()) return true;
   const bool backHeld = input.isPressed(MappedInputManager::Button::Back);
   if (self->scanBackHeldAtStart) {
     if (!backHeld) self->scanBackHeldAtStart = false;
@@ -591,9 +560,8 @@ void LibraryActivity::applyFilter() {
 
 void LibraryActivity::resetViewport() {
   recentBadgeWork.reset();
-  swipeDelete.close();
-  selection = rowCount() || !mappedInput.hasTouchHardware() ? CONTROL_COUNT : 3;
-  showSelection = !mappedInput.hasTouchHardware();
+  selection = CONTROL_COUNT;
+  showSelection = true;
   topIndex = 0;
   gridPageStart = 0;
   loadedGridPageStart = -1;
@@ -605,7 +573,6 @@ void LibraryActivity::resetViewport() {
 }
 
 void LibraryActivity::reloadAfterBookAction() {
-  swipeDelete.close();
   refreshIndexIfNeeded(true);
   selection = std::min(selection, std::max(CONTROL_COUNT, CONTROL_COUNT + rowCount() - 1));
   listNav.selected = selection - CONTROL_COUNT;
@@ -626,7 +593,6 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
     return;
   }
   pendingInput.clear();
-  touchTracking = false;
   app.clearTapFlash();
   recentBadgeWork.reset();
   startActivityForResult(std::move(child), [this, handler = std::move(handler)](const ActivityResult& result) {
@@ -657,7 +623,7 @@ void LibraryActivity::openSortPicker(const int selectedIndex) {
                                       StrId::STR_LIBRARY_RECENTLY_OPENED,
                                       StrId::STR_LIBRARY_SERIES,
                                       StrId::STR_LIBRARY_GENRE};
-  const bool buttonOnly = !mappedInput.hasTouchHardware();
+  const bool buttonOnly = true;
   // Button boards: Right opens Search, so Settings and Refresh Library end this list.
   constexpr int SETTINGS_OPTION = 8;
   constexpr int REFRESH_OPTION = 9;
@@ -686,7 +652,6 @@ void LibraryActivity::openSortPicker(const int selectedIndex) {
     resetViewport();
     if (buttonOnly && selected == 0) openSortPicker(0);
   };
-  actionPopup.setDismissOnOutsideTouchDown(true);
   if (buttonOnly) {
     const char* options[] = {descending ? "Z-A" : "A-Z", I18N.get(choices[0]), I18N.get(choices[1]),
                              I18N.get(choices[2]),       I18N.get(choices[3]), I18N.get(choices[4]),
@@ -782,54 +747,18 @@ void LibraryActivity::activateControl(const int control) {
   }
 }
 
-void LibraryActivity::onDeleteEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<LibraryActivity*>(user);
-  if (event.value < 0 || event.value != self->swipeDelete.index || event.value >= self->rowCount()) return;
-  RecentBook book;
-  if (!self->readBook(event.value, book)) return;
-  self->swipeDelete.close();
-  self->app.clearTapFlash();
-  self->selection = event.value + CONTROL_COUNT;
-  self->promptDeleteBook(book);
-}
-
-void LibraryActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<LibraryActivity*>(user);
-  if (event.value < 0 || event.value >= self->rowCount()) return;
-  self->selection = event.value + CONTROL_COUNT;
-  self->showSelection = false;
-  if (event.longPress)
-    self->showBookActionMenu(event.value);
-  else
-    self->openBook(event.value);
-}
-
-void LibraryActivity::onControlEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<LibraryActivity*>(user);
-  self->selection = event.value;
-  self->showSelection = false;
-  self->activateControl(event.value);
-}
-
-void LibraryActivity::queueInput(const LibraryInputBuffer::Type type, const int x, const int y) {
+void LibraryActivity::queueInput(const LibraryInputBuffer::Type type) {
   if (inputOverflow) return;
-  if (pendingInput.push({type, static_cast<int16_t>(x), static_cast<int16_t>(y)})) return;
-  // Never replay a partial gesture or Select after losing its navigation.
+  if (pendingInput.push({type})) return;
+  // Never replay Select after losing its navigation.
   LOG_ERR("LIB", "Input buffer full; cancelling pending input");
   pendingInput.clear();
-  pendingInput.push({LibraryInputBuffer::Type::TouchRelease});
   inputOverflow = true;
-  int heldX = 0;
-  int heldY = 0;
-  if (mappedInput.isScreenTouchHeld(heldX, heldY)) mappedInput.suppressCurrentTouchContact();
-  touchTracking = false;
   ignoreConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
 }
 
 void LibraryActivity::latchInput() {
   using Type = LibraryInputBuffer::Type;
-  // A raw release still cancels row feedback, but must not finish a locked drag.
-  if (!mappedInput.hasTouch()) touchTracking = false;
   const bool confirmHeld = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   if (ignoreConfirmRelease || confirmLongPressCaptured) {
     (void)mappedInput.wasReleased(MappedInputManager::Button::Confirm);
@@ -844,55 +773,6 @@ void LibraryActivity::latchInput() {
     queueInput(Type::ConfirmLongPress);
     return;
   }
-  int x = 0;
-  int y = 0;
-  if (mappedInput.wasScreenTouchDown(x, y)) {
-    touchTracking = true;
-    touchStartX = touchLastX = x;
-    touchStartY = touchLastY = y;
-  }
-  if (touchTracking && mappedInput.isScreenTouchHeld(x, y)) {
-    touchLastX = x;
-    touchLastY = y;
-  }
-  const bool released = mappedInput.wasScreenTouchReleased();
-  const int travelX = std::abs(touchLastX - touchStartX);
-  const int travelY = std::abs(touchLastY - touchStartY);
-  constexpr int DRAG_SCROLL_PX = 60;
-  auto snap = touchSnapshotFrom(mappedInput);
-  if (released && touchTracking && std::max(travelX, travelY) >= DRAG_SCROLL_PX && !snap.longPress) {
-    snap.touchX = snap.touchY = -1;
-  }
-  if (snap.touchPressed) queueInput(Type::TouchPress, snap.touchX, snap.touchY);
-  if (snap.touchReleased)
-    queueInput(snap.longPress ? Type::TouchLongPress : Type::TouchRelease, snap.touchX, snap.touchY);
-
-  MappedInputManager::SwipeDir swipe = MappedInputManager::SwipeDir::None;
-  int swipeX = 0, swipeY = 0, endX = 0, endY = 0;
-  mappedInput.wasSwipeWithPoints(swipe, swipeX, swipeY, endX, endY);
-  // Preserve the SDK's tap tolerance. Only a genuine vertical drag past its
-  // swipe distance scrolls when it is slower than the flick window.
-  if (swipe == MappedInputManager::SwipeDir::None && released && touchTracking && travelY >= DRAG_SCROLL_PX &&
-      travelY > travelX) {
-    swipe = touchLastY < touchStartY ? MappedInputManager::SwipeDir::Up : MappedInputManager::SwipeDir::Down;
-  }
-  if (released) touchTracking = false;
-  switch (swipe) {
-    case MappedInputManager::SwipeDir::Up:
-      queueInput(Type::SwipeUp);
-      break;
-    case MappedInputManager::SwipeDir::Down:
-      queueInput(Type::SwipeDown);
-      break;
-    case MappedInputManager::SwipeDir::Left:
-      queueInput(Type::SwipeLeft, swipeX, swipeY);
-      break;
-    case MappedInputManager::SwipeDir::Right:
-      queueInput(Type::SwipeRight, swipeX, swipeY);
-      break;
-    default:
-      break;
-  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) queueInput(Type::ConfirmRelease);
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     if (ignoreBackRelease)
@@ -902,23 +782,16 @@ void LibraryActivity::latchInput() {
   } else if (ignoreBackRelease && !mappedInput.isPressed(MappedInputManager::Button::Back)) {
     ignoreBackRelease = false;
   }
-  if (mappedInput.hasTouchHardware()) {
-    buttonNavigator.onNextRelease([&] { queueInput(Type::Next); });
-    buttonNavigator.onPreviousRelease([&] { queueInput(Type::Previous); });
-    buttonNavigator.onNextContinuous([&] { queueInput(Type::NextPage); });
-    buttonNavigator.onPreviousContinuous([&] { queueInput(Type::PreviousPage); });
-  } else {
-    if (mappedInput.wasReleased(MappedInputManager::Button::Left)) queueInput(Type::LeftRelease);
-    if (mappedInput.wasReleased(MappedInputManager::Button::Right)) queueInput(Type::RightRelease);
-    buttonNavigator.onRelease({MappedInputManager::Button::Down, MappedInputManager::Button::Down},
-                              [&] { queueInput(Type::Next); });
-    buttonNavigator.onRelease({MappedInputManager::Button::Up, MappedInputManager::Button::Up},
-                              [&] { queueInput(Type::Previous); });
-    buttonNavigator.onContinuous({MappedInputManager::Button::Down, MappedInputManager::Button::Down},
-                                 [&] { queueInput(Type::NextPage); });
-    buttonNavigator.onContinuous({MappedInputManager::Button::Up, MappedInputManager::Button::Up},
-                                 [&] { queueInput(Type::PreviousPage); });
-  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Left)) queueInput(Type::LeftRelease);
+  if (mappedInput.wasReleased(MappedInputManager::Button::Right)) queueInput(Type::RightRelease);
+  buttonNavigator.onRelease({MappedInputManager::Button::Down, MappedInputManager::Button::Down},
+                            [&] { queueInput(Type::Next); });
+  buttonNavigator.onRelease({MappedInputManager::Button::Up, MappedInputManager::Button::Up},
+                            [&] { queueInput(Type::Previous); });
+  buttonNavigator.onContinuous({MappedInputManager::Button::Down, MappedInputManager::Button::Down},
+                               [&] { queueInput(Type::NextPage); });
+  buttonNavigator.onContinuous({MappedInputManager::Button::Up, MappedInputManager::Button::Up},
+                               [&] { queueInput(Type::PreviousPage); });
 }
 
 void LibraryActivity::loop() {
@@ -929,7 +802,6 @@ void LibraryActivity::loop() {
   }
   if (actionPopup.isActive()) {
     pendingInput.clear();
-    touchTracking = false;
     RenderLock lock;
     actionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
     if (!actionPopup.isActive() && mappedInput.isPressed(MappedInputManager::Button::Confirm))
@@ -961,16 +833,6 @@ void LibraryActivity::loop() {
 
 void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
   using Type = LibraryInputBuffer::Type;
-  if (input.type == Type::TouchRelease && input.x >= 0 && input.y >= 0) {
-    const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-    const auto back = TouchHeaderBackButton::layout(header).touchRect;
-    if (input.y < header.y + header.height && input.x >= back.x && input.x < back.x + back.width && input.y >= back.y &&
-        input.y < back.y + back.height) {
-      pendingInput.clear();
-      onGoHome();
-      return;
-    }
-  }
   if (input.type == Type::ConfirmLongPress) {
     pendingInput.clear();
     ignoreConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
@@ -979,25 +841,6 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     else
       activateControl(selection);
     return;
-  }
-  if (uiReady &&
-      (input.type == Type::TouchPress || input.type == Type::TouchRelease || input.type == Type::TouchLongPress)) {
-    fui::InputSnapshot snap{};
-    snap.touchPressed = input.type == Type::TouchPress;
-    snap.touchReleased = !snap.touchPressed;
-    snap.longPress = input.type == Type::TouchLongPress;
-    snap.touchX = input.x;
-    snap.touchY = input.y;
-    if (swipeDelete.dismissTap(app, snap, ACTION_DELETE)) {
-      requestUpdate();
-      return;
-    }
-    const auto event = app.route(snap);
-    if (app.invalidated()) requestUpdate();
-    if (event) {
-      pendingInput.clear();
-      return;
-    }
   }
   if (input.type == Type::ConfirmRelease) {
     pendingInput.clear();
@@ -1016,57 +859,18 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
       onGoHome();
     return;
   }
-  const auto swipe = input.type == Type::SwipeUp      ? MappedInputManager::SwipeDir::Up
-                     : input.type == Type::SwipeDown  ? MappedInputManager::SwipeDir::Down
-                     : input.type == Type::SwipeLeft  ? MappedInputManager::SwipeDir::Left
-                     : input.type == Type::SwipeRight ? MappedInputManager::SwipeDir::Right
-                                                      : MappedInputManager::SwipeDir::None;
-  if (!gridEnabled() && uiReady &&
-      (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right)) {
-    swipeDelete.swipe(app, swipe, input.x, input.y, ACTION_ROW);
-    requestUpdate();
+  if (input.type == Type::LeftRelease) {
+    pendingInput.clear();
+    openSortPicker();
     return;
   }
-  if (swipe != MappedInputManager::SwipeDir::None) swipeDelete.close();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down ||
-      (gridEnabled() &&
-       (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right))) {
-    if (mappedInput.hasTouchHardware()) showSelection = false;
-    if (gridEnabled()) {
-      const int lastPage = rowCount() > 0 ? ((rowCount() - 1) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE : 0;
-      const bool nextPage = swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left;
-      gridPageStart = std::clamp(gridPageStart + (nextPage ? GRID_PAGE_SIZE : -GRID_PAGE_SIZE), 0, lastPage);
-      if (rowCount() > 0) selection = CONTROL_COUNT + gridPageStart;
-      loadedGridPageStart = -1;
-      nextGridCoverRow = -1;
-      gridProgressRow = -1;
-      loadGridProgress();
-    } else {
-      recentBadgeWork.reset();
-      listNav.top = topIndex;
-      const int page = listNav.pageRowsFor(rowCount());
-      listNav.scrollBy(swipe == MappedInputManager::SwipeDir::Up ? page : -page, rowCount());
-      topIndex = listNav.top;
-    }
-    requestUpdate();
+  if (input.type == Type::RightRelease) {
+    pendingInput.clear();
+    openSearch();
     return;
   }
-  if (!mappedInput.hasTouchHardware()) {
-    if (input.type == Type::LeftRelease) {
-      pendingInput.clear();
-      openSortPicker();
-      return;
-    }
-    if (input.type == Type::RightRelease) {
-      pendingInput.clear();
-      openSearch();
-      return;
-    }
-  }
-  const int count = rowCount() + CONTROL_COUNT;
   const auto move = [this](const int next) {
     recentBadgeWork.reset();
-    swipeDelete.close();
     if (!showSelection) {
       showSelection = true;
       loadGridProgress();
@@ -1092,13 +896,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     }
     requestUpdate();
   };
-  if (mappedInput.hasTouchHardware()) {
-    if (input.type == Type::Next) move(ButtonNavigator::nextIndex(selection, count));
-    if (input.type == Type::Previous) move(ButtonNavigator::previousIndex(selection, count));
-    const int page = gridEnabled() ? GRID_PAGE_SIZE : listNav.pageRowsFor(rowCount());
-    if (input.type == Type::NextPage) move(ButtonNavigator::nextPageIndex(selection, count, page));
-    if (input.type == Type::PreviousPage) move(ButtonNavigator::previousPageIndex(selection, count, page));
-  } else if (rowCount() > 0) {
+  if (rowCount() > 0) {
     const int bookCount = rowCount();
     const int row = selection - CONTROL_COUNT;
     const auto moveBook = [&](const int next) { move(CONTROL_COUNT + next); };
@@ -1144,7 +942,6 @@ bool LibraryActivity::isFinishedRow(const int row) {
 }
 
 const fui::BitmapRef* LibraryActivity::starsForRow(const int row) {
-#if CROSSINK_APP_BOOK_RATINGS
   // Only EPUBs can be rated; one not rated yet shows five empty stars.
   if (rowScratch.path.empty() || !FsHelpers::hasEpubExtension(rowScratch.path)) return nullptr;
   uint8_t quarters = 0;
@@ -1160,18 +957,14 @@ const fui::BitmapRef* LibraryActivity::starsForRow(const int row) {
     }
   }
   return RatingStarsIcon::forQuarters(quarters);
-#else
-  (void)row;
-  return nullptr;
-#endif
 }
 
 void LibraryActivity::resolveRecentBadgeWhileIdle() {
   // The pending mask was produced by the last completed list frame. Work
   // stays on the main task and keeps RenderLock for one book, so folder and
   // stats reads never compete with the renderer or outlive this activity.
-  if (!uiReady || sort != Sort::RecentlyRead || SETTINGS.libraryHideFinishedBooks || touchTracking ||
-      pendingCacheDeletedFeedback || !recentBadgeWork.busy()) {
+  if (!uiReady || sort != Sort::RecentlyRead || SETTINGS.libraryHideFinishedBooks || pendingCacheDeletedFeedback ||
+      !recentBadgeWork.busy()) {
     return;
   }
   constexpr uint32_t idleDelayMs = 160;
@@ -1191,18 +984,6 @@ void LibraryActivity::resolveRecentBadgeWhileIdle() {
     }
   }
   if (recentBadgeWork.consumeRedraw()) requestUpdate();
-}
-
-void LibraryActivity::onFrontlightPanelClosed() {
-  // The panel's Reading Stats page can set or clear a book's finished date.
-  // ActivityManager calls this while it already holds the render lock.
-  recentBadgeWork.reset();
-  finishedCache.clear();
-  if (sort == Sort::RecentlyRead && SETTINGS.libraryHideFinishedBooks) {
-    reloadAfterBookAction();
-    return;
-  }
-  requestUpdate();
 }
 
 void LibraryActivity::listScreen(UiApp::ScreenType& screen, void* user) {
@@ -1348,21 +1129,12 @@ void LibraryActivity::buildSortHeader(UiApp::ScreenType& screen) {
   button.text = screen.theme().bodyText;
   button.styles = fui::plainStyles();
   button.styles.selected = screen.theme().button.selected;
-  button.state =
-      mappedInput.hasTouchHardware() && showSelection && selection == 3 ? fui::StateSelected : fui::StateNormal;
+  button.state = fui::StateNormal;
   screen.button(button, method);
   button.label = nullptr;
   button.icon = fui::bitmapFromIcon(descending ? icon_arrow_down_wide_narrow_32 : icon_arrow_up_narrow_wide_32);
-  button.state =
-      mappedInput.hasTouchHardware() && showSelection && selection == 4 ? fui::StateSelected : fui::StateNormal;
+  button.state = fui::StateNormal;
   screen.button(button, direction);
-  const int16_t split = static_cast<int16_t>((method.right() + direction.x) / 2);
-  if (mappedInput.hasTouchHardware()) {
-    screen.frame().hit(fui::Rect{band.x, band.y, static_cast<int16_t>(split - band.x), band.height}, ACTION_CONTROL, 3,
-                       fui::InputTouch);
-    screen.frame().hit(fui::Rect{split, band.y, static_cast<int16_t>(band.right() - split), band.height},
-                       ACTION_CONTROL, 4, fui::InputTouch);
-  }
   uiTarget.fill(fui::Rect{band.x, band.y, band.width, 1}, fui::Paint::solid(fui::Color::Black));
   uiTarget.fill(fui::Rect{band.x, static_cast<int16_t>(band.bottom() - 1), band.width, 1},
                 fui::Paint::solid(fui::Color::Black));
@@ -1373,44 +1145,10 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   int bounds[4]{};
   renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
   const int16_t headerBottom = static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput));
-  const int buttonHintsHeight =
-      mappedInput.hasTouchHardware() ? 0 : UITheme::getInstance().getMetrics().buttonHintsHeight;
+  const int buttonHintsHeight = UITheme::getInstance().getMetrics().buttonHintsHeight;
   screen.setContentMarginFromScreen(fui::Insets{headerBottom, static_cast<int16_t>(bounds[1]),
                                                 static_cast<int16_t>(FOOTER_HEIGHT + buttonHintsHeight + bounds[2]),
                                                 static_cast<int16_t>(bounds[3])});
-  // Every header icon owns a 44px touch box, with 10px of clearance.
-  const int16_t controlSize = HEADER_CONTROL_SIZE;
-  const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const int16_t right =
-      static_cast<int16_t>(renderer.getScreenWidth() - bounds[1] - TouchHeaderBackButton::controlRightInset());
-  if (mappedInput.hasTouchHardware()) {
-    fui::ButtonProps action;
-    action.action = ACTION_CONTROL;
-    action.inputMask = fui::InputTouch;
-    action.styles = fui::plainStyles();
-    action.styles.selected = screen.theme().button.selected;
-    action.icon = fui::bitmapFromIcon(icon_refresh_cw_32);
-    action.value = 0;
-    action.state = showSelection && selection == 0 ? fui::StateSelected : fui::StateNormal;
-    screen.button(action,
-                  fui::Rect{static_cast<int16_t>(right - 3 * controlSize - 2 * HEADER_CONTROL_GAP),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
-    action.icon = fui::bitmapFromIcon(icon_search_32);
-    action.value = 1;
-    action.state = showSelection && selection == 1 ? fui::StateSelected : fui::StateNormal;
-    screen.button(action,
-                  fui::Rect{static_cast<int16_t>(right - 2 * controlSize - HEADER_CONTROL_GAP),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
-    action.icon = fui::bitmapFromIcon(icon_ellipsis_vertical_32);
-    action.value = 2;
-    action.state = showSelection && selection == 2 ? fui::StateSelected : fui::StateNormal;
-    // Give the small overflow icon a 56px touch target. Keep its bottom edge at
-    // the header boundary so the expanded target cannot steal taps from sorting.
-    action.hitPadding = fui::Insets{12, 6, 0, 6};
-    screen.button(action,
-                  fui::Rect{static_cast<int16_t>(right - controlSize),
-                            static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
-  }
   buildSortHeader(screen);
   // Status lines share the sort row's side padding instead of touching the bezel.
   const int16_t statusPadding = static_cast<int16_t>(metrics.contentSidePadding);
@@ -1450,8 +1188,6 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.rowProviderCtx = this;
   props.count = static_cast<uint16_t>(rowCount());
   props.selectedIndex = showSelection ? static_cast<int16_t>(selection - CONTROL_COUNT) : -1;
-  const auto reveal = swipeDelete.reveal(ACTION_DELETE);
-  props.reveal = &reveal;
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.iconSize = 28;
@@ -1680,12 +1416,7 @@ void LibraryActivity::render(RenderLock&&) {
   for (int pass = 0; pass < 8; ++pass) {
     renderer.clearScreen();
     const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-    if (mappedInput.hasTouchHardware())
-      TouchHeaderBackButton::draw(
-          renderer, uiTarget, header, tr(STR_LIBRARY), false,
-          3 * HEADER_CONTROL_SIZE + 2 * HEADER_CONTROL_GAP + TouchHeaderBackButton::controlRightInset() + 10);
-    else
-      GUI.drawHeader(renderer, header, tr(STR_LIBRARY));
+    GUI.drawHeader(renderer, header, tr(STR_LIBRARY));
     // Only the finally drawn viewport can schedule checks.
     recentBadgeWork.reset();
     renderUiApp(app, uiTarget);
@@ -1694,20 +1425,15 @@ void LibraryActivity::render(RenderLock&&) {
   }
   uiReady = true;
   if (actionPopup.processRender(renderer, mappedInput)) return;
-  const char* confirmLabel = !mappedInput.hasTouchHardware() && rowCount() == 0 ? ""
-                             : selection < CONTROL_COUNT                        ? tr(STR_SELECT)
-                                                                                : tr(STR_OPEN);
-  const auto labels =
-      mappedInput.mapLabels(mappedInput.withBackArrow(query.empty() ? tr(STR_HOME) : tr(STR_BACK)), confirmLabel,
-                            mappedInput.hasTouchHardware() ? tr(STR_DIR_UP) : tr(STR_SORT),
-                            mappedInput.hasTouchHardware() ? tr(STR_DIR_DOWN) : tr(STR_SEARCH));
+  const char* confirmLabel = rowCount() == 0 ? "" : selection < CONTROL_COUNT ? tr(STR_SELECT) : tr(STR_OPEN);
+  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(query.empty() ? tr(STR_HOME) : tr(STR_BACK)),
+                                            confirmLabel, tr(STR_SORT), tr(STR_SEARCH));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   char footer[32];
   snprintf(footer, sizeof(footer), tr(STR_LIBRARY_FILES_COUNT), static_cast<unsigned>(rowCount()));
   int bounds[4]{};
   renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
-  const int buttonHintsHeight =
-      mappedInput.hasTouchHardware() ? 0 : UITheme::getInstance().getMetrics().buttonHintsHeight;
+  const int buttonHintsHeight = UITheme::getInstance().getMetrics().buttonHintsHeight;
   renderer.drawCenteredText(SMALL_FONT_ID,
                             renderer.getScreenHeight() - bounds[2] - buttonHintsHeight -
                                 (FOOTER_HEIGHT + renderer.getLineHeight(SMALL_FONT_ID)) / 2,
@@ -1773,9 +1499,7 @@ void LibraryActivity::promptRateBook(const RecentBook& book) {
         if (!result.isCancelled && picked != nullptr) {
           BookActions::saveRating(renderer, book.path, picked->index);
           delay(1000);
-#if CROSSINK_APP_BOOK_RATINGS
           listStars.reload();
-#endif
         }
         reloadAfterBookAction();
       });

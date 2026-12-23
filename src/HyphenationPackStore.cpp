@@ -55,13 +55,6 @@ bool initialize(bool create) {
   }
   const size_t regionSize = capacity();
   size_t localReservedTail = 0;
-#if defined(ESP_PLATFORM) && FREEINK_MCU_C3
-  // Development's C3 Indic cache can claim the end of bank 1 when the
-  // legacy prefix fits below it. Keep optional data out of that tail on
-  // release so switching to existing development can't overwrite it.
-  constexpr size_t C3ShapingBytes = 384 * 1024;
-  if (!flash.usesSd() && regionSize >= 4 * C3ShapingBytes) localReservedTail = C3ShapingBytes;
-#endif
   const auto result = store.begin({nullptr, regionSize, readFlash, writeFlash, eraseFlash, [] { delay(1); }}, supported,
                                   localSupported, localReservedTail);
   if (result != hyphenation_pack::Result::Ok && result != hyphenation_pack::Result::Unchanged) {

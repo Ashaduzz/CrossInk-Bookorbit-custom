@@ -1,7 +1,5 @@
 #include "HomeWebServer.h"
 
-#if CROSSINK_APP_HOME_WIFI
-
 #include <ESPmDNS.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -60,5 +58,3 @@ void HomeWebServer::loop() {
 bool HomeWebServer::isRunning() { return server && server->isRunning(); }
 
 bool HomeWebServer::isTransferInProgress() { return server && server->isTransferInProgress(); }
-
-#endif

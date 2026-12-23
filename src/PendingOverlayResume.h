@@ -5,7 +5,7 @@
 #include <utility>
 
 enum class PendingOverlayOrigin : uint8_t { None = 0, Reader, Home, FileBrowser, Library };
-enum class PendingOverlayType : uint8_t { None = 0, ReaderDrawer, FrontlightDrawer };
+enum class PendingOverlayType : uint8_t { None = 0, ReaderDrawer };
 
 struct PendingOverlayResume {
   PendingOverlayOrigin origin = PendingOverlayOrigin::None;

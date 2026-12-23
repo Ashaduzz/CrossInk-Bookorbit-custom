@@ -15,9 +15,6 @@ SHORTCUT_KEYS = (
     'shortPwrBtn', 'longPwrBtn', 'powerChordAction', 'sideButtonChordAction',
     'sideButtonUpShort', 'sideButtonUpLong', 'sideButtonDownShort', 'sideButtonDownLong',
     'frontButtonLeftLong', 'frontButtonRightLong', 'longPressMenuAction', 'longPressBackAction',
-    'homeButtonTapAction', 'homeButtonDoubleTapAction', 'homeButtonLongPressAction',
-    'twoFingerSwipeUp', 'twoFingerSwipeDown', 'twoFingerSwipeLeft', 'twoFingerSwipeRight',
-    'leftEdgeUp', 'leftEdgeDown', 'rightEdgeUp', 'rightEdgeDown',
 )
 
 
@@ -68,17 +65,15 @@ def run(env_name):
                         assert response.status == 200
                     settings = read()
                     for key in SHORTCUT_KEYS:
-                        value = settings[key]['options'].index('Disable Page Turn Gestures')
+                        value = settings[key]['options'].index('Take Screenshot')
                         request = urllib.request.Request(url, data=json.dumps({key: value}).encode(),
                                                          headers={'Content-Type': 'application/json'})
                         with urllib.request.urlopen(request, timeout=5) as response:
                             assert response.status == 200
-                        # Two-finger actions are exclusive; check each immediately after assigning it.
                         assert read()[key]['value'] == value, (key, track_stats)
                 saved = json.loads(settings_file.read_text())
                 assert 'touchReaderControls' not in saved and 'longPressButtonBehavior' not in saved
-                assert saved['disablePageTurnGestures'] == 0
-                print('PASS: retired settings absent; all 23 shortcut settings stream and save the new action')
+                print(f'PASS: retired settings absent; all {len(SHORTCUT_KEYS)} shortcut settings stream and save the new action')
             except BaseException:
                 log.flush()
                 print((work / 'simulator.log').read_text()[-4000:])
@@ -94,5 +89,5 @@ def run(env_name):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--env', default='x4-pro-simulator')
+    parser.add_argument('--env', default='x4-classic-simulator')
     run(parser.parse_args().env)

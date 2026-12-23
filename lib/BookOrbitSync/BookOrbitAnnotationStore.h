@@ -85,12 +85,9 @@ class BookOrbitAnnotationStore {
   static bool readAll(const std::string& bookCachePath, std::vector<BookOrbitAnnotationRecord>& out,
                       uint32_t* outWatermark = nullptr);
 
-  // The newest identityEpoch the server has accepted, 0 until this store has been through an
-  // exchange (see markExchanged).
-  static uint32_t readWatermark(const std::string& bookCachePath);
-
-  // Advances the watermark. Never moves it backwards: a clock that lost time must not make
-  // the next sync re-offer highlights the server already holds.
+  // Advances the watermark: the newest identityEpoch the server has accepted, 0 until this
+  // store has been through an exchange (see markExchanged). Never moves it backwards: a clock that lost time must not
+  // make the next sync re-offer highlights the server already holds.
   static bool advanceWatermark(const std::string& bookCachePath, uint32_t timestamp);
 
   /**

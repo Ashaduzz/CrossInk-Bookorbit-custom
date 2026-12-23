@@ -95,9 +95,6 @@ class SdCardFontSystem {
   /// Drop and reopen the active TTF family after its rendering profile changes.
   /// Returns true when the named reader family was resident and invalidated.
   bool reloadActiveScalableFamily(GfxRenderer& renderer, const char* familyName);
-  // Advances each time reloadActiveScalableFamily applies new render options, so
-  // a reader below an overlay can tell its laid-out text is stale.
-  uint32_t scalableRenderOptionsGeneration() const { return scalableRenderOptionsGeneration_; }
 
   /// Change the reader font size using the active SD family when one is selected.
   bool changeReaderFontSize(bool larger, FontSizeStepMode mode = FontSizeStepMode::Wrap);

@@ -31,14 +31,7 @@ DictionaryLookupController::DictionaryLookupController(GfxRenderer& renderer, Ma
       mappedInput(mappedInput),
       owner(owner),
       cachePath(cachePath),
-      allowCreateClipping_(allowCreateClipping)
-#if CROSSINK_APP_CAP_TOUCH
-      ,
-      altFormUiTarget(makeUiTarget(renderer)),
-      altFormUiApp(altFormUiTarget, altFormUiTarget.deviceContext())
-#endif
-{
-}
+      allowCreateClipping_(allowCreateClipping) {}
 
 DictionaryLookupController::~DictionaryLookupController() { onExit(); }
 
@@ -48,12 +41,6 @@ constexpr size_t kDictionaryNotFoundTitleCapacity = 96;
 
 void dictionaryNotFoundTitle(char (&title)[kDictionaryNotFoundTitleCapacity]) {
   snprintf(title, sizeof(title), "%s: %s", tr(STR_DICTIONARY), tr(STR_NOT_FOUND));
-}
-
-Rect dictionarySwitchTouchRect(const GfxRenderer& renderer) {
-  const int buttonHintsHeight = UITheme::getButtonHintsReserve(renderer);
-  return Rect{0, renderer.getScreenHeight() - buttonHintsHeight - kDictionarySwitchTouchHeight,
-              renderer.getScreenWidth(), kDictionarySwitchTouchHeight};
 }
 
 void logDictionaryLookupTaskEnd() {
@@ -104,15 +91,6 @@ void DictionaryLookupController::startLookupAsSuggestion(const std::string& word
 
 void DictionaryLookupController::setNotFound() {
   state = LookupState::NotFound;
-#if CROSSINK_APP_CAP_TOUCH
-  if (mappedInput.hasTouch()) {
-    altFormUiReady = false;
-    applySharedUiTheme(altFormUiApp, altFormUiTarget);
-    if (allowCreateClipping_) {
-      altFormUiApp.setScreen(&DictionaryLookupController::altFormPromptScreen, this);
-    }
-  }
-#endif
   owner.requestUpdate();
 }
 
@@ -155,11 +133,6 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
       // Try alt forms
       if (!searchingAltForms_ && hasAltForms_) {
         state = LookupState::AltFormPrompt;
-#if CROSSINK_APP_CAP_TOUCH
-        altFormUiReady = false;
-        applySharedUiTheme(altFormUiApp, altFormUiTarget);
-        altFormUiApp.setScreen(&DictionaryLookupController::altFormPromptScreen, this);
-#endif
         owner.requestUpdate();
         return LookupEvent::None;
       }
@@ -182,20 +155,7 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
   }
 
   if (state == LookupState::AltFormPrompt) {
-#if CROSSINK_APP_CAP_TOUCH
-    freeink::ui::ActionId touchAction = freeink::ui::NO_ACTION;
-    const bool headerTapped = TouchHeaderBackButton::wasTapped(mappedInput, renderer);
-    if (altFormUiReady && mappedInput.hasTouch()) {
-      const auto event = altFormUiApp.route(touchSnapshotFrom(mappedInput));
-      if (altFormUiApp.invalidated()) owner.requestUpdate();
-      touchAction = event.action;
-    }
-#endif
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)
-#if CROSSINK_APP_CAP_TOUCH
-        || touchAction == ACTION_ALT_FORM_YES
-#endif
-    ) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       searchingAltForms_ = true;
       lookupDone = false;
       state = LookupState::LookingUp;
@@ -205,11 +165,7 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
         owner.requestUpdate();
       return LookupEvent::None;
     }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)
-#if CROSSINK_APP_CAP_TOUCH
-        || headerTapped || touchAction == ACTION_ALT_FORM_NO
-#endif
-    ) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       state = LookupState::Idle;
       nextIsSuggestion = false;
       // Declining the optional alternate-form lookup completes this lookup.
@@ -218,44 +174,10 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
       // the selected word underneath the prompt.
       return LookupEvent::NotFoundDismissedBack;
     }
-#if CROSSINK_APP_CAP_TOUCH
-    if (allowCreateClipping_ && touchAction == ACTION_CREATE_CLIPPING) {
-      state = LookupState::Idle;
-      return LookupEvent::CreateClipping;
-    }
-#endif
     return LookupEvent::None;
   }
 
   if (state == LookupState::NotFound || state == LookupState::ReadError) {
-#if CROSSINK_APP_CAP_TOUCH
-    freeink::ui::ActionId touchAction = freeink::ui::NO_ACTION;
-    const bool headerTapped = state == LookupState::NotFound && TouchHeaderBackButton::wasTapped(mappedInput, renderer);
-    if (state == LookupState::NotFound && altFormUiReady && mappedInput.hasTouch()) {
-      const auto event = altFormUiApp.route(touchSnapshotFrom(mappedInput));
-      if (altFormUiApp.invalidated()) owner.requestUpdate();
-      touchAction = event.action;
-    }
-    if (state == LookupState::NotFound && allowCreateClipping_ && touchAction == ACTION_CREATE_CLIPPING) {
-      state = LookupState::Idle;
-      return LookupEvent::CreateClipping;
-    }
-    if (state == LookupState::NotFound && touchAction == ACTION_SWITCH_DICTIONARY) {
-      state = LookupState::Idle;
-      return LookupEvent::SwitchDictionary;
-    }
-    if (state == LookupState::ReadError) {
-      int touchX = 0;
-      int touchY = 0;
-      const Rect switchRect = dictionarySwitchTouchRect(renderer);
-      if (mappedInput.hasTouch() && mappedInput.wasScreenTapped(touchX, touchY) && touchX >= switchRect.x &&
-          touchX < switchRect.x + switchRect.width && touchY >= switchRect.y &&
-          touchY < switchRect.y + switchRect.height) {
-        state = LookupState::Idle;
-        return LookupEvent::SwitchDictionary;
-      }
-    }
-#endif
     if (mappedInput.wasReleased(MappedInputManager::Button::Left)) {
       state = LookupState::Idle;
       return LookupEvent::SwitchDictionary;
@@ -264,11 +186,7 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
       state = LookupState::Idle;
       return LookupEvent::NotFoundDismissedDone;
     }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Back)
-#if CROSSINK_APP_CAP_TOUCH
-        || headerTapped
-#endif
-    ) {
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       state = LookupState::Idle;
       return LookupEvent::NotFoundDismissedBack;
     }
@@ -277,57 +195,6 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
 
   return LookupEvent::None;
 }
-
-#if CROSSINK_APP_CAP_TOUCH
-void DictionaryLookupController::altFormPromptScreen(AltFormUiApp::ScreenType& screen, void* user) {
-  static_cast<DictionaryLookupController*>(user)->buildAltFormPromptScreen(screen);
-}
-
-void DictionaryLookupController::buildAltFormPromptScreen(AltFormUiApp::ScreenType& screen) {
-  if (!mappedInput.hasTouch()) return;
-
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto& theme = screen.theme();
-  const bool isAltForm = state == LookupState::AltFormPrompt;
-  const uint8_t actionCount = isAltForm ? (allowCreateClipping_ ? 3 : 2) : (allowCreateClipping_ ? 2 : 0);
-  const int16_t actionHeight = std::max<int16_t>(theme.rowHeight, kDictionarySwitchTouchHeight);
-  const int16_t actionGap = theme.spaceMd;
-  const int16_t actionBandHeight =
-      actionCount == 0
-          ? 0
-          : static_cast<int16_t>(actionHeight * actionCount + actionGap * static_cast<int16_t>(actionCount - 1));
-  // Keep the final action clear of the e-ink panel's bottom edge. The visible
-  // button-hint strip is not enough margin on every touch device.
-  screen.setContentMargin(
-      freeink::ui::Insets{0, 0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer) + theme.spaceLg), 0});
-  const freeink::ui::Rect band = screen.takeBottom(actionBandHeight, theme.spaceLg);
-  const int16_t inset = static_cast<int16_t>(metrics.contentSidePadding);
-  const freeink::ui::Rect area{static_cast<int16_t>(band.x + inset), band.y,
-                               std::max<int16_t>(1, static_cast<int16_t>(band.width - inset * 2)), band.height};
-
-  freeink::ui::ButtonProps button;
-  button.inputMask = freeink::ui::InputTouch;
-  button.styles = freeink::ui::outlinedButtonStyles();
-  button.text = theme.bodyText;
-  button.text.align = freeink::ui::TextAlign::Center;
-  button.minTouchSize = actionHeight;
-  auto addButton = [&](const char* label, const freeink::ui::ActionId action, const bool bold, const int index) {
-    button.label = label;
-    button.action = action;
-    button.text.bold = bold;
-    screen.button(button, freeink::ui::Rect{area.x, static_cast<int16_t>(area.y + index * (actionHeight + actionGap)),
-                                            area.width, actionHeight});
-  };
-  if (isAltForm) {
-    addButton(tr(STR_YES), ACTION_ALT_FORM_YES, false, 0);
-    addButton(tr(STR_NO), ACTION_ALT_FORM_NO, false, 1);
-    if (allowCreateClipping_) addButton(tr(STR_SAVE_CLIPPING), ACTION_CREATE_CLIPPING, true, 2);
-  } else if (allowCreateClipping_) {
-    addButton(tr(STR_SWITCH_DICTIONARY), ACTION_SWITCH_DICTIONARY, false, 0);
-    addButton(tr(STR_SAVE_CLIPPING), ACTION_CREATE_CLIPPING, false, 1);
-  }
-}
-#endif
 
 bool DictionaryLookupController::render() {
   const auto& metrics = UITheme::getInstance().getMetrics();
@@ -343,34 +210,10 @@ bool DictionaryLookupController::render() {
     renderer.clearScreen();
     const int pageWidth = renderer.getScreenWidth();
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInput.hasTouchHardware()) {
-      TouchHeaderBackButton::draw(renderer, altFormUiTarget, header, tr(STR_DICT_SEARCH_ALT_FORMS), true);
-    } else
-#endif
     {
       GUI.drawHeader(renderer, header, tr(STR_DICT_SEARCH_ALT_FORMS));
     }
     const int promptTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInput.hasTouch()) {
-      const int actionRows = allowCreateClipping_ ? 3 : 2;
-      const auto& theme = altFormUiApp.theme();
-      const int actionHeight = std::max<int>(theme.rowHeight, kDictionarySwitchTouchHeight);
-      const int actionBandHeight = actionHeight * actionRows + theme.spaceMd * (actionRows - 1);
-      const int bottom = renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer) - theme.spaceLg -
-                         actionBandHeight - theme.spaceLg;
-      freeink::ui::TextStyle phraseStyle = altFormUiApp.theme().bodyText;
-      phraseStyle.align = freeink::ui::TextAlign::Center;
-      phraseStyle.maxLines =
-          static_cast<uint8_t>(std::max(1, (bottom - promptTop) / renderer.getLineHeight(UI_10_FONT_ID)));
-      altFormUiTarget.text(
-          freeink::ui::Rect{static_cast<int16_t>(metrics.contentSidePadding), static_cast<int16_t>(promptTop),
-                            static_cast<int16_t>(std::max(1, pageWidth - metrics.contentSidePadding * 2)),
-                            static_cast<int16_t>(std::max(1, bottom - promptTop))},
-          lookupWord.c_str(), phraseStyle);
-    } else
-#endif
     {
       // Keep the original alternate-form baseline on button-only devices while
       // giving multi-word phrases the same wrapped full-screen treatment.
@@ -382,13 +225,6 @@ bool DictionaryLookupController::render() {
       const int maxLines = std::max(1, textArea.height / renderer.getLineHeight(UI_10_FONT_ID));
       UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, y, lookupWord.c_str(), maxLines);
     }
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInput.hasTouch()) {
-      altFormUiReady = false;
-      renderUiApp(altFormUiApp, altFormUiTarget);
-      altFormUiReady = true;
-    } else
-#endif
     {
       const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_CONFIRM), "", "");
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -403,35 +239,6 @@ bool DictionaryLookupController::render() {
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
     char title[kDictionaryNotFoundTitleCapacity];
     dictionaryNotFoundTitle(title);
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInput.hasTouchHardware()) {
-      TouchHeaderBackButton::draw(renderer, altFormUiTarget, header, title, true);
-      const int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
-      const auto& theme = altFormUiApp.theme();
-      const int actionHeight = std::max<int>(theme.rowHeight, kDictionarySwitchTouchHeight);
-      const int actionBandHeight = allowCreateClipping_ ? actionHeight * 2 + theme.spaceMd : 0;
-      const int bottom = renderer.getScreenHeight() - UITheme::getButtonHintsReserve(renderer) - theme.spaceLg -
-                         actionBandHeight - (allowCreateClipping_ ? theme.spaceLg : 0);
-      freeink::ui::TextStyle phraseStyle = altFormUiApp.theme().bodyText;
-      phraseStyle.align = freeink::ui::TextAlign::Center;
-      phraseStyle.maxLines = static_cast<uint8_t>(std::max(1, (bottom - y) / renderer.getLineHeight(UI_10_FONT_ID)));
-      altFormUiTarget.text(
-          freeink::ui::Rect{static_cast<int16_t>(metrics.contentSidePadding), static_cast<int16_t>(y),
-                            static_cast<int16_t>(std::max(1, pageWidth - metrics.contentSidePadding * 2)),
-                            static_cast<int16_t>(std::max(1, bottom - y))},
-          lookupWord.c_str(), phraseStyle);
-      if (allowCreateClipping_) {
-        altFormUiReady = false;
-        renderUiApp(altFormUiApp, altFormUiTarget);
-        altFormUiReady = true;
-      }
-      const auto labels =
-          mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_DONE), tr(STR_DICT_SWITCH), "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      return true;
-    }
-#endif
     GUI.drawHeader(renderer, header, title);
     const int y = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing +
                   renderer.getLineHeight(UI_10_FONT_ID);
@@ -449,17 +256,6 @@ bool DictionaryLookupController::render() {
 
   if (state == LookupState::ReadError) {
     GUI.drawPopup(renderer, tr(STR_DICT_READ_FAILED));
-#if CROSSINK_APP_CAP_TOUCH
-    if (mappedInput.hasTouch()) {
-      const Rect switchRect = dictionarySwitchTouchRect(renderer);
-      renderer.drawLine(switchRect.x, switchRect.y, switchRect.x + switchRect.width, switchRect.y, true);
-      const char* label = tr(STR_SWITCH_DICTIONARY);
-      const int labelX =
-          switchRect.x + (switchRect.width - renderer.getTextWidth(UI_10_FONT_ID, label, EpdFontFamily::BOLD)) / 2;
-      const int labelY = switchRect.y + (switchRect.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-      renderer.drawText(UI_10_FONT_ID, labelX, labelY, label, true, EpdFontFamily::BOLD);
-    }
-#endif
     const auto labels =
         mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_DONE), tr(STR_DICT_SWITCH), "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
@@ -474,12 +270,6 @@ const char* DictionaryLookupController::getFailureMessage() const {
   if (state == LookupState::ReadError) return tr(STR_DICT_READ_FAILED);
   if (state == LookupState::NotFound) return tr(STR_NOT_FOUND);
   return "";
-}
-
-bool DictionaryLookupController::dismissFailureForDictionarySwitch() {
-  if (!hasFailureFeedback()) return false;
-  state = LookupState::Idle;
-  return true;
 }
 
 bool DictionaryLookupController::handleMultiSelect(WordSelectNavigator& navigator) {

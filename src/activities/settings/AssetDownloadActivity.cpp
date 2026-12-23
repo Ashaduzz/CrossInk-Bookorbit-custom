@@ -57,7 +57,6 @@ StrId AssetDownloadActivity::title() const {
 }
 void AssetDownloadActivity::onEnter() {
   Activity::onEnter();
-  mappedInput.setReaderTouchscreenOverride(true);
   if (!endpoints_.base[0] || !catalogEndpoints_.base[0]) {
     showError(StrId::STR_ASSET_UNAVAILABLE, Pending::Exit);
     return;
@@ -83,7 +82,6 @@ void AssetDownloadActivity::onExit() {
   // The simulator keeps its full stack and returns Home in-process.
   sdFontSystem.begin(renderer);
 #endif
-  mappedInput.setReaderTouchscreenOverride(false);
   Activity::onExit();
 #ifndef SIMULATOR
   // Cancellation and errors must leave minimal network boot too, restoring
@@ -99,7 +97,6 @@ bool AssetDownloadActivity::pollCancel() {
     mappedInput.suppressNextBackRelease();
     cancelled_ = true;
   }
-  if (mappedInput.wasHomeGesture() || TouchHeaderBackButton::wasTapped(mappedInput, renderer)) cancelled_ = true;
   // The same popup handles button and touch cancellation during blocking I/O.
   {
     RenderLock lock(*this);

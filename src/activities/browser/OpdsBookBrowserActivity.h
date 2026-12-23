@@ -110,13 +110,10 @@ class OpdsBookBrowserActivity final : public Activity {
   // Single screen fn dispatching on `state`: every state shares the themed
   // header and gets built through FreeInkUI.
   static void rootScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onSearchEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onCancelEvent(const freeink::ui::ActionEvent& event, void* user);
   void screenHeader(UiApp::ScreenType& screen, bool withSearch);
   void buildBrowsingScreen(UiApp::ScreenType& screen);
   static void provideRow(void* user, uint16_t index, freeink::ui::ListItem& item);
-  static void onDescriptionEvent(const freeink::ui::ActionEvent& event, void* user);
   void scrollDescription(int direction);
   void buildDescriptionScreen(UiApp::ScreenType& screen);
   void buildDownloadScreen(UiApp::ScreenType& screen);

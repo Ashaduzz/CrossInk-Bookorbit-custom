@@ -1,7 +1,5 @@
 #include "BookOrbitBackgroundDownloads.h"
 
-#if CROSSINK_APP_BACKGROUND_DOWNLOADS
-
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -304,5 +302,3 @@ void finish(GfxRenderer& renderer, MappedInputManager& input) {
 }
 
 }  // namespace BookOrbitBackgroundDownloads
-
-#endif

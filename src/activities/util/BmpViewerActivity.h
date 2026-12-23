@@ -15,7 +15,6 @@ class BmpViewerActivity final : public Activity {
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  void onFrontlightPanelClosed() override;
 
  private:
   void requestImageRedraw();
@@ -24,8 +23,6 @@ class BmpViewerActivity final : public Activity {
   bool renderPngImage();
   void doSetSleepCover();
   void confirmSetSleepCover();
-  void showContextMenu();
-  void promptDeleteImage();
   void unpinSleepFavorite();
   void pinBootFavorite();
   void unpinBootFavorite();

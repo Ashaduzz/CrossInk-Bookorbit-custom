@@ -14,11 +14,10 @@ CrossPoint Reader.
 
 ## User Docs
 
-- [Touch Navigation](./touch-navigation.md)
 - [User Guide](./user-guide.md)
 - [Installation](./installation.md)
 - [SD Card Fonts](./sd-card-fonts.md)
-- [Scalable Fonts (Sticky, X4 Classic, X4 Pro)](./scalable-fonts.md)
+- [Scalable Fonts](./scalable-fonts.md)
 - [Reader Features](./reader-features.md)
 - [BookOrbit Home](./bookorbit-home.md)
 - [Dictionary](./dictionary.md)
@@ -31,7 +30,6 @@ CrossPoint Reader.
 - [Data Cache](./data-cache.md)
 - [Languages](./languages.md)
 - [Plugins](./sd-plugins.md)
-- [BOOX Picco](./picco.md)
 - [Web Server Guide](./webserver.md)
 - [Troubleshooting](./troubleshooting.md)
 

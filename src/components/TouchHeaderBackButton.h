@@ -15,7 +15,6 @@ constexpr int TITLE_VERTICAL_OFFSET = 8;
 
 struct Layout {
   Rect iconRect;
-  Rect touchRect;
   int titleX;
 };
 
@@ -26,10 +25,6 @@ Rect headerRect(const GfxRenderer& renderer, const MappedInputManager& input, co
 Rect standardHeaderRect(const GfxRenderer& renderer);
 Rect compactHeaderRect(const GfxRenderer& renderer);
 int contentTop(const GfxRenderer& renderer, const MappedInputManager& input, int areaTop = 0);
-bool wasTapped(const MappedInputManager& input, const Rect& header);
-bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer);
-// Include the heading in the Back target without measuring text between taps.
-bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer, const char* title);
 // Space to leave right of a header's own controls (the Library's sort and search, for
 // instance), so they clear the theme's battery indicator.
 int controlRightInset();
@@ -42,11 +37,8 @@ void draw(GfxRenderer& renderer, freeink::ui::GfxRendererTarget& target, const R
 void drawCompact(GfxRenderer& renderer, const char* title, bool readerContext = false, bool showDate = false,
                  int verticalOffset = TITLE_VERTICAL_OFFSET, int minRightReserve = 0);
 
-// A trailing header action mirrors the back button: same lane and touch target,
+// A trailing header action mirrors the back button: same lane,
 // on the right edge of the back button's row.
 extern const int TRAILING_ACTION_RESERVE;
-void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::Icon& icon,
-                      int verticalOffset = TITLE_VERTICAL_OFFSET);
-Rect trailingTouchRect(const Rect& header);
 
 }  // namespace TouchHeaderBackButton

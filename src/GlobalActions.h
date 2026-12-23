@@ -10,14 +10,7 @@
 // X4's vendor FULL waveform visibly inverts the whole panel several times.
 // Keep its manual shortcut on the clean HALF waveform used before the manual
 // refresh change; X3 and every other device retain the explicit full refresh.
-inline HalDisplay::RefreshMode manualScreenRefreshMode() {
-#if FREEINK_DEVICE_X4
-  if (gpio.deviceIsX4()) {
-    return HalDisplay::HALF_REFRESH;
-  }
-#endif
-  return HalDisplay::FULL_REFRESH;
-}
+inline HalDisplay::RefreshMode manualScreenRefreshMode() { return HalDisplay::FULL_REFRESH; }
 
 inline bool isPowerButtonActionAvailableOutsideReader(const CrossPointSettings::SHORT_PWRBTN action) {
   switch (action) {
@@ -33,9 +26,6 @@ inline bool isPowerButtonActionAvailableOutsideReader(const CrossPointSettings::
     case CrossPointSettings::SHORT_PWRBTN::CALIBRE_WIRELESS:
     case CrossPointSettings::SHORT_PWRBTN::JOIN_NETWORK:
     case CrossPointSettings::SHORT_PWRBTN::CREATE_HOTSPOT:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_FRONTLIGHT:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_PAGE_TURN_GESTURES:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_TOUCHSCREEN:
     case CrossPointSettings::SHORT_PWRBTN::LIBRARY:
     case CrossPointSettings::SHORT_PWRBTN::HOME_READER:
     case CrossPointSettings::SHORT_PWRBTN::BACK_HOME:
@@ -55,7 +45,6 @@ inline bool isPowerButtonActionAvailableOutsideReader(const CrossPointSettings::
     case CrossPointSettings::SHORT_PWRBTN::FILE_BROWSER:
     case CrossPointSettings::SHORT_PWRBTN::CREATE_CLIPPING:
     case CrossPointSettings::SHORT_PWRBTN::LOOKUP_WORD:
-    case CrossPointSettings::SHORT_PWRBTN::TOGGLE_HOME_BUTTON_IN_READER:
     case CrossPointSettings::SHORT_PWRBTN::QUICK_ACTIONS:
     case CrossPointSettings::SHORT_PWRBTN::SHORT_PWRBTN_COUNT:
     default:

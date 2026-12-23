@@ -2,8 +2,9 @@
 PlatformIO post: script: apply CrossPoint's SdFat patches via `git apply`.
 
 The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
-overridable and invalidate the sector cache after a failed read (see the
-file headers). They target SdFat 2.3.1 only.
+overridable, invalidate the sector cache after a failed read, and mount the
+card behind lib/SdSectorCache in builds that define CROSSINK_SD_SECTOR_CACHE
+(see the file headers). They target SdFat 2.3.1 only.
 
 Unlike JPEGDEC, SdFat is a registry dependency of the SDK, so the script
 patches only the copy that the current environment actually builds:
@@ -31,6 +32,9 @@ PATCHES = (
     ("0002-allow-separate-fat-cache-override.patch", "src/SdFatConfig.h",
      "7889975cad262158e1623c873730210c41c55c2198830d668952b82e588ff7cc",
      "32104db82acc857b70c7fe20740afbffa9f7dee0a7c685c106febfa989fdbe77"),
+    ("0003-cached-block-device.patch", "src/FsLib/FsVolume.cpp",
+     "cd4136d1e2ba7cfae528c0e82f7a00dc12a8aeb41df14b82e5f9c6365dc1ffba",
+     "950741fd00c4b46913d524af732b12b7d262da318a8768e6a3eaf5ad005c6d8e"),
 )
 
 

@@ -36,8 +36,7 @@ void BatteryUseActivity::onEnter() {
 }
 
 void BatteryUseActivity::loop() {
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-      mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
       mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     finish();
   }
@@ -46,11 +45,7 @@ void BatteryUseActivity::loop() {
 void BatteryUseActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, tr(STR_BATTERY_USE), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_BATTERY_USE));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_BATTERY_USE));
 
   const int width = renderer.getScreenWidth() - 2 * SIDE_MARGIN;
   int y = header.y + header.height + 30;

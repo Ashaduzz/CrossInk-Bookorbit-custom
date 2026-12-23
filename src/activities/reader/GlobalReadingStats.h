@@ -53,10 +53,6 @@ struct GlobalReadingStats {
 
   // Saves an empty newest snapshot through the same alternating-slot policy.
   static bool resetLocal();
-  // Advances after each successful resetLocal(), so an open reader knows its
-  // in-memory copy was replaced on disk. Any new path that replaces the file
-  // while a reader may be open must advance it too.
-  static uint32_t localResetRevision();
 
   void recordReadingSpan(const ReadingStatsDateTime& localStart, uint32_t seconds);
   uint16_t currentReadingStreak(const ReadingStatsDate* today) const;

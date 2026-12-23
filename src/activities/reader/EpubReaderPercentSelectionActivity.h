@@ -34,8 +34,6 @@ class EpubReaderPercentSelectionActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<14, 2>;
 
   static void percentScreen(UiApp::ScreenType& screen, void* user);
-  static void onKeypadKeyEvent(const freeink::ui::ActionEvent& event, void* user);
-  static void onKeypadBackspaceEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildPercentScreen(UiApp::ScreenType& screen);
   void buildKeypadScreen(UiApp::ScreenType& screen, char* line, size_t lineSize);
   void cancel();

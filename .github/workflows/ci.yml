@@ -51,7 +51,7 @@ jobs:
 
       - name: Run cppcheck
         run: |
-          python - check -e default --fail-on-defect low --fail-on-defect medium --fail-on-defect high <<'PY'
+          python - check -e x4-classic --fail-on-defect low --fail-on-defect medium --fail-on-defect high <<'PY'
           from functools import cache
           from pathlib import Path
           from platformio.__main__ import main
@@ -80,9 +80,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: false
       matrix:
-        environment: [default, x4-pro, x4-classic, sticky, eego_a4, eego_a4-debug]
+        environment: [x4-classic]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -92,11 +91,8 @@ jobs:
         with:
           cache-scope: ${{ matrix.environment }}
 
-      - name: Verify EEGO A4 build and release contracts
-        if: matrix.environment == 'eego_a4'
-        run: |
-          python3 scripts/test_eego_a4_release.py
-          python3 scripts/test_build_identity.py
+      - name: Verify the build identity
+        run: python3 scripts/test_build_identity.py
 
       - name: Build ${{ matrix.environment }} firmware
         run: |
@@ -111,25 +107,7 @@ jobs:
             grep -E "RAM:\s|Flash:\s" pio-${{ matrix.environment }}.log | while read -r line; do echo "- ${line}"; done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload firmware artifacts
-        if: matrix.environment == 'default'
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-x3-x4
-          path: |
-            .pio/build/default/firmware-x3-x4.bin
-          if-no-files-found: error
-
-      - name: Upload X4 Pro firmware artifact
-        if: matrix.environment == 'x4-pro'
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-x4-pro
-          path: .pio/build/x4-pro/firmware-x4-pro.bin
-          if-no-files-found: error
-
-      - name: Upload X4 Classic firmware artifact
-        if: matrix.environment == 'x4-classic'
+      - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
           name: firmware-x4-classic
@@ -192,8 +170,6 @@ jobs:
         # PlatformIO appends this variable to the environment's build_flags.
         env:
           PLATFORMIO_BUILD_FLAGS: -lcrypto -Wl,--allow-multiple-definition
-        # Joy's X4 Classic profile: the scenarios cover the device the firmware ships for,
-        # Wi-Fi at Home included (an ESP32-S3 feature).
         run: pio run -e x4-classic-simulator
 
       - name: Start the BookOrbit server
@@ -213,7 +189,6 @@ jobs:
       - name: Run the scenarios
         env:
           CROSSINK_SIM_PROGRAM: .pio/build/x4-classic-simulator/program
-          CROSSINK_SIM_ENV: x4-classic-simulator
         run: python3 test/integration/harness/run_scenarios.py
 
       - name: Dump server logs on failure

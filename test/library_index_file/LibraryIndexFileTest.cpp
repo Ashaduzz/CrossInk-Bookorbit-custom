@@ -83,6 +83,41 @@ TEST(LibraryIndexFile, ReadsEveryStoredOrderInBothDirections) {
   expectOrder(library::SortOrder::GenreDesc, 0, 1, 2);
 }
 
+TEST(LibraryIndexFile, MemoryCopyReadsTheSameRowsWithoutTheCard) {
+  constexpr uint16_t BOOKS = 200;
+  library::ClixHeader header{};
+  std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));
+  header.formatVersion = library::CLIX_FORMAT_VERSION;
+  header.foldVersion = library::CLIX_FOLD_VERSION;
+  header.bookCount = BOOKS;
+  library::layoutSections(header, 0, 0);
+  std::vector<uint8_t> bytes(header.selfSize, 0);
+  std::memcpy(bytes.data(), &header, sizeof(header));
+  for (uint16_t row = 0; row < BOOKS; ++row) {
+    const uint16_t ordinal = (row * 7) % BOOKS;
+    std::memcpy(bytes.data() + library::authorOrderOffset(header, row), &ordinal, sizeof(ordinal));
+  }
+  Storage.setFile("/library.clx", std::move(bytes));
+
+  size_t reads[2] = {};
+  for (const bool psram : {false, true}) {
+    psramPresent = psram;
+    library::LibraryIndexFile index;
+    ASSERT_TRUE(index.open("/library.clx"));
+    const size_t before = HalFile::reads;
+    for (int pass = 0; pass < 2; ++pass) {
+      for (uint16_t row = 0; row < BOOKS; ++row) {
+        ASSERT_EQ(index.ordinalForRow(library::SortOrder::AuthorAsc, row), (row * 7) % BOOKS);
+      }
+    }
+    EXPECT_EQ(index.ordinalForRow(library::SortOrder::AuthorAsc, BOOKS), 0xFFFF);
+    reads[psram] = HalFile::reads - before;
+  }
+  psramPresent = false;
+  EXPECT_EQ(reads[0], 2u * BOOKS);
+  EXPECT_LT(reads[1], 40u);
+}
+
 TEST(LibraryIndexFile, ResolvesRecentRowsByIdentity) {
   library::ClixHeader header{};
   std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));

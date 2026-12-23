@@ -1,9 +1,5 @@
 #include "RatingStarsIcon.h"
 
-#include "AppCapabilities.h"
-
-#if CROSSINK_APP_BOOK_RATINGS
-
 #include <algorithm>
 #include <cstring>
 
@@ -110,9 +106,3 @@ const freeink::ui::BitmapRef* RatingStarsIcon::forQuarters(const uint8_t quarter
   if (!built) build();
   return &bitmaps[quarters];
 }
-
-#else
-
-const freeink::ui::BitmapRef* RatingStarsIcon::forQuarters(uint8_t) { return nullptr; }
-
-#endif

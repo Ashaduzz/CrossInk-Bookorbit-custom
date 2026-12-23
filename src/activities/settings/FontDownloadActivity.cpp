@@ -36,22 +36,6 @@ namespace {
 
 constexpr fui::ActionId ACTION_ROW = 1;
 
-Rect downloadCancelButtonRect(const GfxRenderer& renderer, const ThemeMetrics& metrics,
-                              const int downloadAttemptTotal) {
-  constexpr int kButtonHeight = 44;
-  constexpr int kMaxButtonWidth = 240;
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int pageWidth = safe.width;
-  const int pageHeight = safe.height;
-  const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const int centerY = safe.y + (pageHeight - lineHeight) / 2;
-  const int barY = centerY + (downloadAttemptTotal > 1 ? lineHeight : metrics.verticalSpacing);
-  const int width = std::min(kMaxButtonWidth, pageWidth - metrics.contentSidePadding * 2);
-  const int y = std::min(barY + metrics.progressBarHeight + lineHeight + metrics.verticalSpacing,
-                         safe.y + pageHeight - kButtonHeight - metrics.verticalSpacing);
-  return Rect{safe.x + (pageWidth - width) / 2, y, width, kButtonHeight};
-}
-
 constexpr int FONT_DOWNLOAD_MAX_ATTEMPTS = 3;
 constexpr int FONT_MANIFEST_MAX_ATTEMPTS = 5;
 constexpr uint32_t FONT_DOWNLOAD_RETRY_DELAY_MS = 500;
@@ -131,41 +115,14 @@ FontDownloadActivity::FontDownloadActivity(GfxRenderer& renderer, MappedInputMan
       uiTarget_(makeUiTarget(renderer)),
       app_(uiTarget_, uiTarget_.deviceContext()) {}
 
-void FontDownloadActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
-  auto* self = static_cast<FontDownloadActivity*>(user);
-  if (self->state_ != FAMILY_LIST) return;
-  if (event.value < 0 || event.value >= static_cast<int16_t>(self->listItemCount())) return;
-  self->selectedIndex_ = event.value;
-  // Activation starts a download or opens the delete prompt; a lingering
-  // flash would gray an unrelated row.
-  self->app_.clearTapFlash();
-  self->activateSelected();  // ends with requestUpdateAndWait itself
-}
-
 bool FontDownloadActivity::pollCancelInput(const bool includeDownloadScreenButton) {
   if (cancelRequested_) return true;
 
   mappedInput.update();
-  if (mappedInput.wasHomeGesture()) {
-    goHomeRequested_ = true;
-    cancelRequested_ = true;
-  }
   if (mappedInput.isPressed(MappedInputManager::Button::Back) ||
       mappedInput.wasPressed(MappedInputManager::Button::Back) ||
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     cancelRequested_ = true;
-  }
-  if (mappedInput.hasTouchHardware()) {
-    if (TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-      cancelRequested_ = true;
-    }
-    if (includeDownloadScreenButton) {
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const Rect cancelButton = downloadCancelButtonRect(renderer, metrics, downloadAttemptTotal_);
-      if (mappedInput.wasTapInRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height)) {
-        cancelRequested_ = true;
-      }
-    }
   }
   return cancelRequested_;
 }
@@ -184,7 +141,6 @@ void FontDownloadActivity::onEnter() {
   visibleRows_ = 1;
   topIndex_ = 0;
   applySharedUiTheme(app_, uiTarget_);
-  app_.on(ACTION_ROW, &FontDownloadActivity::onRowEvent, this);
   app_.setScreen(&FontDownloadActivity::listScreen, this);
   WiFi.mode(WIFI_STA);
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
@@ -1087,38 +1043,16 @@ void FontDownloadActivity::buildListScreen(UiApp::ScreenType& screen) {
 
 void FontDownloadActivity::loop() {
   if (state_ == FAMILY_LIST) {
-    if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
       finishAfterBackPress();
       return;
     }
 
     const int listSize = listItemCount();
 
-    // Touch goes through the FreeInkApp: render() registered the row hit
-    // rects; route the snapshot and let onRowEvent dispatch.
-    if (uiReady_) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) {
-        const auto event = app_.route(snap);
-        if (app_.invalidated()) requestUpdate();
-        if (event) return;  // dispatched to onRowEvent
-      }
-    }
-
     if (manifestFamilyCount_ > 0) {
       // Swipes scroll the viewport; the selection stays put and button
       // navigation pulls the view back to it.
-      const auto swipe = mappedInput.wasSwipe();
-      if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-        const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_;
-        const int next = scrollListBy(topIndex_, delta, visibleRows_, listSize);
-        if (next != topIndex_) {
-          topIndex_ = next;
-          requestUpdate();
-        }
-        return;
-      }
     }
 
     const auto moveSelection = [this, listSize](const int index) {
@@ -1142,10 +1076,8 @@ void FontDownloadActivity::loop() {
       return;
     }
   } else if (state_ == COMPLETE) {
-    int x = 0;
-    int y = 0;
     if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+        mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
       {
         RenderLock lock(*this);
         state_ = FAMILY_LIST;
@@ -1173,8 +1105,7 @@ void FontDownloadActivity::loop() {
       }
       requestUpdate();
     } else {
-      int x = 0, y = 0;
-      if (!mappedInput.wasReleased(MappedInputManager::Button::Confirm) && !mappedInput.wasScreenTapped(x, y)) return;
+      if (!mappedInput.wasReleased(MappedInputManager::Button::Confirm)) return;
       if (hasRetryFamily_) {
         currentFileIndex_ = 0;
         currentFileTotal_ = retryFamily_.fileCount;
@@ -1212,14 +1143,9 @@ void FontDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_FONT_BROWSER), false);
-  } else {
-    GUI.drawHeader(renderer, header, tr(STR_FONT_BROWSER));
-  }
+  GUI.drawHeader(renderer, header, tr(STR_FONT_BROWSER));
 
   const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
-  const auto contentTop = TouchHeaderBackButton::contentTop(renderer, mappedInput) + metrics.verticalSpacing;
   const auto centerY = safe.y + (pageHeight - lineHeight) / 2;
 
   if (state_ == LOADING_MANIFEST) {
@@ -1261,15 +1187,6 @@ void FontDownloadActivity::render(RenderLock&&) {
                         Rect{safe.x + metrics.contentSidePadding, barY, pageWidth - metrics.contentSidePadding * 2,
                              metrics.progressBarHeight},
                         static_cast<int>(progress * 100), 100);
-
-    if (mappedInput.hasTouchHardware()) {
-      const Rect cancelButton = downloadCancelButtonRect(renderer, metrics, downloadAttemptTotal_);
-      renderer.fillRoundedRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height, 6,
-                               Color::White);
-      renderer.drawRoundedRect(cancelButton.x, cancelButton.y, cancelButton.width, cancelButton.height, 1, 6, true);
-      const int textY = cancelButton.y + (cancelButton.height - renderer.getLineHeight(UI_10_FONT_ID)) / 2;
-      UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, textY, tr(STR_CANCEL));
-    }
 
     const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);

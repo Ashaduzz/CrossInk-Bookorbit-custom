@@ -10,7 +10,6 @@
 
 #include <cstddef>
 
-#include "AppCapabilities.h"
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
@@ -210,12 +209,10 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
     activityManager.replaceActivity(std::move(sync));
     return;
   }
-#if CROSSINK_APP_CAP_OPDS
   if (mode == NetworkMode::OPDS_BROWSER) {
     activityManager.goToBrowser();
     return;
   }
-#endif
 
   networkMode = mode;
   isApMode = (mode == NetworkMode::CREATE_HOTSPOT);
@@ -572,16 +569,11 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
 
 void CrossPointWebServerActivity::renderHeader() const {
   const char* title = isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER);
-  if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, title);
-  } else {
-    CompactHeader::drawTitle(renderer, title);
-  }
+  CompactHeader::drawTitle(renderer, title);
 }
 
 bool CrossPointWebServerActivity::exitRequested() const {
-  return TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-         mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture();
+  return mappedInput.wasPressed(MappedInputManager::Button::Back);
 }
 
 void CrossPointWebServerActivity::renderServerRunning() const {

@@ -15,9 +15,9 @@ from pathlib import Path
 
 from formats import read_progress_bin
 from server import FRESH_BOOK, admin_book, load_seed, request_json, sim_device
-from sim import LIBRARY, SimFs, needs, presses, run_simulator, sd_card, sleep_sync
+from sim import LIBRARY, SimFs, presses, run_simulator, sd_card, sleep_sync
 
-from .downloads import PSRAM_SIM_ENVS, finished
+from .downloads import finished
 
 RATINGS_FILE = "book_ratings.txt"
 RUN_TIMEOUT_S = 40
@@ -68,7 +68,6 @@ def server_rating(manifest: dict, book: dict) -> float | None:
     return None if rating is None else float(rating)
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_book_rating_saved_and_sent() -> None:
     """On the end-of-book screen, Left reaches the star row above the list; Right held moves a
     whole star and a press half a star, so three holds and a press pick 3.5 stars, and Confirm
@@ -108,7 +107,6 @@ def scenario_book_rating_saved_and_sent() -> None:
         set_server_rating(manifest, book_id, None)
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_book_rating_prefilled_from_bookorbit() -> None:
     """A book already rated 3.5 in BookOrbit: the sleep sync brings the open book's rating down
     as BookOrbit's reader API gives it (4, rounded half up), and its end-of-book screen starts
@@ -143,7 +141,6 @@ def scenario_book_rating_prefilled_from_bookorbit() -> None:
         set_server_rating(manifest, book_id, None)
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_book_rated_from_library_menu() -> None:
     """Holding Select on a book in the Library opens its menu, whose first item is Rate Book;
     picking 4.5 stars (Up from "No rating" wraps to 5, then down half a star) saves
@@ -185,7 +182,6 @@ def scenario_book_rated_from_library_menu() -> None:
         set_server_rating(manifest, book_id, None)
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_older_rating_shows_in_the_library() -> None:
     """A rating saved before the lists showed stars names no place on the card. Opening the
     Library finds its book among the recently opened ones by content, records the place, and
@@ -212,7 +208,6 @@ def scenario_older_rating_shows_in_the_library() -> None:
             f"the place was not kept:\n{output[-3000:]}"
 
 
-@needs(*PSRAM_SIM_ENVS)
 def scenario_ratings_pulled_for_books_on_the_card() -> None:
     """A book on the card, never opened, rated 4.5 in BookOrbit: the sleep sync hashes the
     Library's books offline and brings their BookOrbit ratings down (rounded half up to 5 by
@@ -251,7 +246,6 @@ def scenario_ratings_pulled_for_books_on_the_card() -> None:
         set_server_rating(manifest, book_id, None)
 
 
-@needs("x4-classic-simulator")
 def scenario_dog_ear_long_press_and_jump() -> None:
     """Holding Confirm bookmarks the page (the new default), and the reader menu's Previous
     Dog-Ear, beside the bookmarks list, jumps back to it from a later page."""

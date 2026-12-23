@@ -25,5 +25,5 @@ docker compose -f test/integration/docker-compose.yml up -d --wait
 [ -f test/integration/library.json ] || python3 test/integration/seed/make_library.py
 python3 test/integration/seed/seed.py
 
-"$PIO" run -e simulator
+"$PIO" run -e x4-classic-simulator
 python3 test/integration/harness/run_scenarios.py

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -20,4 +22,17 @@ template <typename T>
   requires std::is_unbounded_array_v<T>
 std::unique_ptr<T> makeUniqueNoThrow(size_t count) {
   return std::make_unique<T>(count);
+}
+
+// Models a reader with PSRAM; off, the index is read from the card.
+inline bool psramPresent = false;
+
+struct HeapByteBufferDeleter {
+  void operator()(uint8_t* ptr) const { std::free(ptr); }
+};
+using HeapByteBuffer = std::unique_ptr<uint8_t[], HeapByteBufferDeleter>;
+
+inline HeapByteBuffer makePsramByteBufferNoThrow(const size_t count) {
+  if (count == 0 || !psramPresent) return {};
+  return HeapByteBuffer(static_cast<uint8_t*>(std::malloc(count)));
 }

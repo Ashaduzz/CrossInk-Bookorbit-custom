@@ -215,11 +215,8 @@ void SdFirmwareUpdateActivity::performUpdate() {
 
 void SdFirmwareUpdateActivity::loop() {
   if (state == State::FAILED) {
-    int x = 0;
-    int y = 0;
-    if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-        mappedInput.wasPressed(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
+        mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
       if (recoveryMode) {
         // Go back to picker so user can try a different .bin
         state = State::PICKING;
@@ -240,11 +237,7 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
 
   const char* headerText = recoveryMode ? tr(STR_RECOVERY_MODE) : tr(STR_SD_FIRMWARE_UPDATE);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  if (state == State::FAILED && mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, header, headerText, false);
-  } else {
-    GUI.drawHeader(renderer, header, headerText);
-  }
+  GUI.drawHeader(renderer, header, headerText);
 
   const auto lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - lineHeight) / 2;

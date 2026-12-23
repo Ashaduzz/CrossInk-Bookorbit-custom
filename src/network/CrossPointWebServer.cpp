@@ -6,7 +6,6 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include "AppCapabilities.h"
 #include "CrossPointHttpServer.h"
 #include "util/UrlUtils.h"
 #ifndef SIMULATOR
@@ -94,17 +93,6 @@ uint8_t enumRawValueForDisplayIndex(const SettingInfo& setting, uint8_t displayI
   return setting.enumRawValues[displayIndex];
 }
 
-bool isTwoFingerSwipeSetting(const SettingInfo& setting) {
-  return setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN ||
-         setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT;
-}
-
-bool isSwipeActionSetting(const SettingInfo& setting) {
-  return isTwoFingerSwipeSetting(setting) || setting.nameId == StrId::STR_LEFT_EDGE_UP ||
-         setting.nameId == StrId::STR_LEFT_EDGE_DOWN || setting.nameId == StrId::STR_RIGHT_EDGE_UP ||
-         setting.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-}
-
 bool isWebEnumOptionAvailable(const SettingInfo& setting, size_t optionIndex) {
   if (optionIndex >= setting.enumValues.size()) return true;
 
@@ -117,26 +105,13 @@ bool isWebEnumOptionAvailable(const SettingInfo& setting, size_t optionIndex) {
         return false;
     }
   }
-  if (option == StrId::STR_TOGGLE_TOUCHSCREEN && !gpio.hasTouch()) return false;
 
   if (setting.nameId == StrId::STR_REFRESH_FREQ && optionIndex < setting.enumRawValues.size() &&
-      setting.enumRawValues[optionIndex] == CrossPointSettings::REFRESH_NEVER &&
-      !CrossPointSettings::isRefreshNeverAvailable()) {
+      setting.enumRawValues[optionIndex] == CrossPointSettings::REFRESH_NEVER) {
     return false;
   }
 
-  if (!Frontlight.present()) {
-    if (option == StrId::STR_TOGGLE_FRONTLIGHT ||
-        (isSwipeActionSetting(setting) &&
-         (option == StrId::STR_INCREASE_BRIGHTNESS || option == StrId::STR_DECREASE_BRIGHTNESS ||
-          option == StrId::STR_INCREASE_WARMTH || option == StrId::STR_DECREASE_WARMTH))) {
-      return false;
-    }
-    return true;
-  }
-
-  return Frontlight.hasColorTemperature() || !isSwipeActionSetting(setting) ||
-         (option != StrId::STR_INCREASE_WARMTH && option != StrId::STR_DECREASE_WARMTH);
+  return true;
 }
 
 uint8_t enumDisplayIndexForWeb(const SettingInfo& setting, uint8_t rawValue) {
@@ -156,47 +131,6 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
 
   if (setting.category == StrId::STR_STATUS_BARS || setting.nameId == StrId::STR_HIDE_CLOCK ||
       settingKeyIs(setting, "displayStatusBarTextSize")) {
-    return false;
-  }
-  if (setting.nameId == StrId::STR_SIDE_BUTTON_CHORD && !deviceSupportsSideButtonChord(gpio)) {
-    return false;
-  }
-
-  if (setting.nameId == StrId::STR_MENU_NAVIGATION && !deviceHasFrontButtons()) {
-    return false;
-  }
-
-  const bool isTouchSetting =
-      setting.nameId == StrId::STR_WORD_HOLD_ACTION || setting.nameId == StrId::STR_DISABLE_TOUCHSCREEN ||
-      setting.nameId == StrId::STR_NEXT_PAGE || setting.nameId == StrId::STR_PREV_PAGE ||
-      setting.nameId == StrId::STR_TAP_HIDE_STATUS_BAR || setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-      setting.nameId == StrId::STR_TWO_FINGER_ROTATION || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_UP ||
-      setting.nameId == StrId::STR_TWO_FINGER_SWIPE_DOWN || setting.nameId == StrId::STR_TWO_FINGER_SWIPE_LEFT ||
-      setting.nameId == StrId::STR_TWO_FINGER_SWIPE_RIGHT || setting.nameId == StrId::STR_LEFT_EDGE_UP ||
-      setting.nameId == StrId::STR_LEFT_EDGE_DOWN || setting.nameId == StrId::STR_RIGHT_EDGE_UP ||
-      setting.nameId == StrId::STR_RIGHT_EDGE_DOWN;
-  if (isTouchSetting && !gpio.hasTouch()) {
-    return false;
-  }
-
-  const bool isMultiTouchSetting = setting.nameId == StrId::STR_PINCH_FONT_RESIZE ||
-                                   setting.nameId == StrId::STR_TWO_FINGER_ROTATION || isTwoFingerSwipeSetting(setting);
-  if (isMultiTouchSetting && !gpio.supportsMultiTouch()) {
-    return false;
-  }
-
-  const bool isFrontlightSetting = setting.nameId == StrId::STR_BRIGHTNESS || setting.nameId == StrId::STR_WARMTH ||
-                                   setting.nameId == StrId::STR_FRONTLIGHT ||
-                                   setting.nameId == StrId::STR_RESTORE_LIGHT_ON_WAKE ||
-                                   setting.nameId == StrId::STR_FRONTLIGHT_SCHEDULE ||
-                                   setting.nameId == StrId::STR_START || setting.nameId == StrId::STR_END;
-  if (isFrontlightSetting && !Frontlight.present()) {
-    return false;
-  }
-
-  const bool isFrontlightScheduleSetting = setting.nameId == StrId::STR_FRONTLIGHT_SCHEDULE ||
-                                           setting.nameId == StrId::STR_START || setting.nameId == StrId::STR_END;
-  if (isFrontlightScheduleSetting && !halClock.isAvailable()) {
     return false;
   }
 
@@ -498,7 +432,6 @@ void CrossPointWebServer::begin() {
   });
 
   // OPDS server endpoints
-#if CROSSINK_APP_CAP_OPDS
   // Without OPDS these answer 404, and the web settings page leaves its OPDS card out.
   server->on("/api/opds", HTTP_GET, [this] { handleGetOpdsServers(); });
   server->on("/api/opds", HTTP_POST, [this] {
@@ -507,7 +440,6 @@ void CrossPointWebServer::begin() {
   server->on("/api/opds/delete", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleDeleteOpdsServer();
   });
-#endif
 
   // Wi-Fi credential endpoints
   server->on("/api/wifi", HTTP_GET, [this] { handleGetWifiNetworks(); });
@@ -826,14 +758,10 @@ void CrossPointWebServer::handleStatus() const {
     }
   }
 
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  doc["device"] = gpio.deviceIsX3() ? "X3" : "X4";
-#else
 #ifdef SIMULATOR
   doc["device"] = "Simulator";
 #else
   doc["device"] = BoardConfig::ACTIVE.name;
-#endif
 #endif
 
   char snBuf[33] = {0};
@@ -2003,7 +1931,6 @@ void CrossPointWebServer::handlePostSettings() {
   sdFontSystem.refreshIfDirty();
   const auto& settings = getSettingsList(&sdFontSystem.registry());
   int applied = 0;
-  uint8_t CrossPointSettings::* twoFingerSwipeEdited = nullptr;
 
   std::unique_lock<std::mutex> settingsLock(SETTINGS.getMutex());
   for (const auto& s : settings) {
@@ -2027,12 +1954,6 @@ void CrossPointWebServer::handlePostSettings() {
           if (s.valuePtr) {
             SETTINGS.*(s.valuePtr) = enumRawValueForDisplayIndex(s, static_cast<uint8_t>(val));
             QuickActions::settingChanged(SETTINGS, s.valuePtr);
-            if (s.valuePtr == &CrossPointSettings::twoFingerSwipeUp ||
-                s.valuePtr == &CrossPointSettings::twoFingerSwipeDown ||
-                s.valuePtr == &CrossPointSettings::twoFingerSwipeLeft ||
-                s.valuePtr == &CrossPointSettings::twoFingerSwipeRight) {
-              twoFingerSwipeEdited = s.valuePtr;
-            }
           } else if (s.valueSetter) {
             s.valueSetter(static_cast<uint8_t>(val));
           }
@@ -2073,9 +1994,6 @@ void CrossPointWebServer::handlePostSettings() {
     }
   }
 
-  if (twoFingerSwipeEdited != nullptr) {
-    CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, twoFingerSwipeEdited);
-  }
   settingsLock.unlock();  // saveToFile acquires the settings mutex itself.
   if (!SETTINGS.saveToFile()) {
     if (!folderValue.isUnbound()) strcpy(SETTINGS.opdsDownloadFolder, previousFolder.c_str());

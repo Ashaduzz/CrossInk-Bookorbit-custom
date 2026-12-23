@@ -171,7 +171,7 @@ int main() {
 ''')
 
     def test_long_font_lists_stream_without_truncation(self):
-        writer = between(WEB.read_text(), "class WebJsonWriter", "// WebSocket upload state")
+        writer = between((ROOT / "src/network/WebJsonWriter.h").read_text(), "class WebJsonWriter", "\n};") + "\n};\n"
         self.compile_and_run(r'''
 #include <algorithm>
 #include <cassert>
@@ -235,7 +235,7 @@ int main() {
 }
 ''', {"HalStorage.h": "#pragma once\n", "Stream.h": "#pragma once\nclass Stream {};\n"})
 
-    def test_retry_uses_same_path_for_touch_and_button(self):
+    def test_retry_repeats_what_failed(self):
         source = (ROOT / "src/activities/settings/FontDownloadActivity.cpp").read_text()
         start = source.index("  } else if (state_ == ERROR) {", source.index("void FontDownloadActivity::loop()"))
         error = source[start:source.index("// --- Rendering ---",start)]
@@ -245,9 +245,8 @@ int main() {
 #include <string>
 struct MappedInputManager {
   enum class Button { Back, Confirm };
-  bool back=false, confirm=false, tap=false;
+  bool back=false, confirm=false;
   bool wasReleased(Button b) { return b==Button::Back ? back : confirm; }
-  bool wasScreenTapped(int&,int&) { return tap; }
 };
 struct ManifestFamily { int fileCount=3; };
 struct FontDownloadActivity {
@@ -268,8 +267,8 @@ struct FontDownloadActivity {
 ''' + error + r'''
 };
 int main() {
-  for (bool touch : {false,true}) {
-    FontDownloadActivity a; a.mappedInput.tap=touch; a.mappedInput.confirm=!touch;
+  {
+    FontDownloadActivity a; a.mappedInput.confirm=true;
     a.loop(); assert(a.fetches==1 && a.downloads==0);
     FontDownloadActivity b; b.hasRetryFamily_=true; b.mappedInput=a.mappedInput;
     b.loop(); assert(b.downloads==1 && b.fetches==0 && b.hasRetryFamily_);

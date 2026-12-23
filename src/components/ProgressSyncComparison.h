@@ -20,7 +20,7 @@ struct Card {
 
 long displayedTenths(float percentage);
 TouchActionButtons::Layout actionLayout(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics,
-                                        bool hasTouch, uint8_t buttonCount = 2);
+                                        uint8_t buttonCount = 2);
 void drawCards(const GfxRenderer& renderer, const Rect& screen, const ThemeMetrics& metrics, int top,
                const Card& remote, const Card& local);
 

@@ -30,7 +30,6 @@ class XtcReaderChapterSelectionActivity final : public Activity {
   std::array<freeink::ui::ListItem, CHAPTER_WINDOW_SIZE> itemWindow{};
 
   static void chapterScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildChapterScreen(UiApp::ScreenType& screen);
   void selectChapter();
 

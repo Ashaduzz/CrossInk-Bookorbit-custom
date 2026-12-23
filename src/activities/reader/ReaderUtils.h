@@ -13,7 +13,6 @@
 #include "GlobalActions.h"
 #include "MappedInputManager.h"
 #include "ReaderGrayscale.h"
-#include "ReaderStatusBarTapTarget.h"
 #include "ReaderTiltPageTurn.h"
 #include "components/UITheme.h"
 
@@ -30,13 +29,10 @@ constexpr uint8_t STATUS_BAR_TEXT_PADDING = 3;
 constexpr int8_t TOP_STATUS_BAR_TEXT_PADDING = 4;
 
 inline bool isNavigationLongPressAction(const uint8_t action) {
-  return action == CrossPointSettings::LONG_MENU_HOME_READER || action == CrossPointSettings::LONG_MENU_BACK_HOME ||
-         action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES;
+  return action == CrossPointSettings::LONG_MENU_HOME_READER || action == CrossPointSettings::LONG_MENU_BACK_HOME;
 }
 
 inline bool dispatchNavigationLongPressAction(const uint8_t action) {
-  if (action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES)
-    return dispatchShortcutAction(CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES);
   if (!isNavigationLongPressAction(action)) return false;
   return dispatchShortcutAction(action == CrossPointSettings::LONG_MENU_HOME_READER ? CrossPointSettings::HOME_READER
                                                                                     : CrossPointSettings::BACK_HOME);
@@ -73,14 +69,6 @@ inline void applyOrientation(GfxRenderer& renderer, const uint8_t orientation) {
 // page load error, out of bounds). Derived from the live screen height so the text
 // stays centered in every orientation instead of sitting at a fixed portrait offset.
 inline int messageCenterY(const GfxRenderer& renderer) { return renderer.getScreenHeight() / 2; }
-
-// Night Mode is applied by the display after normal-polarity reader content is
-// rendered. Keep this compatibility helper for existing reader call sites.
-inline bool readerDarkModeEnabled() { return false; }
-
-inline uint8_t readerBackgroundColor() { return readerDarkModeEnabled() ? 0x00 : 0xFF; }
-
-inline bool readerForegroundBlack() { return true; }
 
 inline int getTopStatusBarReservedHeight(const GfxRenderer& renderer) {
   const int statusBarHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Top, renderer);
@@ -128,97 +116,6 @@ struct PageTurnResult {
   bool fromSideBtn;
   bool fromTilt;
 };
-
-struct TouchPageTurn {
-  bool prev;
-  bool next;
-  bool tapped;
-  int x;
-  int y;
-  unsigned long heldMs;
-};
-
-inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
-                                         const bool rtlBook = false) {
-#if !CROSSINK_APP_CAP_TOUCH
-  (void)renderer;
-  (void)input;
-  (void)rtlBook;
-  return {false, false, false, 0, 0, 0};
-#else
-  TouchPageTurn result{false, false, false, 0, 0, 0};
-  if (!input.hasTouch()) {
-    return result;
-  }
-
-  const int width = renderer.getScreenWidth();
-  if (width <= 0) {
-    return result;
-  }
-
-  const auto allowsSwipe = [](const uint8_t gesture) {
-    return gesture == CrossPointSettings::TAP_AND_SWIPE || gesture == CrossPointSettings::SWIPE_ONLY;
-  };
-  const auto allowsTap = [](const uint8_t gesture) {
-    return gesture == CrossPointSettings::TAP_AND_SWIPE || gesture == CrossPointSettings::TAP_ONLY ||
-           gesture == CrossPointSettings::INVERTED_TAP;
-  };
-
-  const auto swipe = input.wasSwipe();
-  if (swipe != MappedInputManager::SwipeDir::None) {
-    if (SETTINGS.disablePageTurnGestures) return result;
-    result.prev = swipe == (rtlBook ? MappedInputManager::SwipeDir::Left : MappedInputManager::SwipeDir::Right) &&
-                  allowsSwipe(SETTINGS.previousPageGesture);
-    result.next = swipe == (rtlBook ? MappedInputManager::SwipeDir::Right : MappedInputManager::SwipeDir::Left) &&
-                  allowsSwipe(SETTINGS.pageTurnGesture);
-    return result;
-  }
-
-  int x = 0;
-  int y = 0;
-  if (!input.wasScreenTapped(x, y)) {
-    return result;
-  }
-  result.tapped = true;
-  result.x = x;
-  result.y = y;
-  result.heldMs = input.getHeldTime();
-  // wasScreenTapped() already rejects swipe motion. Stationary edge taps stay
-  // available for page turns; readers reserve only enabled status-bar targets.
-
-  // Give the entire page tap area to the sole tap-enabled direction. When
-  // both accept taps, RTL books and Inverted Tap each swap their shared zones.
-  if (SETTINGS.disablePageTurnGestures) return result;
-  const bool nextTaps = allowsTap(SETTINGS.pageTurnGesture);
-  const bool previousTaps = allowsTap(SETTINGS.previousPageGesture);
-  const bool invertedTaps = (SETTINGS.pageTurnGesture == CrossPointSettings::INVERTED_TAP ||
-                             SETTINGS.previousPageGesture == CrossPointSettings::INVERTED_TAP) != rtlBook;
-  const bool nextZone = invertedTaps ? x < (width * 2) / 3 : x >= width / 3;
-  result.next = nextTaps && (!previousTaps || nextZone);
-  result.prev = previousTaps && (!nextTaps || !nextZone);
-  return result;
-#endif
-}
-
-inline bool isBottomStatusBarTap(const GfxRenderer& renderer, const int y, const int statusBarHeight) {
-  int orientedMarginTop, orientedMarginRight, orientedMarginBottom, orientedMarginLeft;
-  renderer.getOrientedViewableTRBL(&orientedMarginTop, &orientedMarginRight, &orientedMarginBottom,
-                                   &orientedMarginLeft);
-  return ReaderStatusBarTapTarget::containsBottom(y, renderer.getScreenHeight(), orientedMarginBottom, statusBarHeight);
-}
-
-inline bool isTopStatusBarTap(const GfxRenderer& renderer, const int y, const int statusBarHeight) {
-  return ReaderStatusBarTapTarget::containsTop(y, renderer.getScreenHeight(), UITheme::getTopStatusBarY(renderer),
-                                               statusBarHeight);
-}
-
-// Reader menu opens on an upward swipe anywhere on the open
-// page, or a long press of the capacitive home key (a short home tap still goes home).
-inline bool isTouchMenuGesture(const MappedInputManager& input) {
-  // The capacitive Home key is independent from screen touch. Its configured
-  // long-press reader-menu action must still work when screen touch is disabled.
-  return input.wasReaderMenuHold() || (input.hasTouch() && input.wasReaderMenuGesture());
-}
 
 inline PageTurnResult detectPageTurn(const MappedInputManager& input) {
   const auto tilt = detectReaderTiltPageTurn(halTiltSensor, SETTINGS.tiltPageTurn, SETTINGS.tiltNextPageOnly);

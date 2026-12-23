@@ -21,7 +21,6 @@ class XtcReaderMenuActivity final : public Activity {
     DELETE_STATS,
     DELETE_CACHE,
     SEND_NEARBY_BOOK,
-    DISABLE_TOUCHSCREEN,
     GO_TO_PERCENT,
   };
 
@@ -34,20 +33,19 @@ class XtcReaderMenuActivity final : public Activity {
   void render(RenderLock&&) override;
   bool isReaderActivity() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
-  bool allowGlobalHomeGesture() const override { return false; }
 
  private:
   using UiHost = UiAppHost<9, 2>;
   using UiApp = UiHost::App;
-  static constexpr size_t kMaxMenuItems = 9;
+  static constexpr size_t kMaxMenuItems = 8;
 
   struct MenuItem {
     MenuAction action;
     StrId labelId;
   };
 
-  static std::vector<MenuItem> buildMenuItems(bool hasChapters, bool isBookCompleted, bool hasTouch,
-                                              bool globalStatsEnabled, bool bookStatsEnabled);
+  static std::vector<MenuItem> buildMenuItems(bool hasChapters, bool isBookCompleted, bool globalStatsEnabled,
+                                              bool bookStatsEnabled);
   void finishCancelled();
 
   ButtonNavigator buttonNavigator;
@@ -62,7 +60,6 @@ class XtcReaderMenuActivity final : public Activity {
   int listHeaderHeight = 0;
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
-  static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiApp::ScreenType& screen);
   void refreshListItems();
   void selectCurrent();
