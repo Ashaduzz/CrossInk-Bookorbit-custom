@@ -39,11 +39,6 @@
 #include "fontIds.h"
 
 namespace {
-struct MinimalQuote {
-  const char* text;
-  const char* author;
-};
-
 bool tabSlotIndexFromPoint(const Rect rect, const int tabCount, const int x, const int y, int& index) {
   if (tabCount <= 0 || rect.width <= 0 || y < rect.y || y >= rect.y + rect.height || x < rect.x ||
       x >= rect.x + rect.width) {
@@ -54,19 +49,6 @@ bool tabSlotIndexFromPoint(const Rect rect, const int tabCount, const int x, con
   return true;
 }
 
-constexpr MinimalQuote kQuotes[] = {
-    {"\"Nobody can guess how a person’s life or a people’s fate may be changed by one book, or one poem, or even a "
-     "single sentence.\"",
-     "Ursula K. Le Guin"},
-    {"\"I have always imagined that Paradise will be a kind of library.\"", "Jorge Luis Borges"},
-    {"\"A reader lives a thousand lives before he dies. The man who never reads lives only one.\"",
-     "George R.R. Martin"},
-    {"\"So many books, so little time.\"", "Frank Zappa"},
-    {"\"If you only read the books that everyone else is reading, you can only think what everyone else is thinking.\"",
-     "Haruki Murakami"},
-    {"\"Books are mirrors: you only see in them what you already have inside you.\"", "Carlos Ruiz Zafón"},
-    {"\"Books are a uniquely portable magic.\"", "Stephen King"}};
-
 constexpr int kCoverCornerRadius = 8;
 constexpr int kProgressBarHeight = 6;
 constexpr int kButtonCornerRadius = 6;
@@ -74,14 +56,12 @@ constexpr int kFileBrowserIconSize = 24;
 constexpr int kFileBrowserRowVerticalPadding = 6;
 constexpr int kFileBrowserTextGap = 8;
 constexpr int kFileBrowserValueMaxWidth = 76;
-constexpr int kCoverTopOffset = 0;
 constexpr int kProgressBlockGap = 8;
 constexpr int kProgressBarGap = 4;
 constexpr int kProgressLabelGap = 5;
 constexpr int kStatsFooterReaderIconSize = 24;
 constexpr int kStatsFooterStreakIconSize = 24;
 constexpr int kStatsFooterSideInset = 48;
-int homeButtonHintSelection = -1;
 
 // The Home menu: tiles drawn like the BookOrbit Home's, in as many columns as the width
 // holds, from where the BookOrbit Home's tiles start down to the button hints. Anchored at
@@ -320,16 +300,6 @@ std::string coverPathForImageRect(const RecentBook& book, const Rect& imageRect)
   return UITheme::getCoverThumbPath(book.coverBmpPath, imageRect.width, imageRect.height, false);
 }
 
-uint8_t selectedQuoteIndex() {
-  static bool initialized = false;
-  static uint8_t index = 0;
-  if (!initialized) {
-    index = static_cast<uint8_t>((millis() / 137u) % (sizeof(kQuotes) / sizeof(kQuotes[0])));
-    initialized = true;
-  }
-  return index;
-}
-
 int centeredRowY(const int rowY, const int rowHeight, const int contentHeight) {
   return rowY + std::max(0, rowHeight - contentHeight) / 2;
 }
@@ -537,10 +507,6 @@ int MinimalTheme::compactFileBrowserRowHeightFor(const GfxRenderer& renderer) {
   return std::max(kFileBrowserIconSize + kFileBrowserRowVerticalPadding, textHeight);
 }
 
-int MinimalTheme::compactFileBrowserRowHeight(const GfxRenderer& renderer) const {
-  return compactFileBrowserRowHeightFor(renderer);
-}
-
 void MinimalTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                             const std::function<std::string(int index)>& rowTitle,
                             const std::function<std::string(int index)>& rowSubtitle,
@@ -682,8 +648,6 @@ void MinimalTheme::drawCompactFileBrowserList(const GfxRenderer& renderer, Rect 
   }
 }
 
-void MinimalTheme::setHomeButtonHintSelection(const int selectedIndex) { homeButtonHintSelection = selectedIndex; }
-
 Rect MinimalTheme::buttonMenuPanelRect(const GfxRenderer& renderer, const int buttonCount) {
   if (buttonCount <= 0) {
     return Rect{0, 0, 0, 0};
@@ -706,10 +670,7 @@ const freeink::Icon* MinimalTheme::menuIcon(const UIIcon icon) {
 
 void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                                    const char* btn4, const bool allowInvertedText) const {
-  if (gpio.hasTouch()) {
-    homeButtonHintSelection = -1;
-    return;
-  }
+  if (gpio.hasTouch()) return;
 
   const GfxRenderer::Orientation origOrientation = renderer.getOrientation();
   const bool invertText = allowInvertedText && origOrientation == GfxRenderer::Orientation::PortraitInverted;
@@ -726,8 +687,6 @@ void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, cons
   constexpr int x3ButtonPositions[] = {65, 157, 291, 383};
   const int* buttonPositions = screenWidth > 500 ? x3ButtonPositions : x4ButtonPositions;
   const char* labels[] = {btn1, btn2, btn3, btn4};
-  const int selectedIndex = homeButtonHintSelection;
-  homeButtonHintSelection = -1;
 
   for (int i = 0; i < 4; i++) {
     const int x = UITheme::getHintSafeX(renderer, buttonPositions[i], buttonWidth);
@@ -735,8 +694,7 @@ void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, cons
     if (hasLabel) {
       TouchRegistry::getInstance().add(Rect{x, pageHeight - buttonY, buttonWidth, buttonHeight}, i,
                                        TouchRegistry::Button);
-      const Color background = i == selectedIndex ? Color::LightGray : Color::White;
-      renderer.fillRoundedRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, kButtonCornerRadius, background);
+      renderer.fillRoundedRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, kButtonCornerRadius, Color::White);
       renderer.drawRoundedRect(x, pageHeight - buttonY, buttonWidth, buttonHeight, 1, kButtonCornerRadius, true, true,
                                false, false, true);
     } else if (labels[i] != nullptr) {
@@ -764,67 +722,9 @@ void MinimalTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, cons
   renderer.setOrientation(origOrientation);
 }
 
-Rect MinimalTheme::getHomeCoverRect(const GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-  const auto content =
-      CalibratedThemeLayout::content(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, true);
-  return coverImageRectForFrame(coverRectForScreen(renderer, content));
-}
-
 Rect MinimalTheme::getSleepCoverRect(const GfxRenderer& renderer, const bool statsSleep) {
   const auto content = CalibratedThemeLayout::sleep(renderer, MinimalMetrics::values.homeTopPadding);
   return coverImageRectForFrame(coverRectForScreen(renderer, content, statsSleep && gpio.deviceIsX3()));
-}
-
-void MinimalTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                                       int selectorIndex, bool& coverRendered, bool& coverBufferStored,
-                                       bool& bufferRestored, const std::function<bool()>& storeCoverBuffer,
-                                       const BookReadingStats* stats, float progressPercent,
-                                       const GlobalReadingStats* globalStats, const char* currentChapterTitle) const {
-  (void)selectorIndex;
-  (void)bufferRestored;
-  (void)globalStats;
-  (void)currentChapterTitle;
-
-  const Rect content = CalibratedThemeLayout::content(renderer, rect, true);
-  const Rect coverRect = coverRectForScreen(renderer, content);
-  if (coverRect.width <= 0 || coverRect.height <= 0) return;
-  if (recentBooks.empty()) {
-    renderer.drawRoundedRect(coverRect.x, coverRect.y, coverRect.width, coverRect.height, 1, kCoverCornerRadius, true);
-
-    const MinimalQuote& quote = kQuotes[selectedQuoteIndex()];
-    constexpr int quotePadding = 18;
-    const int textW = coverRect.width - quotePadding * 2;
-    const int authorY = coverRect.y + coverRect.height - std::min(110, coverRect.height / 5);
-    int lineY = coverRect.y + std::min(88, coverRect.height / 6);
-    const int lineH = renderer.getLineHeight(UI_12_FONT_ID);
-    const int maxLines = std::max(0, std::min(6, (authorY - lineY - lineH) / lineH));
-    auto lines =
-        maxLines > 0 ? renderer.wrappedText(UI_12_FONT_ID, quote.text, textW, maxLines) : std::vector<std::string>{};
-    for (const auto& line : lines) {
-      renderer.drawText(UI_12_FONT_ID, coverRect.x + quotePadding, lineY, line.c_str());
-      lineY += lineH;
-    }
-
-    const auto author = renderer.truncatedText(UI_10_FONT_ID, quote.author, textW, EpdFontFamily::ITALIC);
-    const int authorW = renderer.getTextWidth(UI_10_FONT_ID, author.c_str(), EpdFontFamily::ITALIC);
-    renderer.drawText(UI_10_FONT_ID, coverRect.x + coverRect.width - quotePadding - authorW, authorY, author.c_str(),
-                      true, EpdFontFamily::ITALIC);
-    coverRendered = false;
-    coverBufferStored = false;
-    return;
-  }
-
-  if (!coverRendered) {
-    drawBookCover(renderer, coverRect, recentBooks[0], Color::White);
-    coverBufferStored = storeCoverBuffer();
-    coverRendered = coverBufferStored;
-  }
-  TouchRegistry::getInstance().add(coverRect, 0, TouchRegistry::Cover);
-
-  drawProgressBlock(renderer, coverRect, stats, progressPercent, false);
 }
 
 void MinimalTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBook& book, const BookReadingStats* stats,

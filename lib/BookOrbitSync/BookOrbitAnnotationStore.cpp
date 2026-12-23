@@ -161,13 +161,6 @@ bool BookOrbitAnnotationStore::readAll(const std::string& bookCachePath, std::ve
   return ok;
 }
 
-uint32_t BookOrbitAnnotationStore::readWatermark(const std::string& bookCachePath) {
-  uint32_t watermark = 0;
-  std::vector<BookOrbitAnnotationRecord> records;
-  readFile(storePath(bookCachePath), watermark, records);
-  return watermark;
-}
-
 bool BookOrbitAnnotationStore::advanceWatermark(const std::string& bookCachePath, const uint32_t timestamp) {
   const std::string path = storePath(bookCachePath);
   uint32_t watermark = 0;

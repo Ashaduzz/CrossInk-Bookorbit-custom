@@ -1850,7 +1850,6 @@ struct ScreenCalibrationSmokeTest {
     global.completedBooks = 12345;
     MinimalTheme minimal;
     DashboardTheme dashboardTheme;
-    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
     for (const bool dashboard : {false, true}) {
       const int theme = dashboard ? 1 : 0;
       for (unsigned index = 0; index < 4; ++index) {
@@ -1873,43 +1872,14 @@ struct ScreenCalibrationSmokeTest {
             }
             return ink > 100;
           };
-          const auto homeCover = MinimalTheme::getHomeCoverRect(renderer);
           const auto sleepCover =
               dashboard ? DashboardTheme::getSleepCoverRect(renderer) : MinimalTheme::getSleepCoverRect(renderer);
           const auto statsCover = MinimalTheme::getSleepCoverRect(renderer, true);
-          if ((!dashboard && !themeCoverFixture(epub, homeCover.width, homeCover.height, true)) ||
-              !themeCoverFixture(epub, sleepCover.width, sleepCover.height, true) ||
+          if (!themeCoverFixture(epub, sleepCover.width, sleepCover.height, true) ||
               (!dashboard && !themeCoverFixture(epub, statsCover.width, statsCover.height, true)))
             return false;
           for (const bool tracking : {false, true}) {
             SETTINGS.trackReadingStats = tracking;
-            uint64_t missingCoverHash = 0;
-            for (const int coverMode : {0, 1, 2}) {
-              if (dashboard) break;
-              const bool empty = coverMode == 2;
-              book.coverBmpPath = coverMode == 1 ? "/calibration-cover.bmp" : "";
-              renderer.clearScreen();
-              const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-              const auto& metrics = UITheme::getInstance().getMetrics();
-              const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-              bool rendered = false, stored = false, restored = false;
-              GUI.drawRecentBookCover(
-                  renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight},
-                  empty ? std::vector<RecentBook>{} : std::vector<RecentBook>{book}, 0, rendered, stored, restored,
-                  [] { return false; }, &stats, 42.0f, &global, "A long chapter title that must stay above the footer");
-              valid &= check(empty ? "empty-home" : "home", false, true);
-              if (coverMode == 1) valid &= coverPixels(homeCover);
-              uint64_t hash = 1469598103934665603ull;
-              for (size_t i = 0; i < renderer.getBufferSize(); ++i)
-                hash = (hash ^ renderer.getFrameBuffer()[i]) * 1099511628211ull;
-              if (coverMode == 0) missingCoverHash = hash;
-              if (coverMode == 1 && hash == missingCoverHash) {
-                LOG_ERR("SMOKE", "Calibrated cover was replaced by its placeholder");
-                valid = false;
-              }
-              if (coverMode == 1 && tracking && rotation == 0 && index == 2)
-                capture("calibrated-home-" + std::to_string(theme));
-            }
             book.coverBmpPath = "/calibration-cover.bmp";
             for (const bool inverted : {false, true}) {
               if (!dashboard) {
@@ -1932,45 +1902,6 @@ struct ScreenCalibrationSmokeTest {
             }
           }
         }
-      }
-      if (dashboard) continue;
-      // Home can remain alive while its drawer opens Settings. Restoring its
-      // retained cover after a stats toggle must equal a completely fresh draw.
-      renderer.setOrientation(GfxRenderer::Portrait);
-      renderer.setViewableInsets(cases[2]);
-      const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-      const Rect content{safe.x, top, safe.width, metrics.homeCoverTileHeight};
-      const auto cover = MinimalTheme::getHomeCoverRect(renderer);
-      if (!themeCoverFixture(epub, cover.width, cover.height, true)) return false;
-      std::vector<uint8_t> coverBuffer(renderer.getBufferSize());
-      bool rendered = false, stored = false, restored = false;
-      SETTINGS.trackReadingStats = false;
-      renderer.clearScreen();
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored,
-          [&] {
-            std::copy_n(renderer.getFrameBuffer(), coverBuffer.size(), coverBuffer.data());
-            return true;
-          },
-          &stats, 42.0f, &global, "Chapter title");
-      SETTINGS.trackReadingStats = true;
-      std::copy(coverBuffer.begin(), coverBuffer.end(), renderer.getFrameBuffer());
-      restored = true;
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored, [] { return false; }, &stats, 42.0f, &global,
-          "Chapter title");
-      const std::vector<uint8_t> cached(renderer.getFrameBuffer(),
-                                        renderer.getFrameBuffer() + renderer.getBufferSize());
-      renderer.clearScreen();
-      rendered = stored = restored = false;
-      GUI.drawRecentBookCover(
-          renderer, content, {book}, 0, rendered, stored, restored, [] { return false; }, &stats, 42.0f, &global,
-          "Chapter title");
-      if (!std::equal(cached.begin(), cached.end(), renderer.getFrameBuffer())) {
-        LOG_ERR("SMOKE", "Stats toggle retained stale Home artwork for theme %d", theme);
-        valid = false;
       }
     }
     SETTINGS.trackReadingStats = originalTracking;
@@ -1996,30 +1927,10 @@ struct ScreenCalibrationSmokeTest {
     book.path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
     Epub epub(book.path, "/.crosspoint");
     if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) || !epub.hasCoverImage()) return false;
-    book.coverBmpPath = epub.getThumbBmpPath();
-    HomeActivity home(renderer, mappedInputManager);
-    home.recentBooks = {book};
-    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
     for (const bool dashboard : {false, true}) {
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
         renderer.setOrientation(orientation);
         renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-        if (!dashboard) {
-          const auto cover = MinimalTheme::getHomeCoverRect(renderer);
-          const auto path = epub.getAdaptiveThumbBmpPath(cover.width, cover.height);
-          Storage.remove(path.c_str());
-          const auto& metrics = UITheme::getInstance().getMetrics();
-          home.loadRecentCovers();
-          if (!thumbnailFits(path, cover)) return false;
-          bool rendered = false, stored = false, restored = false;
-          const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-          const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-          renderer.clearScreen();
-          GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {book}, 0,
-                                  rendered, stored, restored, [] { return false; });
-          capture(std::string("minimal-generated-") +
-                  (orientation == GfxRenderer::Portrait ? "portrait" : "landscape"));
-        }
         // Sleep and Stats Sleep can reserve different amounts of space.
         if (dashboard) {
           const auto sleep = DashboardTheme::getSleepCoverRect(renderer);
@@ -2072,44 +1983,13 @@ struct ScreenCalibrationSmokeTest {
     Storage.mkdir(book.coverBmpPath.substr(0, book.coverBmpPath.find_last_of('/')).c_str());
     renderer.setOrientation(GfxRenderer::LandscapeClockwise);
     renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-    // Home is drawn by the Minimal theme only; the Dashboard pass checks its sleep screen.
     for (const bool dashboard : {false, true}) {
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const auto cover = MinimalTheme::getHomeCoverRect(renderer);
-      const auto exact = xtc.getThumbBmpPath(cover.width, cover.height);
-      std::string legacy = xtc.getThumbBmpPath();
-      legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(cover.height));
-      Storage.remove(exact.c_str());
-      if (!dashboard && !coverFixture(legacy, cover.width + 32, cover.height, true)) return false;
-      // Without a correctly sized cache, legacy artwork must not replace the
-      // normal placeholder. Compare complete renders with/without a cache path.
-      const auto drawHome = [&](const bool withPath) {
-        RecentBook recent = book;
-        if (!withPath) recent.coverBmpPath.clear();
-        bool rendered = false, stored = false, restored = false;
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-        renderer.clearScreen();
-        GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {recent}, 0,
-                                rendered, stored, restored, [] { return false; });
-      };
-      if (!dashboard) {
-        drawHome(false);
-        const std::vector<uint8_t> missing(renderer.getFrameBuffer(),
-                                           renderer.getFrameBuffer() + renderer.getBufferSize());
-        drawHome(true);
-        if (!std::equal(missing.begin(), missing.end(), renderer.getFrameBuffer())) return false;
-        HomeActivity home(renderer, mappedInputManager);
-        home.recentBooks = {book};
-        home.loadRecentCovers();
-        if (!thumbnailFits(exact, cover)) return false;
-      }
       for (const bool statsSleep : {false, true}) {
         if (dashboard && statsSleep) continue;
         const auto sleep = dashboard ? DashboardTheme::getSleepCoverRect(renderer)
                                      : MinimalTheme::getSleepCoverRect(renderer, statsSleep);
         const auto sleepExact = xtc.getThumbBmpPath(sleep.width, sleep.height);
-        legacy = xtc.getThumbBmpPath();
+        std::string legacy = xtc.getThumbBmpPath();
         legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(sleep.height));
         Storage.remove(sleepExact.c_str());
         if (!coverFixture(legacy, sleep.width + 32, sleep.height, true)) return false;

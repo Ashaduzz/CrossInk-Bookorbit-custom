@@ -126,12 +126,12 @@ with tempfile.TemporaryDirectory(prefix="crossink-template-") as temporary:
     # Preserve literal whitespace, escaped multiline and quotes; reject device-invalid input.
     synthetic = output / "synthetic.yaml"
     synthetic.write_text('_language_code: "FR"\n_language_name: "Français"\n'
-                         'STR_SETTINGS_TITLE: " \t "\nSTR_START_READING: "Two\\nlines"\n'
+                         'STR_SETTINGS_TITLE: " \t "\nSTR_NO_OPEN_BOOK: "Two\\nlines"\n'
                          'STR_OBSOLETE_EDITOR_TEST: "removed"\nSTR_NETWORKS_FOUND: "%s unsafe"\n', encoding="utf-8")
     reference, data = template.starter_artifact(synthetic, ("FR", "Français"), catalog["entries"],
                                                "test-template", commit, catalog["englishSourceSha256"], catalog["keysetSha256"])
     parsed = parse_editor_yaml(data)
-    assert parsed["STR_SETTINGS_TITLE"] == " \t " and parsed["STR_START_READING"] == "Two\nlines"
+    assert parsed["STR_SETTINGS_TITLE"] == " \t " and parsed["STR_NO_OPEN_BOOK"] == "Two\nlines"
     assert reference["omittedKeys"] == 2
     synthetic.write_text(synthetic.read_text().replace("Two\\nlines", "bad\x01text"), encoding="utf-8")
     try:

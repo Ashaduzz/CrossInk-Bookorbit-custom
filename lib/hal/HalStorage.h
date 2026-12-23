@@ -50,7 +50,6 @@ class HalStorage {
   // Returns true on success, false on failure.
   bool readFileToStream(const char* path, Print& out, size_t chunkSize = 256);
   // Read up to `bufferSize-1` bytes into `buffer`, null-terminating it. Returns bytes read.
-  size_t readFileToBuffer(const char* path, char* buffer, size_t bufferSize, size_t maxBytes = 0);
   bool readFileToString(const char* moduleName, const std::string& path, size_t cap, std::string& out);
   // SDK-managed saves reserve <path>.tmp and <path>.bak. Recovery can restore
   // the backup over the current file. Stores that manage their own backups
@@ -65,8 +64,6 @@ class HalStorage {
   bool disconnectUsbDriveHost();
   bool endUsbDrive();
   UsbDriveState usbDriveState() const;
-  bool usbDriveHostSuspended() const;
-
   HalFile open(const char* path, const oflag_t oflag = O_RDONLY);
   bool mkdir(const char* path, const bool pFlag = true);
   bool exists(const char* path);
