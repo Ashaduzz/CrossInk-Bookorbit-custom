@@ -22,6 +22,7 @@ class ReaderActivity final : public Activity {
   bool allowFastInitialRefresh = false;
   bool cleanImageBaseOnEntry = false;
   bool keepWakeFrame = false;
+  bool asking = false;  // the first-open question is up, and no book yet
   // Non-static (unlike the other loaders): draws the first-open indexing popup, which needs the renderer.
   EpubOpenResult loadEpub(const std::string& path);
   static std::unique_ptr<Xtc> loadXtc(const std::string& path);
@@ -37,6 +38,9 @@ class ReaderActivity final : public Activity {
   void onGoToBmpViewer(const std::string& path);
   void queueEpubOpenAlert(Epub::OpenFailure failure);
 
+  // How is this book being read? On its first open, before anything of it is loaded.
+  bool askReadingChoice();
+  void openEpub();
   void onGoBack();
   int initialRefreshCountdown() const;
 
@@ -51,5 +55,6 @@ class ReaderActivity final : public Activity {
         cleanImageBaseOnEntry(cleanImageBaseOnEntry),
         keepWakeFrame(keepWakeFrame) {}
   void onEnter() override;
-  bool isReaderActivity() const override { return true; }
+  // A sleep over the question wakes on Home, not in the book that was open before.
+  bool isReaderActivity() const override { return !asking; }
 };

@@ -18,6 +18,7 @@
 #include "EpubReaderMenuModel.h"
 #include "TouchReaderPreviewModel.h"
 #include "activities/Activity.h"
+#include "util/BookReadingChoice.h"
 #include "util/ButtonNavigator.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderProfileStore.h"
@@ -70,6 +71,11 @@ class EpubReaderDrawerActivity final : public Activity {
   }
   // This fork's Search Book: Next/Previous Match show while the last search has matches.
   void setSearchMatchesAvailable(const bool available) { searchMatchesAvailable = available; }
+  // This fork's Reading Status row (Settings tab), with a BookOrbit account only.
+  void setReadingStatus(const BookReadingChoice::Mode mode) {
+    readingStatusAvailable = true;
+    readingStatus = mode;
+  }
 #if CROSSINK_SCALABLE_FONTS
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
@@ -144,6 +150,8 @@ class EpubReaderDrawerActivity final : public Activity {
   SleepAtChapterEndChanged sleepAtChapterEndChanged = nullptr;
   void* readingFeaturesContext = nullptr;
   bool searchMatchesAvailable = false;
+  bool readingStatusAvailable = false;
+  BookReadingChoice::Mode readingStatus = BookReadingChoice::Mode::NotAsked;
 #if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily = 0;
   PublisherBodyFontProbe publisherBodyFontProbe = nullptr;

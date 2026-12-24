@@ -194,3 +194,12 @@ STR_RATING_NONE  # book ratings
 STR_RATING_NOT_SAVED  # book ratings
 STR_RATING_ONE_STAR  # book ratings
 STR_RATING_STARS_FORMAT  # book ratings
+STR_READING_CHOICE_NO_SYNC  # reading status
+STR_READING_CHOICE_PREVIEW  # reading status
+STR_READING_CHOICE_PREVIEW_NOTE  # reading status
+STR_READING_CHOICE_READING  # reading status
+STR_READING_CHOICE_READING_NOTE  # reading status
+STR_READING_CHOICE_REREADING  # reading status
+STR_READING_CHOICE_REREADING_NOTE  # reading status
+STR_READING_CHOICE_TITLE  # reading status
+STR_READING_STATUS  # reading status

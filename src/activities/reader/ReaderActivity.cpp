@@ -10,6 +10,7 @@
 #include "Epub.h"
 #include "EpubReaderActivity.h"
 #include "ReaderUtils.h"
+#include "ReadingChoiceActivity.h"
 #include "Txt.h"
 #include "TxtReaderActivity.h"
 #include "Xtc.h"
@@ -17,6 +18,7 @@
 #include "activities/util/BmpViewerActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
+#include "util/BookReadingChoice.h"
 #include "util/BookUpdateMigration.h"
 
 bool ReaderActivity::isXtcFile(const std::string& path) { return FsHelpers::hasXtcExtension(path); }
@@ -224,14 +226,45 @@ void ReaderActivity::onEnter() {
     }
     onGoToTxtReader(std::move(txt));
   } else {
-    auto result = loadEpub(initialBookPath);
-    if (!result.epub) {
-      queueEpubOpenAlert(result.failure);
+    if (askReadingChoice()) return;
+    openEpub();
+  }
+}
+
+bool ReaderActivity::askReadingChoice() {
+  const auto choice = BookReadingChoice::forPath(initialBookPath);
+  if (choice.mode != BookReadingChoice::Mode::Asking) return false;
+  auto question = makeUniqueNoThrow<ReadingChoiceActivity>(
+      renderer, mappedInput,
+      choice.finishedBefore ? BookReadingChoice::Mode::Rereading : BookReadingChoice::Mode::Reading);
+  if (!question) {
+    LOG_ERR("READER", "OOM: reading choice; it is asked at the next open");
+    return false;
+  }
+  asking = true;
+  startActivityForResult(std::move(question), [this](const ActivityResult& answer) {
+    asking = false;
+    const auto* picked = std::get_if<OptionSelectionResult>(&answer.data);
+    if (answer.isCancelled || !picked) {
       onGoBack();
       return;
     }
-    onGoToEpubReader(std::move(result.epub), std::move(result.readerSettings));
+    if (!BookReadingChoice::pick(initialBookPath, static_cast<BookReadingChoice::Mode>(picked->index))) {
+      LOG_ERR("READER", "Reading choice not saved; it is asked at the next open");
+    }
+    openEpub();
+  });
+  return true;
+}
+
+void ReaderActivity::openEpub() {
+  auto result = loadEpub(initialBookPath);
+  if (!result.epub) {
+    queueEpubOpenAlert(result.failure);
+    onGoBack();
+    return;
   }
+  onGoToEpubReader(std::move(result.epub), std::move(result.readerSettings));
 }
 
 void ReaderActivity::onGoBack() { finish(); }

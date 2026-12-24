@@ -62,6 +62,7 @@
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
 #include "settings/SettingsActivity.h"
+#include "util/BookReadingChoice.h"
 #include "util/FullScreenMessageActivity.h"
 #include "util/PluginEvents.h"
 
@@ -712,6 +713,8 @@ void ActivityManager::goToReader(std::string path, const bool suppressBackReleas
   OPDS_STORE.release();
   // The reader turns the radio off: a Home shelf's downloads finish first.
   BookOrbitBackgroundDownloads::finish(renderer, mappedInput);
+  // Before the sync on open, which can give a book never opened here a position.
+  if (!keepWakeFrame) BookReadingChoice::prepareToOpen(path);
   // Sync on open: the position comes down before the reader reads it.
   HomeWifi::beforeOpeningBook(renderer, path);
   replaceActivity(std::make_unique<ReaderActivity>(renderer, mappedInput, std::move(path), suppressBackRelease,
