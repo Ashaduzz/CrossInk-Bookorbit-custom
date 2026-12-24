@@ -47,6 +47,7 @@
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
+#include "network/BookFinishedMarks.h"
 #include "network/BookOrbitAutoDownload.h"
 #include "network/BookRatings.h"
 #include "network/SavedWifiConnect.h"
@@ -311,6 +312,11 @@ bool BookOrbitSyncActivity::syncReadingBehindSleep() {
     // With no book open, these alone tell whether the server answered.
     if (epubPath.empty() && !anyThrough) LastSleepSync::record(LastSleepSync::Outcome::Failed);
   }
+  // After the reading they close: BookOrbit then takes that reading as part of the finished read.
+  if (!sleepSyncWakeRequested()) {
+    const BookOrbitSyncClient::Session session;
+    BookFinishedMarks::sendPending(&sleepSyncWakeRequested);
+  }
   return true;
 }
 
@@ -327,6 +333,8 @@ void BookOrbitSyncActivity::runSleepSync() {
   if (!sleepSyncWakeRequested()) BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
   // The content hashes the ratings pull asks BookOrbit about: offline too.
   if (!sleepSyncWakeRequested()) BookRatings::prepareSync(&sleepSyncWakeRequested);
+  // Books finished here before the marks went to BookOrbit: gathered once, from the fresh index.
+  const bool earlierMarks = !sleepSyncWakeRequested() && BookFinishedMarks::queueEarlierMarks(&sleepSyncWakeRequested);
   // On the PSRAM boards a second chance: a network that did not answer before the card work,
   // or dropped out during it, has had time to come back.
   const bool wifiConnectedForSleepSync = syncReadingBehindSleep();
@@ -343,6 +351,10 @@ void BookOrbitSyncActivity::runSleepSync() {
   // down for the lists and the end screen: with the books' own work, before the Home refresh.
   if (canGoOnline()) {
     BookRatings::syncWithBookOrbit(epubPath, &sleepSyncWakeRequested);
+  }
+  if (earlierMarks && canGoOnline()) {
+    const BookOrbitSyncClient::Session session;
+    BookFinishedMarks::sendPending(&sleepSyncWakeRequested);
   }
   // The BookOrbit Home draws from what this boot's network leaves behind. Each step is
   // retried by the next sync, so a wake press can end it anywhere. Its tile dates the
@@ -562,6 +574,8 @@ bool BookOrbitSyncActivity::exchangeReadingData() {
 
   showExchangeSummaries();
   if (stopIfWoken()) return false;
+  // On this sync's own session. The sleep sync sends them after the recent books.
+  if (!sleepSync) BookFinishedMarks::sendPending(nullptr);
   // While the session is open: the offer at the end of the sync needs the book to download.
   if (!sleepSync && documentIncompatible()) resolveUpdateBook();
 

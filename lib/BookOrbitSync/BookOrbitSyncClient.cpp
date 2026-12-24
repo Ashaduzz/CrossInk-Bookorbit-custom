@@ -933,36 +933,28 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::matchCheck(const std::string& de
   return OK;
 }
 
-BookOrbitSyncClient::Error BookOrbitSyncClient::setRating(const int64_t bookId, const uint8_t quarters) {
-  lastHttpCode = 0;
-  lastTransportError = 0;
+// PUT to one of a catalog book's own fields (/plugin/catalog/books/:bookId/<field>).
+static BookOrbitSyncClient::Error putBookField(const int64_t bookId, const char* field, const JsonDocument& doc) {
+  using Client = BookOrbitSyncClient;
+  Client::lastHttpCode = 0;
+  Client::lastTransportError = 0;
   if (!BOOKORBIT_STORE.hasCredentials()) {
     LOG_DBG("BookOrbit", "No credentials configured");
-    return NO_CREDENTIALS;
+    return Client::NO_CREDENTIALS;
   }
-  if (bookId <= 0 || quarters > 20) return JSON_ERROR;
+  if (bookId <= 0) return Client::JSON_ERROR;
 
-  const std::string url = BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) + "/rating";
+  const std::string url =
+      BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) + "/" + field;
   const uint32_t freeHeap = ESP.getFreeHeap();
   const uint32_t heapFloor = requiredHeapFloor();
   if (freeHeap < heapFloor) {
     LOG_ERR("BookOrbit", "Insufficient heap for sync request: %u bytes free (need %u)", freeHeap, heapFloor);
-    return LOW_MEMORY;
+    return Client::LOW_MEMORY;
   }
 
   JsonBody body;
-  {
-    JsonDocument doc;
-    if (quarters == 0) {
-      doc["rating"] = nullptr;
-    } else if (quarters % 4 == 0) {
-      doc["rating"] = quarters / 4;
-    } else {
-      // A half star is exact in binary (4.5), so the JSON number is too.
-      doc["rating"] = static_cast<double>(quarters) / 4.0;
-    }
-    if (!body.build(doc)) return LOW_MEMORY;
-  }
+  if (!body.build(doc)) return Client::LOW_MEMORY;
 
 #ifdef SIMULATOR
   HTTPClient http;
@@ -980,27 +972,47 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::setRating(const int64_t bookId, 
   http.addHeader("Content-Type", "application/json");
 
   const int httpCode = http.PUT(body.c_str());
-  lastHttpCode = httpCode;
-  lastTransportError = (httpCode < 0) ? httpCode : 0;
+  Client::lastHttpCode = httpCode;
+  Client::lastTransportError = (httpCode < 0) ? httpCode : 0;
   http.end();
 #else
   std::string response;
   const int httpCode = sendBookOrbitRequest("PUT", url, &body, response);
-  lastHttpCode = httpCode > 0 ? httpCode : 0;
-  lastTransportError = httpCode < 0 ? httpCode : 0;
+  Client::lastHttpCode = httpCode > 0 ? httpCode : 0;
+  Client::lastTransportError = httpCode < 0 ? httpCode : 0;
 #endif
-  LOG_DBG("BookOrbit", "Rating response: %d (book %lld)", httpCode, static_cast<long long>(bookId));
+  LOG_DBG("BookOrbit", "Book %s response: %d (book %lld)", field, httpCode, static_cast<long long>(bookId));
 
   if (httpCode < 0) return transportFailure();
-  if (httpCode >= 200 && httpCode < 300) return OK;
-  if (httpCode == 401) return AUTH_FAILED;
-  if (httpCode == 404) return NOT_FOUND;
-  return SERVER_ERROR;
+  if (httpCode >= 200 && httpCode < 300) return Client::OK;
+  if (httpCode == 401) return Client::AUTH_FAILED;
+  if (httpCode == 404) return Client::NOT_FOUND;
+  return Client::SERVER_ERROR;
 }
 
-BookOrbitSyncClient::Error BookOrbitSyncClient::fetchRatings(
+BookOrbitSyncClient::Error BookOrbitSyncClient::setRating(const int64_t bookId, const uint8_t quarters) {
+  if (quarters > 20) return JSON_ERROR;
+  JsonDocument doc;
+  if (quarters == 0) {
+    doc["rating"] = nullptr;
+  } else if (quarters % 4 == 0) {
+    doc["rating"] = quarters / 4;
+  } else {
+    // A half star is exact in binary (4.5), so the JSON number is too.
+    doc["rating"] = static_cast<double>(quarters) / 4.0;
+  }
+  return putBookField(bookId, "rating", doc);
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::setReadStatus(const int64_t bookId, const char* status) {
+  JsonDocument doc;
+  doc["status"] = status;
+  return putBookField(bookId, "read-status", doc);
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::fetchBookStates(
     const std::string& deviceModel, const char* const* hashes, const size_t count,
-    void (*visit)(const char* hash, uint8_t stars, void* context), void* context) {
+    void (*visit)(const char* hash, const BookState& state, void* context), void* context) {
   lastHttpCode = 0;
   lastTransportError = 0;
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -1062,7 +1074,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::fetchRatings(
   if (httpCode < 200 || httpCode >= 300) return SERVER_ERROR;
 
   JsonDocument filter;
-  bookOrbitSetFilter(filter, R"({"results":[{"hash":true,"rating":true}]})");
+  bookOrbitSetFilter(filter, R"({"results":[{"hash":true,"rating":true,"status":true}]})");
   JsonDocument doc;
   if (deserializeJson(doc, response, DeserializationOption::Filter(filter)) != DeserializationError::Ok) {
     LOG_ERR("BookOrbit", "Failed to parse book states response");
@@ -1074,7 +1086,9 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::fetchRatings(
     // round a fraction the same way in case a later server sends one.
     const float rating = result["rating"] | 0.0f;
     const uint8_t stars = rating < 0.5f ? 0 : (rating >= 4.5f ? 5 : static_cast<uint8_t>(rating + 0.5f));
-    if (hash[0] != '\0' && visit != nullptr) visit(hash, stars, context);
+    const char* status = result["status"] | "";
+    const BookState state{stars, strcmp(status, "complete") == 0};
+    if (hash[0] != '\0' && visit != nullptr) visit(hash, state, context);
   }
   return OK;
 }

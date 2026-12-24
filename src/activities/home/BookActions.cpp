@@ -32,6 +32,7 @@
 #include "activities/reader/GlobalReadingStats.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/BookFinishedMarks.h"
 #include "network/BookRatings.h"
 #include "network/ReadingSyncUpload.h"
 #include "sync/BookSyncFile.h"
@@ -374,6 +375,7 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
   }
   SyncPending::mark(fullPath, SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(fullPath, completed);
+  BookFinishedMarks::record(fullPath, completed);
   if (trackStats) {
     GlobalReadingStats globalStats = GlobalReadingStats::load();
     if (completed) {

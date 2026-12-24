@@ -440,6 +440,11 @@ in the **Library** list, so you can see at a glance what you have read.
 Marking a book as finished also counts toward your total **Books Read** stat.
 You can mark books as finished from **Browse Files** without opening them.
 
+With BookOrbit set up, the mark also turns the book to Read there (or back to Reading when you
+mark it unfinished), however far you got in it. It goes up straight away when Wi-Fi is on,
+otherwise with the next sleep sync or BookOrbit Sync. A status you change in BookOrbit later
+stays as you set it.
+
 ### Rate This Book
 
 With BookOrbit set up, the end-of-book screen of an EPUB shows **Rate this book** and five

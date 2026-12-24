@@ -334,7 +334,8 @@ struct PullBatch {
   size_t rated;
 };
 
-void takePulled(const char* hash, const uint8_t stars, void* context) {
+void takePulled(const char* hash, const BookOrbitSyncClient::BookState& state, void* context) {
+  const uint8_t stars = state.stars;
   auto* batch = static_cast<PullBatch*>(context);
   for (size_t i = 0; i < batch->count; ++i) {
     if (strncasecmp(batch->hashes[i], hash, HASH_LENGTH + 1) != 0) continue;
@@ -393,7 +394,7 @@ bool pullRatings(Table& table, const char* openHash, bool (*stop)(), bool& chang
     }
     batch->rated = 0;
     const auto error =
-        BookOrbitSyncClient::fetchRatings(deviceModel, batch->pointers, batch->count, takePulled, batch.get());
+        BookOrbitSyncClient::fetchBookStates(deviceModel, batch->pointers, batch->count, takePulled, batch.get());
     if (error != BookOrbitSyncClient::OK) {
       LOG_INF("RATE", "Ratings not read from BookOrbit (err=%d, http=%d)", static_cast<int>(error),
               BookOrbitSyncClient::lastHttpCode);

@@ -1593,6 +1593,24 @@ to be sent always wins. At most 512 lines are kept; past that, the oldest sent l
 file is written to `book_ratings.tmp` and renamed. Deleting it forgets the ratings on the reader
 only.
 
+## `/.crosspoint/finished_marks.bin`
+
+Books marked finished or unfinished on the reader whose mark BookOrbit has not taken yet
+(`src/network/BookFinishedMarks.h`). Little-endian, an 8-byte header then one 33-byte entry per
+book, the newest last:
+
+- header: `u32` magic `0x314D4642` ("BFM1"), `u16` number of entries, `u8` `1` once the books
+  finished before this file existed were gathered from the card, `u8` reserved (`0`)
+- entry: the book's KOReader partial MD5 (32 hex digits, no terminator), then `u8` `1` for
+  finished, `0` for unfinished
+
+A new mark replaces the book's waiting one. A sync asks BookOrbit for the state of the waiting
+books (`POST /plugin/book-states`), sends the marks that differ
+(`PUT /plugin/catalog/books/:id/read-status`, `read` or `reading`) and drops the entries BookOrbit
+agrees with. A book BookOrbit does not know keeps its entry. At most 512 entries are kept; past
+that, the oldest goes. The file is written to `finished_marks.tmp` and renamed. Deleting it makes
+the next sleep sync gather the finished books on the card again.
+
 ## `/.crosspoint/battery_usage.bin`
 
 Battery Use (Settings > System > Device > Battery Use). The reader records an event when it

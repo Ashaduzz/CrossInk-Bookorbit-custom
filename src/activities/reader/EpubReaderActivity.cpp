@@ -107,6 +107,7 @@
 #include "clippings/ClippingsManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/BookFinishedMarks.h"
 #include "sync/BookSyncFile.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookContentId.h"
@@ -6640,6 +6641,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
   if (!stats.save(epub->getCachePath())) return;
   pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(epub->getPath(), isCompleted);
+  BookFinishedMarks::record(epub->getPath(), isCompleted);
   if (statsTrackingActive) {
     if (isCompleted) {
       globalStats.completedBooks++;
