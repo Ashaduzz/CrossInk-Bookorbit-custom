@@ -10,6 +10,7 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "network/BookFinishedMarks.h"
 #include "network/ReadingSyncUpload.h"
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
@@ -128,7 +129,10 @@ void BookStatsActivity::saveStats() {
   if (!syncBookPath.empty()) {
     SyncPending::mark(syncBookPath, SyncPending::STATS_BIT);
     // The date editor can mark the book finished (or not) too.
-    if (stats.isCompleted != savedCompleted) BookSyncFile::onFinishedChanged(syncBookPath, stats.isCompleted);
+    if (stats.isCompleted != savedCompleted) {
+      BookSyncFile::onFinishedChanged(syncBookPath, stats.isCompleted);
+      BookFinishedMarks::record(syncBookPath, stats.isCompleted);
+    }
   }
   savedCompleted = stats.isCompleted;
   refreshAllDevicesStats();

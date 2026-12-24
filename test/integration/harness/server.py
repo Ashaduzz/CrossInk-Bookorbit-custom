@@ -81,6 +81,9 @@ FRESH_BOOK = {
     "dictionary_saves_definition": 88,
     "book_search": 60,
     "recent_reading_data": 61,
+    "finished_mark": 62,
+    "finished_earlier": 63,
+    "finished_manual_sync": 64,
 }
 
 

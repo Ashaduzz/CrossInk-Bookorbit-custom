@@ -152,17 +152,32 @@ class BookOrbitSyncClient {
    */
   static Error setRating(int64_t bookId, uint8_t quarters);
 
+  /**
+   * Set a book's reading status for this account (PUT /plugin/catalog/books/:bookId/read-status),
+   * the call BookOrbit's KOReader plugin makes for "Mark as read". status is one of unread,
+   * want_to_read, reading, on_hold, read and abandoned (BookOrbit 3.13 answers 400 to anything
+   * else, and turns "reading" for a book already read into rereading). Unlike a status sent with /plugin/book-states,
+   * which loses to any status the server set the same day (the progress sent just before sets one), it always applies.
+   * @return OK on success, NOT_FOUND when the server has no such book, error code on failure
+   */
+  static Error setReadStatus(int64_t bookId, const char* status);
+
   static constexpr size_t BOOK_STATES_MAX = 200;  // server-side cap per request
 
+  /** What BookOrbit holds for one book, for this account. */
+  struct BookState {
+    uint8_t stars;  // whole stars (the server rounds 4.5 up to 5), 0 when unrated
+    bool finished;  // the book is Read (or Skimmed) there
+  };
+
   /**
-   * This account's ratings of the books with these content hashes (POST /plugin/book-states,
+   * This account's state of the books with these content hashes (POST /plugin/book-states,
    * the call BookOrbit's KOReader plugin makes to sync read status and ratings both ways).
    * Only hashes are sent, so the server changes nothing. visit() is called once per hash the
-   * server knows, with its rating in whole stars (the server rounds 4.5 up to 5): 1 to 5, or 0
-   * when the book has none. The exact rating is in the book's details.
+   * server knows. The exact rating is in the book's details.
    */
-  static Error fetchRatings(const std::string& deviceModel, const char* const* hashes, size_t count,
-                            void (*visit)(const char* hash, uint8_t stars, void* context), void* context);
+  static Error fetchBookStates(const std::string& deviceModel, const char* const* hashes, size_t count,
+                               void (*visit)(const char* hash, const BookState& state, void* context), void* context);
 
   /**
    * Record a completed sync on the server (POST /plugin/sweeps), the same call BookOrbit's
