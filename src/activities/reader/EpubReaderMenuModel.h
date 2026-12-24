@@ -218,7 +218,7 @@ struct ReaderDrawerTabCatalog {
 
 using ReaderDrawerCatalog = std::array<ReaderDrawerTabCatalog, READER_DRAWER_TAB_COUNT>;
 
-constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailability available) {
+constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailability& available) {
   ReaderDrawerCatalog catalog{};
   auto& font = catalog[static_cast<size_t>(ReaderDrawerTab::Font)];
   font.add(ReaderDrawerCatalogItem::ReaderFont);
