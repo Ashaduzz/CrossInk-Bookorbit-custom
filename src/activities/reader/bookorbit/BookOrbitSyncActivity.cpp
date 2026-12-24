@@ -50,6 +50,7 @@
 #include "network/BookFinishedMarks.h"
 #include "network/BookOrbitAutoDownload.h"
 #include "network/BookRatings.h"
+#include "network/BookReadingChoiceSync.h"
 #include "network/SavedWifiConnect.h"
 #include "network/UpdateNotice.h"
 #include "util/BookContentId.h"
@@ -530,6 +531,8 @@ void BookOrbitSyncActivity::performSync() {
 }
 
 bool BookOrbitSyncActivity::exchangeReadingData() {
+  BookReadingChoiceSync::send(epubPath, documentHash);
+  if (stopIfWoken()) return false;
   const size_t statsAccepted = BookOrbitStatsUpload::uploadQueued(epubPath, documentHash, *this);
   if (stopIfWoken()) return false;
 

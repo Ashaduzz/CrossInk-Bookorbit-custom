@@ -93,6 +93,8 @@ struct BookOrbitBookDetail {
   // This account's rating of the book in quarter stars (BookRatings: 4 stars is 16); 0 when
   // it has none. BookOrbit sends whole stars here, rounded half up.
   uint8_t ratingQuarters = 0;
+  // This account's read status ("reading", "read", "rereading", ...); empty when it has none.
+  std::string readStatus;
 };
 
 /** Result of a paged book listing request. */

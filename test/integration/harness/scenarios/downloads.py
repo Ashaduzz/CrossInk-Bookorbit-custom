@@ -236,7 +236,8 @@ def opened_book(fs: SimFs) -> str:
 
 def scenario_series_next_on_card() -> None:
     """The end-of-book screen offers the next book of the series when it is on the card, from
-    the Library index, wherever it sits: Confirm on the first row opens it."""
+    the Library index, wherever it sits: Confirm on the first row opens it,
+    once its first-open question is answered."""
     manifest, books = load_seed()
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
@@ -249,8 +250,8 @@ def scenario_series_next_on_card() -> None:
         one, two = moved.get(one, one).strip(), moved.get(two, two).strip()
         sleep_sync(fs)
         finished(fs, one)
-        output = run_simulator(fs, input_script="9000:CONFIRM:120;16000:QUIT", choice="none", timeout_s=40,
-                               wake_into_reader=True)
+        output = run_simulator(fs, input_script="9000:CONFIRM:120;12000:CONFIRM:120;18000:QUIT",
+                               choice="none", timeout_s=40, wake_into_reader=True)
         assert f'series "{SERIES}" #1, next on the card: {two}' in output, \
             f"the end screen did not find the next in series:\n{output[-3000:]}"
         assert opened_book(fs) == two, f"Confirm opened {opened_book(fs)!r}, not the next in series"

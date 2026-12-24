@@ -46,6 +46,8 @@ enum class EpubReaderMenuAction : uint8_t {
   SEARCH_BOOK,
   NEXT_SEARCH_MATCH,
   PREVIOUS_SEARCH_MATCH,
+  // This fork's Reading Status: Reading, Rereading or Just Previewing.
+  READING_STATUS,
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -178,6 +180,8 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SearchBook,
   NextSearchMatch,
   PreviousSearchMatch,
+  // This fork's Reading Status (Settings), with a BookOrbit account.
+  ReadingStatus,
 };
 
 struct ReaderDrawerAvailability {
@@ -201,6 +205,7 @@ struct ReaderDrawerAvailability {
   bool sleepAtChapterEnd = false;
   bool bookSearch = false;
   bool hasSearchMatches = false;
+  bool readingStatus = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -290,6 +295,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   settings.add(ReaderDrawerCatalogItem::BookDictionary);
   settings.add(ReaderDrawerCatalogItem::RenderMode);
   settings.add(ReaderDrawerCatalogItem::IndexingMethod);
+  if (available.readingStatus) settings.add(ReaderDrawerCatalogItem::ReadingStatus);
   settings.add(ReaderDrawerCatalogItem::ToggleCompleted);
   if (available.globalStatsEnabled) settings.add(ReaderDrawerCatalogItem::TrackBookStats);
   if (available.showReadingPaceReset) settings.add(ReaderDrawerCatalogItem::ResetReadingPace);

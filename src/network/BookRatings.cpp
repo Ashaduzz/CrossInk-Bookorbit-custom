@@ -20,6 +20,7 @@
 #include "CrossPointSettings.h"
 #include "RecentBooksStore.h"
 #include "network/BookOrbitCatalogClient.h"
+#include "util/BookReadingChoice.h"
 
 namespace BookRatings {
 namespace {
@@ -259,6 +260,10 @@ bool sendPending(Table& table, bool (*stop)()) {
     if (stop && stop()) break;
     Entry& entry = table.entries[i];
     if (!entry.pending) continue;
+    if (BookReadingChoice::isPreviewHash(entry.hash)) {
+      LOG_INF("RATE", "Rating for %s stays on the card: the book is only previewed", entry.hash);
+      continue;
+    }
     if (entry.bookId == 0) {
       LOG_INF("RATE", "Rating for %s stays on the card: BookOrbit does not know the book", entry.hash);
       continue;

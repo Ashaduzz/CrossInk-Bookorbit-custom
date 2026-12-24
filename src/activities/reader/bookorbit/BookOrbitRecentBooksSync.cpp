@@ -26,9 +26,11 @@
 #include "RecentBooksStore.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/EpubReaderUtils.h"
+#include "network/BookReadingChoiceSync.h"
 #include "network/SavedWifiConnect.h"
 #include "util/BookContentId.h"
 #include "util/BookOrbitSmartSync.h"
+#include "util/BookReadingChoice.h"
 #include "util/BookSaveTime.h"
 
 namespace BookOrbitRecentBooksSync {
@@ -188,6 +190,14 @@ Outcome syncBook(GfxRenderer& renderer, const std::string& path, bool (*stop)())
     return Outcome::Failed;
   }
   if (!hasRemote && !allowUpload) return Outcome::Unchanged;
+  if (allowUpload) {
+    BookReadingChoiceSync::send(path, documentHash);
+  } else if (remote.percentage >= BookReadingChoice::FINISHED_PERCENTAGE &&
+             BookReadingChoice::forPath(path).mode == BookReadingChoice::Mode::Asking) {
+    // Finished on another reader and new on this one: it opens at its start, not its last page.
+    BookReadingChoice::noteFinishedBefore(path);
+    return Outcome::Unchanged;
+  }
 
   // This device's side, read without loading the book.
   EpubReaderUtils::Progress progress;
@@ -260,6 +270,11 @@ bool syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*
     if (static_cast<int>(paths.size()) >= MAX_BOOKS) break;
     if (book.path == skipPath || !FsHelpers::hasEpubExtension(book.path)) continue;
     if (!Storage.exists(book.path.c_str())) continue;
+    if (BookReadingChoice::isUnanswered(book.path)) continue;
+    if (BookReadingChoice::isPreview(book.path)) {
+      LOG_INF("BookOrbit", "Recent book %s: only previewed, not synced", book.path.c_str());
+      continue;
+    }
     paths.push_back(book.path);
   }
   if (paths.empty()) return true;
@@ -285,6 +300,7 @@ bool syncRecentBooks(GfxRenderer& renderer, const std::string& skipPath, bool (*
 
 bool pullBeforeOpening(GfxRenderer& renderer, const std::string& path) {
   if (!FsHelpers::hasEpubExtension(path) || !Storage.exists(path.c_str())) return false;
+  if (BookReadingChoice::isPreview(path)) return false;
   const Outcome outcome = syncBook(renderer, path, nullptr);
   LOG_INF("BookOrbit", "Sync on open %s: %s", path.c_str(), outcomeName(outcome));
   return outcome == Outcome::Applied;

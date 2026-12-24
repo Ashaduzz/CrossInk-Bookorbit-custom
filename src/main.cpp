@@ -142,6 +142,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 
 #include "simulator/SimulatorSmokeTest.h"
 #endif
+#include "util/BookReadingChoice.h"
 #include "util/BookUpdateMigration.h"
 #include "util/ButtonNavigator.h"
 #include "util/ButtonShortcutController.h"
@@ -619,7 +620,8 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   }
 
   const std::string epubPath = APP_STATE.openEpubPath;
-  if (epubPath.empty() || !FsHelpers::hasEpubExtension(epubPath) || !Storage.exists(epubPath.c_str())) {
+  if (epubPath.empty() || !FsHelpers::hasEpubExtension(epubPath) || !Storage.exists(epubPath.c_str()) ||
+      BookReadingChoice::isUnanswered(epubPath)) {
     if (sleepSync) return startSleepSyncWithoutBook();
     if (networkBootReady) return false;
     LOG_DBG("MAIN", "No syncable EPUB open, opening BookOrbit settings instead");
@@ -631,6 +633,13 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   // BookOrbitSyncActivity::onEnter() would order this same restart anyway. The position
   // comes from saved progress here, so the restart payload carries no paragraph anchor.
   if (!networkBootReady) {
+    if (BookReadingChoice::isPreview(epubPath)) {
+      snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_BOOKORBIT_SYNC));
+      snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", tr(STR_READING_CHOICE_NO_SYNC));
+      APP_STATE.pendingAlertGoHomeOnBack.store(false, std::memory_order_relaxed);
+      APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+      return true;
+    }
     silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_SYNC);
     return true;
   }
@@ -638,6 +647,11 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   // A catalog update this book has not finished (see ReaderActivity::loadEpub): the sync must
   // see the state under the new copy's hash, and no highlight whose chapter changed.
   if (BookUpdateMigration::pending(epubPath)) BookUpdateMigration::begin(epubPath, /*renderCacheIsOld=*/false);
+  if (BookReadingChoice::isPreview(epubPath)) {
+    LOG_INF("BookOrbit", "The open book is only previewed: not synced");
+    if (sleepSync) return startSleepSyncWithoutBook();
+    return false;
+  }
   auto epub = std::make_shared<Epub>(epubPath, "/.crosspoint");
   if (!epub->load(true, SETTINGS.embeddedStyle == 0)) {
     LOG_ERR("MAIN", "Failed to load EPUB for global BookOrbit sync: %s", epubPath.c_str());

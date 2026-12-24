@@ -445,6 +445,27 @@ mark it unfinished), however far you got in it. It goes up straight away when Wi
 otherwise with the next sleep sync or BookOrbit Sync. A status you change in BookOrbit later
 stays as you set it.
 
+### Reading Status
+
+With BookOrbit set up, the reader asks **How are you reading this book?** the first time you open an
+EPUB that was never opened on it:
+
+- **Reading**: BookOrbit shows the book as Reading, and it syncs as usual.
+- **Rereading**: BookOrbit shows the book as Rereading, and it syncs as usual. BookOrbit only makes a
+  reread of a book it has as read, so one it never had as read is marked read first, which counts as
+  a finish on that day.
+- **Just previewing**: nothing about the book goes to BookOrbit (status, page, reading time,
+  highlights, dog-ears, rating, finished mark), and your time in it is left out of the reader's own
+  stats. BookOrbit Sync does not run for it.
+
+A book already known as read starts on Rereading, and opens at its beginning. **Back** closes the
+book without an answer, and the question comes back at the next open. The answer goes to BookOrbit
+with the next sync, so it works without Wi-Fi.
+
+Change it at any time with **Reading Status**, on the Reader Menu's **Settings** tab. Going from Just
+previewing to Reading or Rereading starts syncing from there: your page, highlights and rating go up,
+the time you spent previewing does not.
+
 ### Rate This Book
 
 With BookOrbit set up, the end-of-book screen of an EPUB shows **Rate this book** and five

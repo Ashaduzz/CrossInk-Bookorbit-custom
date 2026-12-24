@@ -86,6 +86,7 @@
 #include "ReaderRefreshScope.h"
 #include "ReaderRuling.h"
 #include "ReaderUtils.h"
+#include "ReadingChoiceActivity.h"
 #include "ReadingDailyMinutes.h"
 #include "ReadingPace.h"
 #include "ReadingSessionStats.h"
@@ -1971,7 +1972,7 @@ void EpubReaderActivity::finalizeReadingStatsOnExit() {
 }
 
 void EpubReaderActivity::syncStatsTrackingState() {
-  const bool enabled = SETTINGS.shouldTrackReadingStats() && bookStatsEnabled;
+  const bool enabled = SETTINGS.shouldTrackReadingStats() && bookStatsEnabled && !previewingBook();
   if (enabled == statsTrackingActive) return;
   if (statsTrackingActive && !enabled && epub) {
     commitReadingStatsSession();
@@ -2087,7 +2088,7 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
   if (dwellSeconds == 0 || !epub || !section || section->pageCount <= 0) {
     return;
   }
-  if (!BOOKORBIT_STORE.hasCredentials()) {
+  if (!BOOKORBIT_STORE.hasCredentials() || previewingBook()) {
     return;
   }
   // Hard bound on session RAM (16 bytes per event); the SD queue applies the same
@@ -2927,6 +2928,7 @@ void EpubReaderActivity::onEnter() {
   // This fork's reading features. The save time is read before anything can move the
   // position, so it still says when the book was last read.
   bookStateDirPath = BookContentId::bookStateDir(epub->getPath());
+  readingStatus = BookReadingChoice::read(bookStateDirPath).mode;
   peekPin = PeekPage::load(bookStateDirPath, epub->getSpineItemsCount());
   peekReturnDepth.store(0, std::memory_order_relaxed);
   sleepAtChapterEndChapters = 0;
@@ -2942,7 +2944,7 @@ void EpubReaderActivity::onEnter() {
   sessionStartPaceMillis = stats.averageForwardPageMillis();
   sessionStartPaceSampleCount = stats.paceSampleCount;
   bookStatsEnabled = BookStatsTracking::isBookEnabled(epub->getCachePath());
-  statsTrackingActive = SETTINGS.shouldTrackReadingStats() && bookStatsEnabled;
+  statsTrackingActive = SETTINGS.shouldTrackReadingStats() && bookStatsEnabled && !previewingBook();
   paceDirty = false;
   pendingStatsCommit = false;
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
@@ -3121,7 +3123,7 @@ void EpubReaderActivity::openReaderMenu() {
        SETTINGS.topReaderStatusBar.contains(ReaderStatusBarItem::TimeLeftChapter) ||
        SETTINGS.bottomReaderStatusBar.contains(ReaderStatusBarItem::TimeLeftBook) ||
        SETTINGS.bottomReaderStatusBar.contains(ReaderStatusBarItem::TimeLeftChapter)),
-      SETTINGS.shouldTrackReadingStats(), bookStatsEnabled, stableCurrentPage, stablePageCount,
+      SETTINGS.shouldTrackReadingStats() && !previewingBook(), bookStatsEnabled, stableCurrentPage, stablePageCount,
       getAutoPageTurnIntervalSeconds(), automaticPageTurnActive, saveReaderOptionsForBook, this,
       saveGlobalSettingsForBookReader, this, beginGlobalSettingsEditForBookReader, this,
       endGlobalSettingsEditForBookReader, this, bookSettings.dictionarySdFontFamilyName,
@@ -3139,6 +3141,7 @@ void EpubReaderActivity::openReaderMenu() {
     menuActivity->setReadingFeatures(peekPin.valid, isOnPeekPage(), peekingDepth() > 0, sleepAtChapterEndChapters,
                                      setSleepAtChapterEndForReader, this);
     menuActivity->setSearchMatchesAvailable(bookSearch && bookSearch->count > 0);
+    if (BOOKORBIT_STORE.hasCredentials()) menuActivity->setReadingStatus(readingStatus);
   }
 #if CROSSINK_SCALABLE_FONTS
   menuActivity->setPublisherBodyFontProbe(
@@ -5126,6 +5129,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       requestUpdate();
       break;
     }
+    case EpubReaderMenuAction::READING_STATUS:
+      askReadingStatus(returnToReaderMenu);
+      break;
     case EpubReaderMenuAction::TOGGLE_COMPLETED: {
       const bool markCompleted = !stats.isCompleted;
       setBookCompleted(markCompleted);
@@ -5154,6 +5160,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
                                  else
                                    requestUpdate();
                                });
+      } else if (previewingBook()) {
+        showReaderNotice(StrId::STR_READING_CHOICE_NO_SYNC);
+        requestUpdate();
       } else {
         // Everything below reads `section`, then saveProgress() closes its build file, then it is
         // released -- while render() on the render task may be doing its own progress save on the
@@ -10075,6 +10084,34 @@ void EpubReaderActivity::showReaderNotice(const StrId message) {
   readerNotice = message;
   pendingReaderNotice = true;
   readerNoticeShowTime = millis();
+}
+
+void EpubReaderActivity::askReadingStatus(const bool returnToReaderMenu) {
+  auto question = makeUniqueNoThrow<ReadingChoiceActivity>(renderer, mappedInput, readingStatus);
+  if (!question) {
+    LOG_ERR("ERS", "OOM: reading status");
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("reading_status");
+  startActivityForResult(std::move(question), [this, returnToReaderMenu](const ActivityResult& answer) {
+    const auto* picked = std::get_if<OptionSelectionResult>(&answer.data);
+    if (!answer.isCancelled && picked) {
+      const auto mode = static_cast<BookReadingChoice::Mode>(picked->index);
+      if (BookReadingChoice::pick(epub->getPath(), mode)) {
+        readingStatus = mode;
+        // Time counts from here on, or stops counting.
+        syncStatsTrackingState();
+      } else {
+        showReaderNotice(StrId::STR_ERROR_GENERAL_FAILURE);
+      }
+    }
+    resumeReadingPaceTimer("reading_status_return");
+    if (returnToReaderMenu)
+      openReaderMenu();
+    else
+      requestUpdate();
+  });
 }
 
 void EpubReaderActivity::decideRecap() {

@@ -84,6 +84,10 @@ FRESH_BOOK = {
     "finished_mark": 62,
     "finished_earlier": 63,
     "finished_manual_sync": 64,
+    "choice_rereading": 65,
+    "choice_rereading_first": 66,
+    "choice_preview": 67,
+    "choice_asked_again": 68,
 }
 
 

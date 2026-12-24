@@ -453,9 +453,10 @@ void EpubReaderDrawerActivity::onEnter() {
   filenameFontSystem.ensureLoaded(renderer);
 
   // Preprocessor-only: the build switch is not defined in every environment.
-  const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
-      {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0, true,
-       globalStatsEnabled, bookStatsEnabled, false, true, true, peekPagePinned, true, true, searchMatchesAvailable});
+  const ReaderDrawerCatalog catalog =
+      makeReaderDrawerCatalog({hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset,
+                               stablePageCount > 0, true, globalStatsEnabled, bookStatsEnabled, false, true, true,
+                               peekPagePinned, true, true, searchMatchesAvailable, readingStatusAvailable});
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -1662,6 +1663,9 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
       if (sleepAtChapterEndChanged) sleepAtChapterEndChanged(readingFeaturesContext, sleepAtChapterEndChapters);
       requestUpdate();
       return;
+    case RowId::ReadingStatus:
+      closeAndReturn(false, EpubReaderMenuAction::READING_STATUS, true);
+      return;
     case RowId::TrackBookStats:
       closeAndReturn(false, EpubReaderMenuAction::TOGGLE_BOOK_STATS_TRACKING, true);
       return;
@@ -2831,6 +2835,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return peekPageOpen ? tr(STR_LEAVE_PEEK_PAGE) : tr(STR_GO_TO_PEEK_PAGE);
     case RowId::SleepAtChapterEnd:
       return tr(STR_SLEEP_AT_CHAPTER_END);
+    case RowId::ReadingStatus:
+      return tr(STR_READING_STATUS);
     case RowId::TrackBookStats:
       return tr(STR_TRACK_READING_STATS);
     case RowId::Controls:
@@ -3000,6 +3006,10 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       if (sleepAtChapterEndChapters == 1) return tr(STR_SLEEP_AFTER_ONE_CHAPTER);
       std::snprintf(buffer, bufferSize, tr(STR_SLEEP_AFTER_CHAPTERS_FORMAT), sleepAtChapterEndChapters);
       return buffer;
+    case RowId::ReadingStatus:
+      if (readingStatus == BookReadingChoice::Mode::Preview) return tr(STR_READING_CHOICE_PREVIEW);
+      if (readingStatus == BookReadingChoice::Mode::Rereading) return tr(STR_READING_CHOICE_REREADING);
+      return tr(STR_READING_CHOICE_READING);
     default:
       return nullptr;
   }

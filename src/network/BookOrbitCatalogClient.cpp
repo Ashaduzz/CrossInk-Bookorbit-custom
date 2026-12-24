@@ -582,9 +582,10 @@ bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBook
   const std::string url = BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) +
                           "?deviceId=" + BookOrbitSyncClient::deviceId();
   JsonDocument filter;
-  bookOrbitSetFilter(filter,
-                     R"({"id":true,"title":true,"authors":true,"rating":true,"files":[{"id":true,"format":true,)"
-                     R"("sizeBytes":true,"devicePath":true,"downloadVariant":true}]})");
+  bookOrbitSetFilter(
+      filter,
+      R"({"id":true,"title":true,"authors":true,"rating":true,"readStatus":true,"files":[{"id":true,"format":true,)"
+      R"("sizeBytes":true,"devicePath":true,"downloadVariant":true}]})");
   JsonDocument doc;
   if (!fetchJson(url, filter, doc)) return false;
 
@@ -592,6 +593,7 @@ bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBook
   outDetail.title = std::string(doc["title"] | "");
   // null when unrated. BookOrbit keeps half stars but gives this rounded half up (4.5 is 5).
   outDetail.ratingQuarters = BookRatings::quartersFromRating(doc["rating"] | 0.0f);
+  outDetail.readStatus = std::string(doc["readStatus"] | "");
   JsonArrayConst authors = doc["authors"].as<JsonArrayConst>();
   if (!authors.isNull() && authors.size() > 0) {
     outDetail.author = std::string(authors[0].as<const char*>() ? authors[0].as<const char*>() : "");

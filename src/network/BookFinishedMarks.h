@@ -72,8 +72,12 @@ inline bool put(Table& table, const std::string& hash, const bool finished) {
 }
 
 // Saves the mark the user just gave the book at `path`, and sends it when Wi-Fi is on. Does
-// nothing for a book that is not an EPUB, or without a BookOrbit account.
+// nothing for a book that is not an EPUB, that is only being previewed (BookReadingChoice), or
+// without a BookOrbit account.
 void record(const std::string& path, bool finished);
+
+// Drops the book's waiting mark: a newer answer about how it is being read replaces it.
+void forget(const std::string& path);
 
 // Once per card, offline: queues the books already finished here before marks were sent. Needs
 // the Library index; tried again by the next sync until it went through all of it. True when it

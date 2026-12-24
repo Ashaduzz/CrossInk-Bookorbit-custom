@@ -46,6 +46,7 @@
 #include "components/OptionPopup.h"
 #include "sync/KeptPosition.h"
 #include "sync/SyncPending.h"
+#include "util/BookReadingChoice.h"
 
 struct ToastRect {
   int x = 0;
@@ -241,6 +242,10 @@ class EpubReaderActivity final : public Activity {
   bool pendingReaderNotice = false;
   unsigned long readerNoticeShowTime = 0UL;
   void showReaderNotice(StrId message);
+  // How the book is being read (BookReadingChoice). A preview counts and records nothing.
+  BookReadingChoice::Mode readingStatus = BookReadingChoice::Mode::NotAsked;
+  bool previewingBook() const { return readingStatus == BookReadingChoice::Mode::Preview; }
+  void askReadingStatus(bool returnToReaderMenu);
   unsigned long pageShownAtMs = 0UL;
   unsigned long lastRenderCompleteMs = 0UL;
 #if CROSSINK_SCALABLE_FONTS

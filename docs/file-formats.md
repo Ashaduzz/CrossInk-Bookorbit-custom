@@ -1361,6 +1361,24 @@ Binary layout (all little-endian), 12 bytes:
 - `[0-3]` magic (`uint32_t`, `0x42535654`, ASCII `TVSB` on disk)
 - `[4-11]` the save time (`int64_t`, UTC epoch seconds)
 
+## `reading_choice.bin`
+
+`reading_choice.bin` is how the user said a book is being read (`src/util/BookReadingChoice.h`), in
+the book's content-keyed state directory (`/.crosspoint/book_<contentHash>/`). A book opened before
+the question existed has no file and syncs as a book being read.
+
+Binary layout (all little-endian), 8 bytes:
+
+- `[0-3]` magic (`uint32_t`, `0x31435242`, ASCII `BRC1` on disk)
+- `[4]` `1` never opened, the question still to be answered; `2` reading; `3` rereading; `4` only
+  previewing (nothing about the book is sent to BookOrbit)
+- `[5]` flags: bit 0, BookOrbit has not taken the status yet; bit 1, with `1` only, the book is known
+  as read already
+- `[6-7]` reserved (`0`)
+
+Deleting it makes a book with a saved position sync as a book being read; a book without one is asked
+about again.
+
 ## `bookorbit_auto_download.bin`
 
 `/.crosspoint/bookorbit_auto_download.bin` is Download Missing Books' memory (Settings >

@@ -18,6 +18,7 @@
 #include "CrossPointSettings.h"
 #include "activities/reader/BookReadingStats.h"
 #include "util/BookContentId.h"
+#include "util/BookReadingChoice.h"
 
 namespace BookFinishedMarks {
 namespace {
@@ -146,6 +147,8 @@ bool sendBatch(Batch& batch, bool (*stop)()) {
   for (size_t i = 0; i < batch.count; ++i) {
     Batch::Mark& mark = batch.marks[i];
     if (!mark.needsSending || mark.bookId == 0) continue;
+    // Marked before its preview started: held until the book is really being read.
+    if (BookReadingChoice::isPreviewHash(mark.hash)) continue;
     if (stop && stop()) return false;
     error = BookOrbitSyncClient::setReadStatus(mark.bookId, mark.finished ? "read" : "reading");
     if (error == BookOrbitSyncClient::OK) {
@@ -166,6 +169,10 @@ bool sendBatch(Batch& batch, bool (*stop)()) {
 
 void record(const std::string& path, const bool finished) {
   if (!FsHelpers::hasEpubExtension(path) || !BOOKORBIT_STORE.hasCredentials()) return;
+  if (BookReadingChoice::isPreview(path)) {
+    LOG_INF("MARK", "Not for BookOrbit, only previewed: %s", path.c_str());
+    return;
+  }
   auto table = load();
   if (!table) return;
   if (!put(*table, BookContentId::contentHash(path), finished) || !save(*table)) {
@@ -179,6 +186,16 @@ void record(const std::string& path, const bool finished) {
     const BookOrbitSyncClient::Session session;
     sendPending(nullptr);
   }
+}
+
+void forget(const std::string& path) {
+  if (!Storage.exists(PATH)) return;
+  auto table = load();
+  if (!table) return;
+  const int waiting = find(*table, BookContentId::contentHash(path).c_str());
+  if (waiting < 0) return;
+  removeAt(*table, static_cast<size_t>(waiting));
+  if (save(*table)) LOG_INF("MARK", "Waiting mark dropped: %s", path.c_str());
 }
 
 bool queueEarlierMarks(bool (*stop)()) {
@@ -202,6 +219,8 @@ bool queueEarlierMarks(bool (*stop)()) {
     const std::string hash = BookContentId::contentHash(path);
     // A mark already waiting is newer than this look at the card.
     if (hash.size() != HASH_LENGTH || find(*table, hash.c_str()) >= 0) continue;
+    // Opened since the reader asks how a book is read: its marks were recorded as they were made.
+    if (BookReadingChoice::forPath(path).mode != BookReadingChoice::Mode::NotAsked) continue;
     if (put(*table, hash, true)) ++queued;
   }
   table->header.earlierQueued = 1;
