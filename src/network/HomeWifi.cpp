@@ -49,6 +49,7 @@ unsigned long retryAt = 0;
 unsigned long backoffMs = FIRST_BACKOFF_MS;
 unsigned long lastInputAt = 0;
 unsigned long lostSince = 0;
+bool iconShown = false;
 
 const char* stateName(const State s) {
   switch (s) {
@@ -72,11 +73,17 @@ const char* stateName(const State s) {
 
 void setState(const State s) {
   if (state == s) return;
-  const bool wasConnected = state == State::Connected;
   LOG_INF("HOMEWIFI", "%s -> %s", stateName(state), stateName(s));
   state = s;
-  // The status bar's Wi-Fi icon follows the connection.
-  if (wasConnected != (s == State::Connected)) activityManager.requestUpdate();
+}
+
+// The status bar's Wi-Fi icon follows the connection on every screen, whoever joined. A
+// book's page has no icon: Wi-Fi goes off as the book opens.
+void updateIcon() {
+  const bool shown = HomeWifi::showsIcon();
+  if (shown == iconShown) return;
+  iconShown = shown;
+  if (!activityManager.isReaderActivity()) activityManager.requestUpdate();
 }
 
 bool ownsRadio() { return state == State::Joining || state == State::Scanning || state == State::Connected; }
@@ -196,7 +203,6 @@ void watchConnection() {
   if (lostSince == 0) {
     lostSince = millis();
     HomeWebServer::stop();
-    activityManager.requestUpdate();
     LOG_INF("HOMEWIFI", "Connection lost; waiting for the driver to reconnect");
   } else if (millis() - lostSince >= LOST_TIMEOUT_MS) {
     // The driver only calls the access point it was on. Another one of the same network may
@@ -213,6 +219,7 @@ bool onHomeScreens() { return activityManager.allowsHomeWifi(); }
 }  // namespace
 
 void HomeWifi::tick() {
+  updateIcon();
   if (!SETTINGS.wifiAtHome) {
     if (ownsRadio()) {
       LOG_INF("HOMEWIFI", "Wi-Fi at Home switched off");
@@ -306,5 +313,7 @@ void HomeWifi::beforeOpeningBook(GfxRenderer& renderer, const std::string& path)
 }
 
 bool HomeWifi::isConnected() { return state == State::Connected && lostSince == 0; }
+
+bool HomeWifi::showsIcon() { return WiFi.status() == WL_CONNECTED && hasActiveStationWifiConnection(); }
 
 bool HomeWifi::keepsDeviceAwake() { return HomeWebServer::isTransferInProgress(); }

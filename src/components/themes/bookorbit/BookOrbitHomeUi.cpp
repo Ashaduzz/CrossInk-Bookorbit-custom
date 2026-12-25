@@ -703,7 +703,7 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
   const int page = stops.pageAt(pageIndexNow);
   const int stop = showRing ? stops.selectedStopIndex(pageIndexNow) : -1;
 
-  const bool wifi = HomeWifi::isConnected();
+  const bool wifi = HomeWifi::showsIcon();
   const bool samePage = painted && !repaintRequested && paintedPage == pageIndexNow;
   if (samePage && refreshMode == HalDisplay::FAST_REFRESH && framebufferHash() == paintedHash) {
     if (stop == paintedStop && wifi == paintedWifi) return;
