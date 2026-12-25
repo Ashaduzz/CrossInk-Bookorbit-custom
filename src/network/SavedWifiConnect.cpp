@@ -7,8 +7,10 @@
 #include <WiFi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -62,20 +64,56 @@ void forgetJoinHint() {
   if (Storage.exists(JOIN_HINT_PATH)) Storage.remove(JOIN_HINT_PATH);
 }
 
-// WifiSelectionActivity's own figures: its auto-connect timeout, and the heap below
-// which bringing the Wi-Fi driver up panics inside the SDK.
+constexpr const char* PROBLEM_PATH = "/.crosspoint/wifi_last_problem.txt";
+// One line per attempt of this round, for saveProblem(). A round makes a handful.
+char attempts[512] = {};
+size_t attemptsLength = 0;
+std::string attemptSsid;
+unsigned long attemptStartedAt = 0;
+
+#ifndef SIMULATOR
+// Why the driver last gave up: far more telling than WiFi.status(), which folds most
+// reasons into "disconnected". Set on the Wi-Fi event task.
+std::atomic<uint8_t> lastDisconnectReason{0};
+
+void watchDisconnectReasons() {
+  static bool watching = false;
+  if (watching) return;
+  watching = true;
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { lastDisconnectReason = info.wifi_sta_disconnected.reason; },
+               ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+}
+#endif
+
+void noteFailedAttempt(const bool fast) {
+  int reason = 0;
+#ifndef SIMULATOR
+  reason = lastDisconnectReason;
+#endif
+  const int written =
+      snprintf(attempts + attemptsLength, sizeof(attempts) - attemptsLength, "%s: %s, status %d, reason %d, %lu ms\n",
+               attemptSsid.c_str(), fast ? "fast join" : "full join", static_cast<int>(WiFi.status()), reason,
+               millis() - attemptStartedAt);
+  if (written > 0) attemptsLength = std::min(attemptsLength + written, sizeof(attempts) - 1);
+}
+
 constexpr unsigned long JOIN_TIMEOUT_MS = 7000;
+constexpr unsigned long ADDRESS_TIMEOUT_MS = 15000;
+// WifiSelectionActivity's own figures: the heap below which bringing the Wi-Fi driver up
+// panics inside the SDK.
 constexpr uint32_t MIN_FREE_HEAP_TO_START_WIFI = 60U * 1024U;
 constexpr uint32_t MIN_MAX_ALLOC_TO_START_WIFI = 24U * 1024U;
 constexpr unsigned long SCAN_TIMEOUT_MS = 10000;
 constexpr unsigned long POLL_MS = 50;
+// What the driver needs to settle after a disconnect, before the next join or scan.
+constexpr unsigned long SETTLE_MS = 100;
 
 bool joinOnce(const WifiCredential& credential, const SavedWifiConnect::StopCheck shouldStop) {
   SavedWifiConnect::beginJoin(credential);
 
   const unsigned long start = millis();
   wl_status_t status = WiFi.status();
-  while (millis() - start < JOIN_TIMEOUT_MS && !shouldStop()) {
+  while (!SavedWifiConnect::joinTimedOut(status, millis() - start) && !shouldStop()) {
     status = WiFi.status();
     if (status == WL_CONNECTED) {
       LOG_INF("WIFI", "Joined %s (rssi=%d, %lums)", credential.ssid.c_str(), WiFi.RSSI(), millis() - start);
@@ -93,44 +131,36 @@ bool joinOnce(const WifiCredential& credential, const SavedWifiConnect::StopChec
     LOG_INF("WIFI", "Could not join %s (status=%d, %lums)", credential.ssid.c_str(), static_cast<int>(status),
             millis() - start);
   }
-  WiFi.disconnect();
   return false;
 }
 
 // A fast join that fails (the router moved channel, or another access point answers
 // now) is tried again at once the slow way.
 bool join(const WifiCredential& credential, const SavedWifiConnect::StopCheck shouldStop) {
-  if (joinOnce(credential, shouldStop)) return true;
-  if (!SavedWifiConnect::noteJoinResult(false) || shouldStop()) return false;
-  LOG_INF("WIFI", "Fast join of %s failed; scanning every channel", credential.ssid.c_str());
-  return joinOnce(credential, shouldStop);
+  while (!joinOnce(credential, shouldStop)) {
+    // A wake press says nothing about the network: the remembered access point stays.
+    const bool again = !shouldStop() && SavedWifiConnect::noteJoinResult(false);
+    WiFi.disconnect();
+    if (!again) return false;
+    LOG_INF("WIFI", "Fast join of %s failed; scanning every channel", credential.ssid.c_str());
+  }
+  return true;
 }
 
-// Saved networks the scan can see, strongest first.
-bool scanSavedNetworks(const SavedWifiConnect::StopCheck shouldStop, std::vector<std::string>& out) {
-  WiFi.disconnect();
-  delay(100);
-  if (WiFi.scanNetworks(true) != WIFI_SCAN_RUNNING) {
-    LOG_ERR("WIFI", "Background scan did not start");
-    return false;
-  }
+// How many networks a scan of every channel sees; negative when it failed or was stopped.
+int scanNetworks(const SavedWifiConnect::StopCheck shouldStop) {
+  if (!SavedWifiConnect::startScan()) return WIFI_SCAN_FAILED;
   const unsigned long start = millis();
   int found = WiFi.scanComplete();
   while (found == WIFI_SCAN_RUNNING) {
     if (shouldStop() || millis() - start >= SCAN_TIMEOUT_MS) {
-      WiFi.scanDelete();
-      return false;
+      return WIFI_SCAN_FAILED;
     }
     delay(POLL_MS);
     found = WiFi.scanComplete();
   }
-  if (found < 0) {
-    LOG_INF("WIFI", "Background scan failed (%d)", found);
-    return false;
-  }
-
-  SavedWifiConnect::savedNetworksFromScan(found, std::string(), out);
-  return true;
+  if (found < 0) LOG_INF("WIFI", "Background scan failed (%d)", found);
+  return found;
 }
 }  // namespace
 
@@ -149,20 +179,15 @@ bool SavedWifiConnect::connect(const StopCheck shouldStop) {
   }
   if (shouldStop()) return false;
 
-  // The last network again too: the first join after the radio starts sometimes times out on
-  // the device, and nobody is there to try a second time. It goes last when the scan failed or
-  // did not see it (a hidden network never shows).
-  std::vector<std::string> visible;
-  scanSavedNetworks(shouldStop, visible);
-  if (!lastSsid.empty() && std::find(visible.begin(), visible.end(), lastSsid) == visible.end()) {
-    visible.push_back(lastSsid);
-  }
-  for (const std::string& ssid : visible) {
+  std::vector<std::string> candidates;
+  networksToTry(scanNetworks(shouldStop), candidates);
+  for (const std::string& ssid : candidates) {
     if (shouldStop()) return false;
     const auto credential = WIFI_STORE.findCredential(ssid);
     if (credential && join(*credential, shouldStop)) return true;
   }
-  LOG_INF("WIFI", "No saved network joined in the background (%u visible)", static_cast<unsigned>(visible.size()));
+  LOG_INF("WIFI", "No saved network joined in the background (%u tried)", static_cast<unsigned>(candidates.size()));
+  if (!shouldStop()) saveProblem("Sleep sync joined no saved network");
   return false;
 }
 
@@ -175,6 +200,8 @@ void SavedWifiConnect::disconnect() {
 }
 
 bool SavedWifiConnect::startStation() {
+  attempts[0] = '\0';
+  attemptsLength = 0;
   if (WiFi.getMode() == WIFI_OFF &&
       (ESP.getFreeHeap() < MIN_FREE_HEAP_TO_START_WIFI || ESP.getMaxAllocHeap() < MIN_MAX_ALLOC_TO_START_WIFI)) {
     LOG_ERR("WIFI", "Refusing to start WiFi on low memory: free=%u maxAlloc=%u", ESP.getFreeHeap(),
@@ -196,6 +223,9 @@ bool SavedWifiConnect::startStation() {
   char hostname[ROUTER_HOSTNAME_SIZE];
   formatRouterHostname(hostname, mac);
   WiFi.setHostname(hostname);
+#ifndef SIMULATOR
+  watchDisconnectReasons();
+#endif
   return true;
 }
 
@@ -204,32 +234,53 @@ void SavedWifiConnect::beginJoin(const WifiCredential& credential) {
   if (!WiFi.disconnect(false, false, 1000)) {
     LOG_DBG("WIFI", "Disconnect before begin timed out; continuing with begin");
   }
-  delay(100);
+  delay(SETTLE_MS);
   const JoinHint& hint = loadedJoinHint();
   lastJoinWasFast = hint.magic == JoinHint::MAGIC && credential.ssid == hint.ssid;
-#ifndef SIMULATOR
-  if (lastJoinWasFast) {
-    // Straight to the access point that answered last time, on its channel.
-    LOG_DBG("WIFI", "Fast join on channel %u", static_cast<unsigned>(hint.channel));
-    WiFi.setScanMethod(WIFI_FAST_SCAN);
-    WiFi.begin(credential.ssid.c_str(), credential.password.empty() ? nullptr : credential.password.c_str(),
-               hint.channel, hint.bssid, true);
-    return;
-  }
-#endif
+  attemptSsid = credential.ssid;
+  attemptStartedAt = millis();
+#ifdef SIMULATOR
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
-  if (credential.password.empty()) {
-    WiFi.begin(credential.ssid.c_str());
-  } else {
-    WiFi.begin(credential.ssid.c_str(), credential.password.c_str());
+  WiFi.begin(credential.ssid.c_str(), credential.password.c_str());
+#else
+  // begin() keeps the status of the attempt before it (STA.cpp only changes it on driver
+  // events), so a "network not found" from that one would fail this one at its first poll.
+  WiFi.STA._setStatus(WL_DISCONNECTED);
+  lastDisconnectReason = 0;
+  const char* password = credential.password.empty() ? nullptr : credential.password.c_str();
+  const auto begin = [&] {
+    if (lastJoinWasFast) {
+      // Straight to the access point that answered last time, on its channel.
+      LOG_DBG("WIFI", "Fast join on channel %u", static_cast<unsigned>(hint.channel));
+      WiFi.setScanMethod(WIFI_FAST_SCAN);
+      return WiFi.begin(credential.ssid.c_str(), password, hint.channel, hint.bssid, true);
+    }
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+    return WiFi.begin(credential.ssid.c_str(), password);
+  };
+  if (begin() == WL_CONNECT_FAILED) {
+    // The driver refuses a new network while its own retry of the last one is under way.
+    LOG_INF("WIFI", "The driver was busy; joining %s again", credential.ssid.c_str());
+    WiFi.disconnect();
+    delay(SETTLE_MS);
+    if (begin() == WL_CONNECT_FAILED) WiFi.STA._setStatus(WL_CONNECT_FAILED);
   }
+#endif
+}
+
+bool SavedWifiConnect::joinTimedOut(const wl_status_t status, const unsigned long elapsedMs) {
+  // The core reports "idle" from the moment the access point lets the reader in until the
+  // router hands out an address. Hanging up there only makes the router start over.
+  return elapsedMs >= (status == WL_IDLE_STATUS ? ADDRESS_TIMEOUT_MS : JOIN_TIMEOUT_MS);
 }
 
 bool SavedWifiConnect::noteJoinResult(const bool joined) {
   const bool wasFast = lastJoinWasFast;
   lastJoinWasFast = false;
   if (!joined) {
+    noteFailedAttempt(wasFast);
     if (wasFast) forgetJoinHint();
     return wasFast;
   }
@@ -259,8 +310,35 @@ bool SavedWifiConnect::isJoinFailure(const wl_status_t status) {
 #endif
 }
 
-void SavedWifiConnect::savedNetworksFromScan(const int found, const std::string& skipSsid,
-                                             std::vector<std::string>& out) {
+bool SavedWifiConnect::startScan() {
+  // The driver refuses to scan while it is still joining, its own retries included.
+  for (int attempt = 0; attempt < 2; attempt++) {
+    WiFi.disconnect();
+    delay(SETTLE_MS);
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING) return true;
+  }
+  LOG_ERR("WIFI", "Background scan did not start");
+  return false;
+}
+
+void SavedWifiConnect::saveProblem(const char* why) {
+  HalFile file;
+  if (!Storage.openFileForWrite("WIFI", PROBLEM_PATH, file)) {
+    LOG_ERR("WIFI", "Could not save the Wi-Fi problem report");
+    return;
+  }
+  char line[96];
+  const time_t now = time(nullptr);
+  struct tm utc = {};
+  gmtime_r(&now, &utc);
+  const int length = snprintf(line, sizeof(line), "%04d-%02d-%02d %02d:%02d UTC %s\n", utc.tm_year + 1900,
+                              utc.tm_mon + 1, utc.tm_mday, utc.tm_hour, utc.tm_min, why);
+  file.write(reinterpret_cast<const uint8_t*>(line), std::min<size_t>(std::max(length, 0), sizeof(line) - 1));
+  file.write(reinterpret_cast<const uint8_t*>(attempts), attemptsLength);
+  file.close();
+}
+
+void SavedWifiConnect::networksToTry(const int found, std::vector<std::string>& out) {
   struct VisibleNetwork {
     std::string ssid;
     int32_t rssi;
@@ -270,7 +348,7 @@ void SavedWifiConnect::savedNetworksFromScan(const int found, const std::string&
   for (int i = 0; i < found; i++) {
     char ssid[33];
     strlcpy(ssid, WiFi.SSID(i).c_str(), sizeof(ssid));
-    if (ssid[0] == '\0' || skipSsid == ssid) continue;
+    if (ssid[0] == '\0') continue;
     const int32_t rssi = WiFi.RSSI(i);
     const auto seen =
         std::find_if(visible.begin(), visible.end(), [&ssid](const VisibleNetwork& n) { return n.ssid == ssid; });
@@ -284,7 +362,9 @@ void SavedWifiConnect::savedNetworksFromScan(const int found, const std::string&
   std::sort(visible.begin(), visible.end(),
             [](const VisibleNetwork& a, const VisibleNetwork& b) { return a.rssi > b.rssi; });
   out.clear();
-  out.reserve(visible.size());
+  out.reserve(visible.size() + 1);
   std::transform(visible.begin(), visible.end(), std::back_inserter(out),
                  [](VisibleNetwork& network) { return std::move(network.ssid); });
+  std::string last = WIFI_STORE.getLastConnectedSsid();
+  if (!last.empty() && std::find(out.begin(), out.end(), last) == out.end()) out.push_back(std::move(last));
 }
