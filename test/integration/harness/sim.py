@@ -259,6 +259,12 @@ def sd_card(manifest: dict, download_folder: str = ""):
 # --- runs --------------------------------------------------------------------------
 
 
+def tile_overflows(output: str) -> list[str]:
+    """The simulator's complaints (BookOrbitHomeTextCheck) about Home tiles whose text leaves
+    them or runs into something."""
+    return [line for line in output.splitlines() if "[HOME] OVERFLOW " in line]
+
+
 def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
                   wake_into_reader: bool = False, after_reboot_script: str | None = None,
                   extra_env: dict[str, str] | None = None) -> str:
@@ -302,6 +308,9 @@ def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
     for pattern in CRASH_PATTERNS:
         if pattern in output:
             raise AssertionError(f"crash pattern in simulator output: {pattern}")
+    overflows = tile_overflows(output)
+    if overflows:
+        raise AssertionError(f"a Home tile's text does not fit: {overflows[0]}")
     return output
 
 

@@ -1628,12 +1628,15 @@ struct ScreenCalibrationSmokeTest {
           renderer.clearScreen();
           const auto titleHeader = UITheme::getHeaderRect(renderer, metrics.headerHeight);
           GUI.drawHeader(renderer, titleHeader, "Calibration header", nullptr, false, false);
-          bool separatorSpansScreen = false;
+          // The rule is as wide as the title's column, twelve pixels in from either side.
+          constexpr int kRuleInset = 12;
+          bool separatorSpansHeader = false;
           for (int y = titleHeader.y + titleHeader.height - 4; y < titleHeader.y + titleHeader.height; ++y) {
-            separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
+            separatorSpansHeader |=
+                solidRow(y, titleHeader.x + kRuleInset, titleHeader.x + titleHeader.width - kRuleInset);
           }
           // Minimal (the theme BookOrbit Home is built on) always draws the header rule.
-          valid &= separatorSpansScreen && checkInk("Header content");
+          valid &= separatorSpansHeader && checkInk("Header content");
           if (index == std::size(cases) - 1) {
             capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
           }

@@ -35,12 +35,9 @@ constexpr StrId ROW_LABELS[] = {StrId::STR_TOP,
                                 StrId::STR_SAVE,
                                 StrId::STR_CANCEL};
 
-// Selected controls get a light fill and a heavier outline; an edge being
+// Selected controls get a heavier outline; an edge being
 // edited is outlined heavier still so Up/Down visibly change its value.
 void drawControlFrame(const GfxRenderer& renderer, const fui::Rect& bounds, const bool selected, const bool editing) {
-  if (selected) {
-    renderer.fillRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, CORNER_RADIUS, Color::LightGray);
-  }
   renderer.drawRoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, editing ? 3 : (selected ? 2 : 1),
                            CORNER_RADIUS, true);
 }

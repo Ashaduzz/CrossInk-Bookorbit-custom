@@ -23,6 +23,7 @@
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/BookType.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -389,15 +390,17 @@ void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char
   renderer.fillRect(0, rect.y, renderer.getScreenWidth(), rect.height, false);
 
   if (title) {
-    const int titleFontId = filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : UI_12_FONT_ID;
+    const int titleFontId = BookType::headerFont(renderer, title, filenameTitle);
     constexpr int titleInsetX = 12;
     const int titleRight = rect.x + rect.width - 12;
     const int maxTitleWidth = titleRight - rect.x - titleInsetX - MinimalMetrics::values.contentSidePadding;
     auto truncatedTitle = renderer.truncatedText(titleFontId, title, maxTitleWidth, EpdFontFamily::BOLD);
-    renderer.drawText(titleFontId, rect.x + titleInsetX,
-                      rect.y + UITheme::getInstance().getMetrics().batteryBarHeight + 3, truncatedTitle.c_str(), true,
-                      EpdFontFamily::BOLD);
-    renderer.drawLine(0, rect.y + rect.height - 3, renderer.getScreenWidth() - 1, rect.y + rect.height - 3, 3, true);
+    // On the baseline the UI font has there, whichever font the title is in.
+    const int baseline =
+        rect.y + UITheme::getInstance().getMetrics().batteryBarHeight + renderer.getFontAscenderSize(UI_12_FONT_ID);
+    renderer.drawText(titleFontId, rect.x + titleInsetX, baseline - renderer.getFontAscenderSize(titleFontId),
+                      truncatedTitle.c_str(), true, EpdFontFamily::BOLD);
+    renderer.drawLine(rect.x + titleInsetX, rect.y + rect.height - 2, titleRight - 1, rect.y + rect.height - 2, true);
   }
 
   if (showStatus) {
@@ -494,9 +497,8 @@ void MinimalTheme::drawCompactFileBrowserList(const GfxRenderer& renderer, Rect 
       selectedY += rowHeightFor(i);
     }
     const int selectedRowHeight = rowHeightFor(selectedIndex);
-    renderer.fillRoundedRect(rect.x + MinimalMetrics::values.contentSidePadding, selectedY,
-                             contentWidth - MinimalMetrics::values.contentSidePadding * 2, selectedRowHeight, 6,
-                             Color::LightGray);
+    drawSelectionRing(renderer, Rect{rect.x + MinimalMetrics::values.contentSidePadding, selectedY,
+                                     contentWidth - MinimalMetrics::values.contentSidePadding * 2, selectedRowHeight});
   }
 
   const int iconX = rect.x + MinimalMetrics::values.contentSidePadding + kFileBrowserTextGap;
@@ -654,7 +656,11 @@ void MinimalTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCo
   const MenuGrid grid = menuGrid(renderer, buttonCount);
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int titleY = kTitleRowTop + UITheme::getTopStatusBarInset(renderer);
-  renderer.drawText(UI_12_FONT_ID, safe.x + kMargin, titleY, tr(STR_MENU), true, EpdFontFamily::BOLD);
+  const int titleFontId = BookType::titleFont(renderer, BOOK_14_FONT_ID, tr(STR_MENU));
+  // A pixel under the UI font's baseline: the book face's taller capitals stay in the calibrated area.
+  const int titleBaseline = titleY + renderer.getFontAscenderSize(UI_12_FONT_ID) + 1;
+  renderer.drawText(titleFontId, safe.x + kMargin, titleBaseline - renderer.getFontAscenderSize(titleFontId),
+                    tr(STR_MENU), true, EpdFontFamily::BOLD);
 
   const int pageItems = grid.pageItems();
   const int pages = (buttonCount + pageItems - 1) / pageItems;

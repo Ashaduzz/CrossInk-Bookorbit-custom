@@ -6,6 +6,7 @@
 #include "StatsFigures.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
@@ -40,7 +41,9 @@ class ReadingSpeedWidget final : public BookOrbitHomeWidget {
 
 void ReadingSpeedWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const BookOrbitHomeModel& model = context.model;
-  if (model.data.stats == nullptr) return context.tiles.drawTileFrame(at.rect);
+  if (model.data.stats == nullptr) {
+    return drawFigures(context, at, tr(STR_HOME_READING_SPEED), &icon_home_gauge_24, Figures{});
+  }
   const uint32_t overall = overallPagesAnHour(*model.data.stats);
   uint32_t millisPerPage = 0;
   const uint32_t book = bookPagesAnHour(model.hasCurrentBook() ? model.data.currentBookStats : nullptr, millisPerPage);
@@ -60,7 +63,7 @@ void ReadingSpeedWidget::draw(const BookOrbitHomePageContext& context, const Boo
   char* perPage = figures.add(tr(STR_HOME_PER_PAGE));
   snprintf(perPage, 16, "-");
   if (millisPerPage > 0) snprintf(perPage, 16, "%lus", static_cast<unsigned long>((millisPerPage + 500u) / 1000u));
-  drawFigures(context, at, figures);
+  drawFigures(context, at, tr(STR_HOME_READING_SPEED), &icon_home_gauge_24, figures);
 }
 
 void ReadingSpeedWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

@@ -23,7 +23,10 @@ void catalogScreenHeader(UiAppHost<24, 6>::Screen& screen, GfxRenderer& renderer
   header.borderEdges = fui::EdgeBottom;
   header.trailingIcon = trailingIcon;
   header.trailingAction = trailingAction;
-  screen.header(header);
+  {
+    const HeaderFontScope headerFont(target, renderer, title);
+    screen.header(header);
+  }
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 }
 

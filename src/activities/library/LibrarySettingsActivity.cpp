@@ -178,9 +178,6 @@ void LibrarySettingsActivity::buildScreen(UiApp::ScreenType& screen) {
   props.headerText.bold = true;
   props.rtl = I18N.isRightToLeft();
   props.rowStyles = screen.theme().listRow;
-  props.rowStyles.selected.background = fui::Paint::dither(fui::Color::LightGray);
-  props.rowStyles.selected.foreground = fui::Paint::solid(fui::Color::Black);
-  props.rowStyles.active = props.rowStyles.selected;
   listNav.selected = showSelection ? selection : -1;
   listNav.top = topIndex;
   listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, ROW_COUNT, props);

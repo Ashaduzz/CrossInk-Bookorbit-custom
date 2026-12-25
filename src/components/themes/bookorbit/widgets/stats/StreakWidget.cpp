@@ -17,6 +17,7 @@ using Size = BookOrbitHomeSize;
 using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kPad;
 using BookOrbitHomeText::copyInitial;
+using FigureSize = BookType::FigureSize;
 
 constexpr int kDotRadius = 7;
 
@@ -34,15 +35,13 @@ void drawSevenDots(const BookOrbitHomePageContext& context, const int x, const i
     if (!withInitials) continue;
     char initial[5];
     copyInitial(initials, i, initial, sizeof(initial));
-    const int initialWidth = context.renderer.getTextWidth(SMALL_FONT_ID, initial);
-    context.renderer.drawText(SMALL_FONT_ID, left + kDotRadius - initialWidth / 2, centerY + kDotRadius + 2, initial);
+    context.tiles.drawCentered(SMALL_FONT_ID, left + kDotRadius, centerY + kDotRadius + 2, initial);
   }
 }
 
 // The last weeks as rows of days, Monday first under their initials, a dot per day that
 // fills once read.
 void drawCalendar(const BookOrbitHomePageContext& context, const Rect& area, const int weeks) {
-  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeReadingData& reading = context.model.reading;
   constexpr int kLabelHeight = 21;
   const int columnPitch = area.width / 7;
@@ -53,7 +52,7 @@ void drawCalendar(const BookOrbitHomePageContext& context, const Rect& area, con
     char initial[5];
     copyInitial(initials, day, initial, sizeof(initial));
     const int centerX = area.x + day * columnPitch + columnPitch / 2;
-    renderer.drawText(SMALL_FONT_ID, centerX - renderer.getTextWidth(SMALL_FONT_ID, initial) / 2, area.y, initial);
+    context.tiles.drawCentered(SMALL_FONT_ID, centerX, area.y, initial);
   }
   if (reading.yearCellCount == 0) return;
   // The heatmap's window starts on a Monday, so its weeks are calendar weeks.
@@ -78,57 +77,57 @@ class StreakWidget final : public BookOrbitHomeWidget {
 
 void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeReadingData& reading = context.model.reading;
-  char value[8];
-  snprintf(value, sizeof(value), "%u", static_cast<unsigned>(reading.streak));
-  const char* unit = reading.streak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS);
+  char days[24];
+  snprintf(days, sizeof(days), "%u %s", static_cast<unsigned>(reading.streak),
+           reading.streak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
   const Size size = at.size();
   if (size == Size::S1x1) {
-    tiles.drawCell(tile, nullptr, value, unit, tr(STR_HOME_STREAK));
-    renderer.drawIcon(StreakIcon, tile.x + kPad - 2, tile.y + 8, kIconSize, kIconSize);
+    tiles.drawCell(tile, nullptr, days, tr(STR_HOME_STREAK));
+    tiles.drawStatsIcon(StreakIcon, tile.x + kPad - 2, tile.y + 9);
     return;
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_STREAK));
-  renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize, tile.y + 7, kIconSize, kIconSize);
+  // Room for the flame, which is not one of the tiles' own icons.
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_STREAK));
+  tiles.drawStatsIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize + 2, tile.y + 7);
 
-  char best[32];
-  snprintf(best, sizeof(best), "%u %s", static_cast<unsigned>(reading.longestStreak), tr(STR_HOME_BEST_STREAK));
+  char longest[8];
+  snprintf(longest, sizeof(longest), "%u", static_cast<unsigned>(reading.longestStreak));
+  const char* values[] = {days, longest};
+  const char* labels[] = {tr(STR_HOME_IN_A_ROW), tr(STR_HOME_BEST_STREAK)};
   switch (size) {
     case Size::S1x1:
-    case Size::S2x1:
-      tiles.drawBigValue(tile, value, unit);
-      drawSevenDots(context, tile.x + kPad, tile.width - 2 * kPad, tile.y + tile.height - 17, false);
-      return;
-    case Size::S4x1: {
-      const Rect left{tile.x, tile.y, tile.width / 2, tile.height};
-      tiles.drawBigValue(left, value, unit);
-      tiles.drawTileFooter(left, best);
-      drawSevenDots(context, tile.x + tile.width / 2, tile.width / 2 - kPad, tile.y + 54, true);
+    case Size::S2x1: {
+      constexpr int kDotsHeight = 2 * kDotRadius + 12;
+      tiles.drawFigure(Rect{body.x, body.y, body.width, body.height - kDotsHeight + 2}, days, nullptr,
+                       FigureSize::Large);
+      drawSevenDots(context, body.x, body.width, body.y + body.height - kDotRadius - 3, false);
       return;
     }
-    case Size::S2x2:
-      tiles.drawBigValue(tile, value, unit);
-      drawCalendar(context, Rect{tile.x + kPad, tile.y + 70, tile.width - 2 * kPad, tile.height - 70 - 32}, 4);
-      tiles.drawTileFooter(tile, best);
+    case Size::S4x1:
+      tiles.drawFigureRow(Rect{body.x, body.y, body.width / 2 - 16, body.height}, values, labels, 2, FigureSize::Large);
+      drawSevenDots(context, body.x + body.width / 2, body.width / 2, body.y + 18, true);
       return;
+    case Size::S2x2: {
+      constexpr int kFigureHeight = 58;
+      tiles.drawFigureRow(Rect{body.x, body.y, body.width, kFigureHeight}, values, labels, 2, FigureSize::Large);
+      const int top = kFigureHeight + 8;
+      drawCalendar(context, Rect{body.x, body.y + top, body.width, body.height - top}, 4);
+      return;
+    }
     case Size::S4x2: {
-      const Rect left{tile.x, tile.y, tile.width * 2 / 5, tile.height};
-      tiles.drawBigValue(left, value, unit);
+      const int left = body.width * 2 / 5;
+      constexpr int kListHeight = 60;
+      tiles.drawFigure(Rect{body.x, body.y, left, body.height - kListHeight - 14}, days, tr(STR_HOME_IN_A_ROW),
+                       FigureSize::Giant);
       char daysRead[8];
       snprintf(daysRead, sizeof(daysRead), "%u", static_cast<unsigned>(reading.yearDaysRead));
-      char longest[8];
-      snprintf(longest, sizeof(longest), "%u", static_cast<unsigned>(reading.longestStreak));
-      const char* values[] = {longest, daysRead};
-      const char* labels[] = {tr(STR_HOME_BEST_STREAK), tr(STR_HOME_DAYS_READ)};
-      for (int i = 0; i < 2; i++) {
-        const int y = tile.y + 90 + i * 60;
-        renderer.drawText(UI_12_FONT_ID, tile.x + kPad, y, values[i], true, EpdFontFamily::BOLD);
-        tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, y + 30, labels[i], left.width - 2 * kPad);
-      }
-      const int calendarX = left.x + left.width;
-      drawCalendar(context, Rect{calendarX, tile.y + 40, tile.x + tile.width - kPad - calendarX, tile.height - 48}, 8);
+      const char* listValues[] = {longest, daysRead};
+      const char* listNames[] = {tr(STR_HOME_BEST_STREAK), tr(STR_HOME_DAYS_READ)};
+      tiles.drawLedger(Rect{body.x, body.y + body.height - kListHeight, left, kListHeight}, listNames, listValues, 2);
+      const int calendarX = body.x + left + 28;
+      drawCalendar(context, Rect{calendarX, body.y, body.x + body.width - calendarX, body.height}, 8);
       return;
     }
   }

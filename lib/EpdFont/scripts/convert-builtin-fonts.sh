@@ -246,6 +246,39 @@ python fontconvert.py inter_8_regular 8 \
   ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
   --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > ../builtinFonts/inter_8_regular.h
 
+# Book faces - Bitter, 1-bit and uncompressed so that a screen needs no heap to draw them.
+# book_*: book and page titles, in Latin letters; callers set anything else in Inter.
+# number_*: the Home tiles' figures, in lining digits; their units are set in Inter.
+BOOK_INTERVALS=(
+  --no-default-intervals
+  --additional-intervals 0x20,0x7E
+  --additional-intervals 0xA0,0x17F
+  --additional-intervals 0x218,0x21B
+  --additional-intervals 0x2013,0x2014
+  --additional-intervals 0x2018,0x201E
+  --additional-intervals 0x2022,0x2022
+  --additional-intervals 0x2026,0x2026
+)
+NUMBER_INTERVALS=(
+  --no-default-intervals
+  --additional-intervals 0x2B,0x3A  # + , - . / 0-9 :
+)
+
+for face in 10_Bold 12_Regular 12_Bold 14_Bold; do
+  size="${face%_*}"
+  style="${face#*_}"
+  font_name="book_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
+  python fontconvert.py $font_name $size "../builtinFonts/source/Bitter/Bitter-${style}.ttf" \
+    "${BOOK_INTERVALS[@]}" > "../builtinFonts/${font_name}.h"
+  echo "Generated ../builtinFonts/${font_name}.h"
+done
+
+for size in 12 16 20 26 34; do
+  python fontconvert.py "number_${size}" $size ../builtinFonts/source/Bitter/Bitter-Bold.ttf \
+    "${NUMBER_INTERVALS[@]}" > "../builtinFonts/number_${size}.h"
+  echo "Generated ../builtinFonts/number_${size}.h"
+done
+
 echo ""
 echo "Running compression verification..."
 python verify_compression.py ../builtinFonts/

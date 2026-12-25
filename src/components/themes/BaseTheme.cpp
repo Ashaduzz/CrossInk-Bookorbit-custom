@@ -22,6 +22,7 @@
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
+#include "components/BookType.h"
 #include "components/HeaderDate.h"
 #include "components/TouchActionButtons.h"
 #include "components/UIScale.h"
@@ -582,13 +583,14 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   const int selectionVPadding = metrics.optionPopupSelectionVPadding;
 
   const int optionLineHeight = renderer.getLineHeight(optionFontId);
-  const int titleLineHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int titleFontId = BookType::titleFont(renderer, BOOK_12_FONT_ID, title);
+  const int titleLineHeight = renderer.getLineHeight(titleFontId);
   const bool hasNote = noteLabel && noteBody;
   const int noteLineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   const int noteHeight = hasNote ? noteLineHeight * 2 + metrics.optionPopupTitleGap : 0;
   const int rowHeight = optionLineHeight + selectionVPadding * 2;
 
-  int maxTextWidth = renderer.getTextWidth(UI_12_FONT_ID, title, EpdFontFamily::BOLD);
+  int maxTextWidth = renderer.getTextWidth(titleFontId, title, EpdFontFamily::BOLD);
   for (size_t i = 0; i < options.size(); ++i) {
     const char* opt = options[i];
     const auto style = primaryOptionIndex == static_cast<int>(i) ? EpdFontFamily::BOLD : optionStyle;
@@ -630,7 +632,7 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
       std::max(1, (maxDialogH - innerPadding * 2 - metrics.optionPopupTitleGap - noteHeight - rowHeight - footerSpace) /
                       titleLineHeight);
   const auto titleLines =
-      renderer.wrappedText(UI_12_FONT_ID, title, titleContentWidth, maxTitleLines, EpdFontFamily::BOLD);
+      renderer.wrappedText(titleFontId, title, titleContentWidth, maxTitleLines, EpdFontFamily::BOLD);
   const int titleHeight = static_cast<int>(titleLines.size()) * titleLineHeight;
   const int maxListHeight = std::max(
       rowHeight, maxDialogH - innerPadding * 2 - titleHeight - metrics.optionPopupTitleGap - noteHeight - footerSpace);
@@ -670,8 +672,8 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
   int y = dialogY + innerPadding;
 
   for (const auto& line : titleLines) {
-    const int lineWidth = renderer.getTextWidth(UI_12_FONT_ID, line.c_str(), EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, dialogX + (dialogW - lineWidth) / 2, y, line.c_str(), true, EpdFontFamily::BOLD);
+    const int lineWidth = renderer.getTextWidth(titleFontId, line.c_str(), EpdFontFamily::BOLD);
+    renderer.drawText(titleFontId, dialogX + (dialogW - lineWidth) / 2, y, line.c_str(), true, EpdFontFamily::BOLD);
     y += titleLineHeight;
   }
 
@@ -752,13 +754,10 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
       const char* labelText = options[optionIndex];
 
       if (metrics.optionPopupDrawAllRows || selected) {
-        Color rowColor;
-        if (selected) {
-          rowColor = metrics.optionPopupSelectionLight ? Color::LightGray : Color::Black;
-        } else {
-          rowColor = Color::White;
-        }
-        if (selectionRadius > 0) {
+        const Color rowColor = selected && !metrics.optionPopupSelectionLight ? Color::Black : Color::White;
+        if (selected && metrics.optionPopupSelectionLight) {
+          drawSelectionRing(renderer, Rect{itemRectX, itemY, itemRectW, rowHeight});
+        } else if (selectionRadius > 0) {
           renderer.fillRoundedRect(itemRectX, itemY, itemRectW, rowHeight, selectionRadius, rowColor);
         } else {
           renderer.fillRect(itemRectX, itemY, itemRectW, rowHeight, rowColor == Color::Black);
@@ -799,6 +798,11 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
     renderer.drawText(UI_12_FONT_ID, dialogX + (dialogW - renderer.getTextWidth(UI_12_FONT_ID, rightLabel)) / 2, labelY,
                       rightLabel, !saveFocused, EpdFontFamily::BOLD);
   }
+}
+
+void drawSelectionRing(const GfxRenderer& renderer, const Rect& rect) {
+  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, SelectionRing::kWidth, SelectionRing::kRadius,
+                           true);
 }
 
 Rect fittedBitmapRect(const Bitmap& bitmap, const Rect& target) {

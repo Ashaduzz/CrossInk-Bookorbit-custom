@@ -173,8 +173,12 @@ void LyraTheme::drawListWithMetrics(const GfxRenderer& renderer, Rect rect, int 
       selY += visualRowHeight(j);
       if (isHeaderRow(j + 1)) selY += sectionHeaderTopPadding;
     }
-    renderer.fillRoundedRect(rect.x + metrics.contentSidePadding, selY, contentWidth - metrics.contentSidePadding * 2,
-                             rowHeight, cornerRadius, invertSelectedRows ? Color::Black : Color::LightGray);
+    const Rect row{rect.x + metrics.contentSidePadding, selY, contentWidth - metrics.contentSidePadding * 2, rowHeight};
+    if (invertSelectedRows) {
+      renderer.fillRoundedRect(row.x, row.y, row.width, row.height, cornerRadius, Color::Black);
+    } else {
+      drawSelectionRing(renderer, row);
+    }
   }
 
   int textX = rect.x + metrics.contentSidePadding + hPaddingInSelection;

@@ -9,6 +9,14 @@ nav_order: 7
 For installing fonts, see [SD Card Fonts](../sd-card-fonts.md).
 Run the commands below from the firmware repository root.
 
+### The interface's book typeface
+
+Titles and figures on the screens outside a book use small bitmap cuts of Bitter, compiled
+into the firmware: `BOOK_10`, `BOOK_12` and `BOOK_14` for titles, and `NUMBER_12` to
+`NUMBER_34`, which hold digits only. `lib/EpdFont/scripts/convert-builtin-fonts.sh` makes
+them. Draw with them through `src/components/BookType.h`: it falls back to the UI font for a
+title the typeface has no letters for, and picks the figure size that fits a width.
+
 ### Generating dictionary font families (Advanced)
 
 Use the dictionary-specific builder to generate the complete family catalog with

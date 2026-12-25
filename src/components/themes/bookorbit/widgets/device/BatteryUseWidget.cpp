@@ -3,6 +3,7 @@
 
 #include <cstdio>
 
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
@@ -48,7 +49,7 @@ void BatteryUseWidget::draw(const BookOrbitHomePageContext& context, const BookO
   formatRate(device.hasUsage && usage.syncCount > 0, usage.syncDrop, usage.syncCount, 1u,
              figures.add(tr(STR_HOME_PER_SYNC)), 16);
   snprintf(figures.add(tr(STR_BATTERY)), 16, "%u%%", static_cast<unsigned>(device.batteryPercent));
-  drawFigures(context, at, figures);
+  drawFigures(context, at, tr(STR_BATTERY_USE), &icon_home_battery_24, figures);
 }
 
 void BatteryUseWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

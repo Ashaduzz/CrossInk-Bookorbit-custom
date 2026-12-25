@@ -53,7 +53,7 @@ class ShortcutsWidget final : public BookOrbitHomeWidget {
 };
 
 void ShortcutsWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   tiles.drawTileFrame(at.rect);
   const bool withLabels = labelled(at);
@@ -62,12 +62,11 @@ void ShortcutsWidget::draw(const BookOrbitHomePageContext& context, const BookOr
     const Rect cell = shortcutRect(at, i);
     const int contentHeight = kIconSize + (withLabels ? 6 + lineHeight : 0);
     const int top = cell.y + (cell.height - contentHeight) / 2;
-    drawLucideIcon(renderer, *kShortcuts[i].icon, cell.x + (cell.width - kIconSize) / 2, top);
+    const int centerX = cell.x + cell.width / 2;
+    tiles.drawIcon(*kShortcuts[i].icon, centerX - kIconSize / 2, top);
     if (!withLabels) continue;
-    const char* label = I18N.get(kShortcuts[i].label);
-    const std::string fitted = renderer.truncatedText(SMALL_FONT_ID, label, cell.width - kPad);
-    const int width = renderer.getTextWidth(SMALL_FONT_ID, fitted.c_str());
-    renderer.drawText(SMALL_FONT_ID, cell.x + (cell.width - width) / 2, top + kIconSize + 6, fitted.c_str());
+    const std::string label = renderer.truncatedText(SMALL_FONT_ID, I18N.get(kShortcuts[i].label), cell.width - 4);
+    tiles.drawCentered(SMALL_FONT_ID, centerX, top + kIconSize + 6, label.c_str());
   }
 }
 

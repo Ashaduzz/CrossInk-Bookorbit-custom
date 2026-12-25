@@ -101,8 +101,13 @@ void drawBookRow(const BookOrbitHomePageContext& context, const Rect& row, const
   const int right = row.x + row.width - 7;
   const int width = right - x;
   const bool narrow = row.width < 200;
-  tiles.drawFitted(narrow ? SMALL_FONT_ID : UI_10_FONT_ID, x, row.y + 4, rowTitle(book), width, true);
-  if (!narrow && !book.onCard) drawLucideIcon(context.renderer, icon_home_cloud_down_24, right - 66, row.y + 28);
+  const char* title = rowTitle(book);
+  if (narrow) {
+    tiles.drawFitted(SMALL_FONT_ID, x, row.y + 6, title, width);
+  } else {
+    tiles.drawFitted(BookType::titleFont(context.renderer, BOOK_10_FONT_ID, title), x, row.y + 2, title, width, true);
+  }
+  if (!narrow && !book.onCard) tiles.drawIcon(icon_home_cloud_down_24, right - 66, row.y + 28);
   if (book.progress < 0.0f) return;
   char percent[8];
   formatPercent(book.progress, percent, sizeof(percent));
@@ -115,7 +120,7 @@ void drawBookRow(const BookOrbitHomePageContext& context, const Rect& row, const
 void drawAlsoReadingCell(const BookOrbitHomePageContext& context, const Rect& tile) {
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
-  if (model.rowCount == 0) return tiles.drawCell(tile, nullptr, nullptr, nullptr, tr(STR_HOME_ALSO_READING));
+  if (model.rowCount == 0) return tiles.drawCell(tile, &icon_home_books_24, nullptr, tr(STR_HOME_ALSO_READING));
   tiles.drawTileFrame(tile);
   const BookOrbitHomeModel::Row& book = model.rows[0];
   // A row's cover, so that both draw the same file.
@@ -126,10 +131,10 @@ void drawAlsoReadingCell(const BookOrbitHomePageContext& context, const Rect& ti
   if (book.progress >= 0.0f) {
     char percent[8];
     formatPercent(book.progress, percent, sizeof(percent));
-    tiles.drawFitted(SMALL_FONT_ID, x, slot.y, percent, tile.x + tile.width - kPad - x, true);
+    tiles.drawFigure(Rect{x, slot.y, tile.x + tile.width - 8 - x, 22}, percent, nullptr, BookType::FigureSize::Small);
   }
-  if (!book.onCard) drawLucideIcon(context.renderer, icon_home_cloud_down_24, x, slot.y + slot.height - kIconSize);
-  tiles.drawTileFooter(tile, rowTitle(book));
+  if (!book.onCard) tiles.drawIcon(icon_home_cloud_down_24, x, slot.y + slot.height - kIconSize);
+  tiles.drawCaption(Rect{tile.x + kPad, tile.y, tile.width - 2 * kPad, tile.height - 7}, rowTitle(book));
 }
 
 class AlsoReadingWidget final : public BookOrbitHomeWidget {
@@ -151,10 +156,10 @@ void AlsoReadingWidget::draw(const BookOrbitHomePageContext& context, const Book
   formatAlsoReadingLink(model, link, sizeof(link));
   const int linkWidth = context.renderer.getTextWidth(SMALL_FONT_ID, link);
   tiles.drawTileFrame(tile);
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 7, tr(STR_HOME_ALSO_READING),
-                   tile.width - 3 * kPad - linkWidth, true);
+  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 8, tr(STR_HOME_ALSO_READING),
+                   tile.width - 3 * kPad - linkWidth);
   // At the title's height, which centres it in the ring alsoReadingLinkRect() draws.
-  tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + 7, link);
+  tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + 8, link);
   for (int i = 0; i < alsoReadingRowCount(model, size); i++) {
     drawBookRow(context, alsoReadingRowRect(context, at, i), model.rows[static_cast<size_t>(i)]);
   }

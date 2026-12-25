@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -15,37 +16,19 @@
 namespace BookOrbitHomeStatsFigures {
 namespace {
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
 using BookOrbitHomeText::formatHours;
 
-// The figures in rows of columns, split by rules. large sets the values in the big font
-// and their labels in the UI font.
-void drawFigureRows(const BookOrbitHomePageContext& context, const Rect& tile, const Figures& figures,
-                    const int columns, const bool large) {
-  const GfxRenderer& renderer = context.renderer;
-  const BookOrbitHomeTiles& tiles = context.tiles;
-  const int rows = (figures.count + columns - 1) / columns;
-  const int rowHeight = tile.height / rows;
-  for (int row = 0; row < rows; row++) {
-    const Rect band{tile.x, tile.y + row * rowHeight, tile.width, rowHeight};
-    if (row > 0) renderer.drawLine(tile.x + kPad, band.y, tile.x + tile.width - kPad - 1, band.y);
-    const int first = row * columns;
-    const int count = std::min(columns, figures.count - first);
-    if (!large) {
-      tiles.drawMetricColumns(band, band.y + (band.height - 50) / 2, band.y + 24, band.y + band.height - 24,
-                              figures.values + first, figures.labels + first, count);
-      continue;
-    }
-    const int columnWidth = tile.width / columns;
-    for (int i = 0; i < count; i++) {
-      const Rect cell{tile.x + i * columnWidth, band.y, columnWidth, band.height};
-      if (i > 0) renderer.drawLine(cell.x, band.y + 16, cell.x, band.y + band.height - 16);
-      const int top = (band.height - 66) / 2;
-      tiles.drawBigValue(cell, figures.values[first + i], nullptr, top);
-      tiles.drawFitted(UI_10_FONT_ID, cell.x + kPad, cell.y + top + 42, figures.labels[first + i],
-                       cell.width - 2 * kPad);
-    }
+using FigureSize = BookType::FigureSize;
+
+// The figures that are known, in their order.
+int knownFigures(const Figures& figures, const char** values, const char** labels) {
+  int count = 0;
+  for (int i = 0; i < figures.count; i++) {
+    if (strcmp(figures.values[i], "-") == 0) continue;
+    values[count] = figures.values[i];
+    labels[count++] = figures.labels[i];
   }
+  return count;
 }
 
 }  // namespace
@@ -55,7 +38,7 @@ void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
   formatHours(stats.totalReadingSeconds / 3600u, figures.add(tr(STR_HOME_TOTAL_TIME)), 16);
   char* pages = figures.add(tr(STR_HOME_PAGES));
   if (stats.totalPagesTurned >= 1000u) {
-    snprintf(pages, 16, "%lu k", static_cast<unsigned long>(stats.totalPagesTurned / 1000u));
+    snprintf(pages, 16, "%luk", static_cast<unsigned long>(stats.totalPagesTurned / 1000u));
   } else {
     snprintf(pages, 16, "%lu", static_cast<unsigned long>(stats.totalPagesTurned));
   }
@@ -80,25 +63,60 @@ void addActivity(const BookOrbitHomeModel& model, Figures& figures) {
   snprintf(figures.add(tr(STR_HOME_DAYS_READ)), 16, "%u", static_cast<unsigned>(model.reading.yearDaysRead));
 }
 
-// One figure in a cell, two side by side, four in a band or a square, eight in a full
-// tile: the more room, the more figures.
-void drawFigures(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at, const Figures& figures) {
+constexpr int kListRow = 32;  // a row of the list in a square tile
+
+void drawFigures(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at, const char* name,
+                 const freeink::Icon* icon, const Figures& figures) {
   const Rect& tile = at.rect;
   const BookOrbitHomeTiles& tiles = context.tiles;
-  switch (at.size()) {
-    case Size::S1x1:
-      return tiles.drawCell(tile, nullptr, figures.values[0], nullptr, figures.labels[0]);
-    case Size::S2x1:
-      return tiles.drawMetrics(tile, figures.values, figures.labels, 2);
-    case Size::S4x1:
-      return tiles.drawMetrics(tile, figures.values, figures.labels, 4);
-    case Size::S2x2:
-      tiles.drawTileFrame(tile);
-      return drawFigureRows(context, tile, figures, 2, false);
-    case Size::S4x2:
-      tiles.drawTileFrame(tile);
-      return drawFigureRows(context, tile, figures, figures.count > 4 ? 4 : 2, figures.count <= 4);
+  const char* values[Figures::kMax];
+  const char* labels[Figures::kMax];
+  const int count = knownFigures(figures, values, labels);
+  const Size size = at.size();
+  if (size == Size::S1x1) {
+    return count > 0 ? tiles.drawCell(tile, icon, values[0], labels[0]) : tiles.drawCell(tile, icon, nullptr, name);
   }
+  const Rect body = tiles.drawTile(tile, name, icon);
+  if (count == 0) return tiles.drawNote(body, tr(STR_HOME_NOTHING_YET));
+  switch (size) {
+    case Size::S1x1:
+    case Size::S2x1:
+      if (figures.note[0] != '\0' || count == 1) {
+        tiles.drawFigure(body, values[0], figures.note[0] != '\0' ? figures.note : labels[0], FigureSize::Large);
+        return;
+      }
+      return tiles.drawFigureRow(body, values, labels, 2, FigureSize::Large);
+    case Size::S4x1:
+      return tiles.drawFigureRow(body, values, labels, std::min(count, 4), FigureSize::Large);
+    case Size::S2x2: {
+      // The list along the bottom, the first figure as large as the rest allows over it.
+      const int listHeight = std::min((count - 1) * kListRow, body.height * 3 / 5);
+      const int gap = listHeight > 0 ? 12 : 0;
+      tiles.drawFigure(Rect{body.x, body.y, body.width, body.height - listHeight - gap}, values[0], labels[0],
+                       FigureSize::Giant);
+      return tiles.drawLedger(Rect{body.x, body.y + body.height - listHeight, body.width, listHeight}, labels + 1,
+                              values + 1, count - 1);
+    }
+    case Size::S4x2:
+      break;
+  }
+  if (count > 5) {
+    const int rowHeight = body.height / 2 - 4;
+    const int columns = (count + 1) / 2;
+    const int below = count - columns;
+    // The lower row's figures stand under the upper one's.
+    const int belowWidth = body.width * below / columns;
+    tiles.drawFigureRow(Rect{body.x, body.y, body.width, rowHeight}, values, labels, columns, FigureSize::Large);
+    return tiles.drawFigureRow(Rect{body.x, body.y + body.height - rowHeight, belowWidth, rowHeight}, values + columns,
+                               labels + columns, below, FigureSize::Large);
+  }
+  // The first figure at the left, the rest in a list beside it.
+  const int half = body.width * 9 / 20;
+  tiles.drawFigure(Rect{body.x, body.y, half, body.height}, values[0], labels[0], FigureSize::Giant);
+  const int listX = body.x + half + 24;
+  const int listHeight = std::min((count - 1) * 36, body.height);
+  tiles.drawLedger(Rect{listX, body.y + body.height - listHeight, body.x + body.width - listX, listHeight}, labels + 1,
+                   values + 1, count - 1);
 }
 
 }  // namespace BookOrbitHomeStatsFigures

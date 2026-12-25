@@ -25,44 +25,32 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const Rect& tile = at.rect;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeReadingData& reading = context.model.reading;
-  char total[16] = "0";
+  char total[16] = "0m";
   if (reading.weekTotal > 0) formatCompactReadingDuration(reading.weekTotal * 60u, total, sizeof(total));
   const Size size = at.size();
   if (size == Size::S1x1) {
-    tiles.drawCell(tile, nullptr, total, nullptr, tr(STR_HOME_THIS_WEEK));
-    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + 8, tile.width - 2 * kPad, 24}, reading.weekMinutes.data(), 7, 6,
+    tiles.drawCell(tile, nullptr, total, tr(STR_HOME_THIS_WEEK));
+    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + 10, tile.width - 2 * kPad, 24}, reading.weekMinutes.data(), 7, 6,
                           nullptr, 8);
     return;
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_THIS_WEEK));
-  if (reading.weekTotal > 0) tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 7, total, true);
-
+  const Rect body = tiles.drawTileWith(tile, tr(STR_HOME_THIS_WEEK), total);
   char initials[32];
   BookOrbitHomeText::copyLastSevenInitials(context.model.dayOfWeek(), initials, sizeof(initials));
-  char average[48];
-  char perDay[16];
-  formatCompactReadingDuration(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
-  snprintf(average, sizeof(average), "%s %s", tr(STR_STATS_DAILY_AVG_LBL), reading.weekTotal > 0 ? perDay : "-");
-  const Rect chart{tile.x + kPad, tile.y + 36, tile.width - 2 * kPad, tile.height - 36 - 4};
-  switch (size) {
-    case Size::S1x1:
-    case Size::S2x1:
-      tiles.drawColumnChart(chart, reading.weekMinutes.data(), 7, 6, initials);
-      return;
-    case Size::S4x1: {
-      const int totalWidth = context.renderer.getTextWidth(UI_10_FONT_ID, total, EpdFontFamily::BOLD);
-      const int averageRight = tile.x + tile.width - kPad - (reading.weekTotal > 0 ? totalWidth + 16 : 0);
-      tiles.drawRightAligned(SMALL_FONT_ID, averageRight, tile.y + 10, average);
-      tiles.drawColumnChart(chart, reading.weekMinutes.data(), 7, 6, initials, 40);
-      return;
-    }
-    case Size::S2x2:
-    case Size::S4x2:
-      tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - 26}, reading.weekMinutes.data(), 7, 6,
-                            initials, 40, true);
-      tiles.drawTileFooter(tile, average);
-      return;
+  // The initials stand on the tile's last line.
+  const Rect chart{body.x, body.y + 2, body.width, body.height + 2};
+  if (at.rows < 2) {
+    tiles.drawColumnChart(chart, reading.weekMinutes.data(), 7, 6, initials, 40);
+    return;
   }
+  constexpr int kAverageHeight = 32;
+  tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - kAverageHeight}, reading.weekMinutes.data(),
+                        7, 6, initials, 40, true);
+  char perDay[16] = "0m";
+  if (reading.weekTotal > 0) formatCompactReadingDuration(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
+  const char* name = tr(STR_STATS_DAILY_AVG_LBL);
+  const char* value = perDay;
+  tiles.drawLedger(Rect{body.x, body.y + body.height - kAverageHeight + 6, body.width, 26}, &name, &value, 1);
 }
 
 }  // namespace

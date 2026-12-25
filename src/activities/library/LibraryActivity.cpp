@@ -1135,7 +1135,6 @@ void LibraryActivity::buildSortHeader(UiApp::ScreenType& screen) {
   button.icon = fui::bitmapFromIcon(descending ? icon_arrow_down_wide_narrow_32 : icon_arrow_up_narrow_wide_32);
   button.state = fui::StateNormal;
   screen.button(button, direction);
-  uiTarget.fill(fui::Rect{band.x, band.y, band.width, 1}, fui::Paint::solid(fui::Color::Black));
   uiTarget.fill(fui::Rect{band.x, static_cast<int16_t>(band.bottom() - 1), band.width, 1},
                 fui::Paint::solid(fui::Color::Black));
 }

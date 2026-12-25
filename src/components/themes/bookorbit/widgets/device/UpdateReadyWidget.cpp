@@ -28,20 +28,20 @@ void UpdateReadyWidget::draw(const BookOrbitHomePageContext& context, const Book
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel::Device& device = context.model.device;
   const bool ready = device.readyBuild > 0;
-  // The newer build once one waits, else the one installed ("-" for a hand-built one).
+  // The newer build once one waits, else the one installed; a hand-built one has no number.
   const int build = ready ? device.readyBuild : device.runningBuild;
-  char number[12] = "-";
-  if (build > 0) snprintf(number, sizeof(number), "%d", build);
-  const char* status = ready ? tr(STR_HOME_UPDATE_READY) : tr(STR_CHECK_UPDATES);
+  char number[12];
+  snprintf(number, sizeof(number), "%d", build);
   // A cell's caption has room for a word or two.
   if (at.size() == Size::S1x1) {
-    return tiles.drawCell(tile, &icon_home_download_24, number, nullptr,
+    return tiles.drawCell(tile, &icon_home_download_24, build > 0 ? number : nullptr,
                           ready ? tr(STR_HOME_NEW_BUILD) : tr(STR_HOME_UPDATES));
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_UPDATES), &icon_home_download_24);
-  tiles.drawBigValue(tile, number, ready ? tr(STR_HOME_NEW_BUILD) : tr(STR_HOME_INSTALLED_BUILD),
-                     at.rows >= 2 ? 40 : BookOrbitHomeTiles::kBigValueTop);
-  tiles.drawTileFooter(tile, status);
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_UPDATES), &icon_home_download_24);
+  const char* status = ready ? tr(STR_HOME_UPDATE_READY) : tr(STR_CHECK_UPDATES);
+  if (build <= 0) return tiles.drawNote(body, status);
+  tiles.drawFigure(body, number, ready ? status : tr(STR_HOME_INSTALLED_BUILD),
+                   at.rows >= 2 ? BookType::FigureSize::Giant : BookType::FigureSize::Large);
 }
 
 void UpdateReadyWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

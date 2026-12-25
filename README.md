@@ -10,6 +10,8 @@ Little Library is a personal build of [CrossInk-Bookorbit](https://github.com/ag
 
 **Dashboard sleep screen** (Settings → Display → Sleep Screen → Dashboard): asleep inside a book it shows the last lines of the page you were on under the chapter name; asleep outside a book it lists your three latest books in rows, with their covers, chapters, time read and progress.
 
+**One look throughout**: titles in a book typeface, large figures with small units, dotted lines from a title to its figure, and a clean outline around whatever is selected, from Home to the Library, settings, popups and Reading Stats. Text always fits its tile, however long the title or large the number.
+
 **Dictionary and My Words**: put a StarDict dictionary in a `dictionaries` folder on the SD card and **Look Up Word** appears in the reader menu. Every word it finds is saved with the start of its definition, and **My Words** (from the **Words looked up** Home widget) lists them all, newest first, readable even without the dictionary on the card. See the [Dictionary guide](docs/dictionary.md#my-words).
 
 **Device PIN, Search and Battery Use**: an optional 4-digit PIN on every wake (Settings → System → Device → Device PIN; delete `.crosspoint/device_pin.bin` from a computer if you forget it), a Search button on the BookOrbit Home that searches the whole Library by title, author or series, and a Battery Use page showing the drain asleep, awake and per sleep sync.
@@ -45,7 +47,7 @@ BookOrbit exposes a KOReader-compatible sync API, so this fork talks to it the s
 
 ## BookOrbit Home
 
-![The BookOrbit Home theme's four default pages on an Xteink X4 Classic: Home with the current book, its stats, the other books being read and its series; BookOrbit with the sync and update tiles, the Just downloaded and Discover shelves and the downloads; My year with a year of reading, reading moments, the streak, the books finished and read most, this month and the days read; My books with the highlight of the day, a pick, the words looked up, the card, the ratings and the books gathering dust](docs/images/bookorbit-home/overview.png)
+![The BookOrbit Home theme's four default pages on an Xteink X4 Classic: Home with the current book, its stats, the other books being read and its series; BookOrbit with the sync and update tiles, two shelves of covers and the downloads; My year with a year of reading, reading moments, the streak, the books finished and read most, this month and the days read; My books with the highlight of the day, a pick, the words looked up, the card, the ratings and the books gathering dust](docs/images/bookorbit-home/overview.png)
 
 Home is four pages of tiles modeled on BookOrbit's own dashboard, each about one thing:
 

@@ -12,7 +12,7 @@
 namespace {
 using Size = BookOrbitHomeSize;
 using StopReason = BookOrbitAutoDownload::StopReason;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 
 const char* reasonText(const StopReason reason) {
   switch (reason) {
@@ -62,35 +62,35 @@ void DownloadsWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   const BookOrbitAutoDownload::LastPass& pass = model.downloads;
   const BookOrbitAutoDownload::Summary& summary = pass.summary;
   const bool shown = model.autoDownload && pass.known;
-  char got[12] = "-";
-  char left[12] = "-";
-  char listed[12] = "-";
-  if (shown) {
-    snprintf(got, sizeof(got), "%u", static_cast<unsigned>(summary.downloaded));
-    // A pass cut short never looked at the rest of the library.
-    snprintf(left, sizeof(left), summary.complete ? "%u" : "%u+", static_cast<unsigned>(summary.left));
-    snprintf(listed, sizeof(listed), "%u", static_cast<unsigned>(summary.listed));
+  char got[12];
+  char left[12];
+  char listed[12];
+  snprintf(got, sizeof(got), "%u", static_cast<unsigned>(summary.downloaded));
+  // A pass cut short never looked at the rest of the library.
+  snprintf(left, sizeof(left), summary.complete ? "%u" : "%u+", static_cast<unsigned>(summary.left));
+  snprintf(listed, sizeof(listed), "%u", static_cast<unsigned>(summary.listed));
+  if (at.size() == Size::S1x1) {
+    return tiles.drawCell(tile, &icon_home_download_24, shown ? got : nullptr,
+                          shown ? tr(STR_HOME_NEW) : tr(STR_HOME_DOWNLOADS));
   }
-  if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_download_24, got, nullptr, tr(STR_HOME_NEW));
-  tiles.drawTileHeader(tile, tr(STR_HOME_DOWNLOADS), &icon_home_download_24);
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_DOWNLOADS), &icon_home_download_24);
   if (!shown) {
-    const char* why = model.autoDownload ? tr(STR_HOME_NO_PASS_YET) : tr(STR_HOME_DOWNLOADS_OFF);
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, why, tile.width - 2 * kPad);
+    return tiles.drawNote(body, model.autoDownload ? tr(STR_HOME_NO_PASS_YET) : tr(STR_HOME_DOWNLOADS_OFF));
   }
   const char* values[] = {got, left, listed};
   const char* labels[] = {tr(STR_HOME_GOT), tr(STR_HOME_LEFT_TO_GET), tr(STR_HOME_IN_LIBRARY)};
-  const bool tall = at.rows >= 2;
-  const int valueY = tile.y + (tall ? 44 : 30);
   // A tile two cells wide has room for what came down and what is left.
-  tiles.drawMetricColumns(tile, valueY, valueY, valueY + 44, values, labels, at.columns >= 4 ? 3 : 2);
-  if (!tall) return;
+  const int count = at.columns >= 4 ? 3 : 2;
+  if (at.rows < 2) return tiles.drawFigureRow(body, values, labels, count, FigureSize::Large);
   // How the pass ended, over when it ran.
   char when[24];
   formatWhen(model, when, sizeof(when));
+  constexpr int kReasonHeight = 2 * 21;
+  tiles.drawFigureRow(Rect{body.x, body.y, body.width, body.height - kReasonHeight - 22}, values, labels, count,
+                      FigureSize::Giant);
   const bool dated = when[0] != '\0';
-  const int reasonY = tile.y + tile.height - (dated ? 26 + 22 : 26);
-  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, reasonY, reasonText(summary.reason), tile.width - 2 * kPad);
-  if (dated) tiles.drawTileFooter(tile, when);
+  tiles.drawCaption(Rect{body.x, body.y, body.width, body.height - (dated ? 21 : 0)}, reasonText(summary.reason));
+  if (dated) tiles.drawCaption(body, when);
 }
 
 }  // namespace

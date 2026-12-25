@@ -14,7 +14,7 @@
 namespace {
 using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 using BookOrbitHomeText::copyToken;
@@ -32,10 +32,10 @@ void formatToday(const BookOrbitHomeModel& model, char* out, const size_t outSiz
   snprintf(out, outSize, "%s %u %s", weekday, static_cast<unsigned>(model.today.date.day), month);
 }
 
-// A duration in minutes as the stats tiles write it, "-" when none.
+// A duration in minutes as the stats tiles write it.
 void formatMinutes(const uint32_t minutes, char* out, const size_t outSize) {
   if (minutes == 0) {
-    snprintf(out, outSize, "0");
+    snprintf(out, outSize, "0m");
     return;
   }
   formatCompactReadingDuration(minutes * 60u, out, outSize);
@@ -57,31 +57,39 @@ void TodayWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
   formatToday(model, date, sizeof(date));
   // The last of the week's seven days is today, once the clock knows it.
   const bool counted = model.showStats && model.hasToday;
-  char today[16] = "-";
-  if (counted) formatMinutes(reading.weekMinutes[6], today, sizeof(today));
-  const Size size = at.size();
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_calendar_24, today, nullptr, date);
-
-  tiles.drawTileHeader(tile, date, &icon_home_calendar_24);
-  if (size == Size::S2x1) {
-    tiles.drawBigValue(tile, today, tr(STR_HOME_READ_TODAY));
-    return;
-  }
-  char week[16] = "-";
-  char streak[16] = "-";
+  char today[16] = "";
+  char week[16] = "";
+  char streak[24] = "";
   if (counted) {
+    formatMinutes(reading.weekMinutes[6], today, sizeof(today));
     formatMinutes(reading.weekTotal, week, sizeof(week));
-    snprintf(streak, sizeof(streak), "%u", static_cast<unsigned>(reading.streak));
+    snprintf(streak, sizeof(streak), "%u %s", static_cast<unsigned>(reading.streak),
+             reading.streak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
   }
+  const Size size = at.size();
+  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_calendar_24, counted ? today : nullptr, date);
+
+  const Rect body = tiles.drawTile(tile, date, &icon_home_calendar_24);
+  if (!counted) return tiles.drawNote(body, tr(STR_HOME_NOTHING_YET));
   const char* values[] = {today, week, streak};
   const char* labels[] = {tr(STR_HOME_READ_TODAY), tr(STR_HOME_THIS_WEEK), tr(STR_HOME_STREAK)};
-  if (size == Size::S4x1) {
-    tiles.drawMetricColumns(tile, tile.y + 34, tile.y + 34, tile.y + 34 + 44, values, labels, 3);
+  if (size == Size::S4x1) return tiles.drawFigureRow(body, values, labels, 3, FigureSize::Large);
+  if (size == Size::S2x1) {
+    tiles.drawFigure(body, today, tr(STR_HOME_READ_TODAY), FigureSize::Large);
     return;
   }
-  tiles.drawBigValue(tile, today, tr(STR_HOME_READ_TODAY), 40);
-  const int valueY = tile.y + tile.height - 70;
-  tiles.drawMetricColumns(tile, valueY, valueY, valueY + 44, values + 1, labels + 1, 2);
+  constexpr int kListHeight = 64;
+  if (size == Size::S2x2) {
+    tiles.drawFigure(Rect{body.x, body.y, body.width, body.height - kListHeight - 14}, today, tr(STR_HOME_READ_TODAY),
+                     FigureSize::Giant);
+    tiles.drawLedger(Rect{body.x, body.y + body.height - kListHeight, body.width, kListHeight}, labels + 1, values + 1,
+                     2);
+    return;
+  }
+  const int half = (body.width - 28) / 2;
+  tiles.drawFigure(Rect{body.x, body.y, half, body.height}, today, tr(STR_HOME_READ_TODAY), FigureSize::Giant);
+  tiles.drawLedger(Rect{body.x + half + 28, body.y + body.height - kListHeight, half, kListHeight}, labels + 1,
+                   values + 1, 2);
 }
 
 void TodayWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

@@ -16,10 +16,11 @@ from pathlib import Path
 
 from formats import write_progress_bin
 from server import FRESH_BOOK, admin_book, load_seed, request_json
-from sim import LIBRARY, file_transfer_portal, presses, run_simulator, sd_card
+from sim import LIBRARY, file_transfer_portal, presses, run_simulator, sd_card, tile_overflows
 
 from .downloads import opened_book, series_copy
-from .home import HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages, read_home_page_entries, write_home_pages
+from .home import (HOME_FIRST_CUSTOM_LAYOUT, HOME_LAYOUT_MOSAIC, HOME_TEMPLATE, post_home_pages,
+                   read_home_page_entries, write_home_pages)
 from .ratings import LIBRARY_SORT_TITLE, RATINGS_FILE, SHORT_PWRBTN_LIBRARY, path_hash
 
 # BookOrbitHomePages::Widget, appended after the twenty upstream ones.
@@ -278,6 +279,95 @@ def scenario_home_series_widgets() -> None:
         index = {book_id: path for book_id, path, _ in fs.read_download_index()}
         assert ids[2] in index and fs.path(index[ids[2]]).exists(), "Next in series did not download the third book"
         assert opened_book(fs) == index[ids[2]], f"the download did not open: {opened_book(fs)!r}"
+
+
+# A tile of each size a layout can hold, on one page: large, medium, wide, two small, full width.
+EVERY_TILE_SIZE = [[0, 0, 4, 2], [0, 2, 2, 2], [2, 2, 2, 1], [2, 3, 1, 1], [3, 3, 1, 1], [0, 4, 4, 1]]
+# BookOrbitHomePages::Widget: the shelf of a list from BookOrbit, which the portal offers by its source.
+SHELF_WIDGET = 14
+# The last one breaks before its number in a half-width tile, under letters that reach below their line.
+LONG_TITLES = ("The Extraordinarily Long and Complete Unabridged Chronicle, Volume {}", "Incomprehensibilities {}",
+               "Integrating Joyfully {}")
+LONG_AUTHOR = "Bartholomew Featherstonehaugh-Cholmondeley and Others"
+
+
+def retitled_copy(fs, book: dict, sim_path: str, title: str, author: str, number: int) -> str:
+    """A library book on the card with another title and author, number `number` of a series."""
+    dest = fs.path(sim_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(LIBRARY / book["file"]) as src, zipfile.ZipFile(dest, "w") as out:
+        for item in src.infolist():
+            data = src.read(item.filename)
+            if item.filename.endswith(".opf"):
+                opf = re.sub(r"<dc:title>.*?</dc:title>", f"<dc:title>{title}</dc:title>", data.decode())
+                opf = re.sub(r"<dc:creator>.*?</dc:creator>", f"<dc:creator>{author}</dc:creator>", opf)
+                opf = opf.replace("</metadata>", '<meta name="calibre:series" content="The Complete Collected Cycle"/>'
+                                  f'<meta name="calibre:series_index" content="{number}"/></metadata>', 1)
+                data = opf.encode()
+            out.writestr(item, data)
+    return sim_path
+
+
+def write_huge_reading_totals(fs) -> None:
+    """Years of heavy reading: 23 hours a day for 300 days, in the device's own statistics."""
+    last_day = (datetime.date.today() - datetime.date(2000, 1, 1)).days
+    slots = [0] * 371  # ten-second units, a slot a day
+    for back in range(300):
+        slots[(last_day - back) % 371] = (23 * 60 + 17) * 6
+    quarters = struct.pack("<4I", 9_000_000, 3_000_000, 15_000_000, 6_000_000)
+    (fs.crosspoint / "daily_minutes.bin").write_bytes(
+        b"BODM" + bytes([1, 0, 0, 0]) + struct.pack("<I", last_day) + quarters + struct.pack("<371H", *slots) * 2)
+    (fs.crosspoint / "global_stats.bin").write_bytes(
+        struct.pack("<B4I", 3, 18432, 5231 * 3600, 284310, 1287) + quarters + struct.pack("<7I", 9, 7, 8, 5, 9, 12, 10)
+        + struct.pack("<I", last_day) + bytes([0xFF] * 92) + struct.pack("<H", 1310))
+
+
+def scenario_home_tile_text() -> None:
+    """No Home widget's text, figures or pictures leave their tile or run into each other: each
+    widget is drawn at every tile size, for books with very long titles and authors and
+    figures of years of reading, and the simulator's own check of the tiles finds nothing."""
+    manifest, library = load_seed()
+    with sd_card(manifest) as fs:
+        fs.write_settings(releaseNotesSeen=1, recapAfterDays=0, shortPwrBtn=SHORT_PWRBTN_LIBRARY,
+                          librarySortMethod=LIBRARY_SORT_TITLE)
+        fs.update_bookorbit(autoDownload=True)
+        today = datetime.date.today()
+        paths = []
+        for i, book in enumerate(library[1:10]):
+            title = LONG_TITLES[i % len(LONG_TITLES)].format(i + 1)
+            path = retitled_copy(fs, book, f"/books/book-{i + 1}.epub", title, LONG_AUTHOR, i + 1)
+            paths.append(path)
+            if i < 6:
+                write_progress_bin(fs.progress_file(path), 1 + i % 4, 3, 12)
+                write_book_stats(fs, path, 238 * 3600 + 48 * 60, 12460, finished=today if i in (1, 2) else None)
+        long_ago = time.time() - 1245 * 86400
+        os.utime(fs.progress_file(paths[5]), (long_ago, long_ago))
+        fs.write_recent_books(paths[:5])
+        fs.set_open_book(paths[0])
+        write_huge_reading_totals(fs)
+        write_saved_words(fs, [("antidisestablishmentarian", LONG_TITLES[0].format(1), "opposed to the withdrawal of "
+                                "state support or recognition from an established church, above all the Anglican one")])
+        (fs.crosspoint / RATINGS_FILE).write_text("".join(
+            f"{i:032x} {stars} 0 0 {path_hash(paths[i])}\n" for i, stars in ((3, "4.5"), (6, "5"), (7, "3.5"))))
+        (fs.crosspoint / "bookorbit_auto_download_last.txt").write_text(
+            f"Download Missing Books\nBOAD2 12846 1250 9999 0 3 {today.isoformat()}\n")
+        run_simulator(fs, "4000:POWER:120;9000:QUIT", choice="none", timeout_s=40)  # the Library builds its index
+
+        with file_transfer_portal(fs) as url:
+            with urllib.request.urlopen(url + "/api/home-pages", timeout=20) as response:
+                widgets = [w["id"] for w in json.load(response)["widgets"] if w["id"] != 0]
+            assert len(widgets) >= 40, widgets
+            for widget in [*widgets, SHELF_WIDGET]:
+                slot = {"w": widget}
+                if widget == SHELF_WIDGET:
+                    slot["s"] = {"k": 0, "i": "", "n": ""}
+                page = {"template": HOME_TEMPLATE["home"], "custom": True, "name": "", "layout": HOME_FIRST_CUSTOM_LAYOUT,
+                        "slots": [slot] * len(EVERY_TILE_SIZE)}
+                body = {"pages": [page], "layouts": [{"name": "Sizes", "tiles": EVERY_TILE_SIZE}]}
+                status, kind, _ = post_home_pages(url, body, "/api/home-pages/preview?page=0")
+                assert (status, kind) == (200, "image/bmp"), (widget, status, kind)
+        overflows = tile_overflows((fs.root / "simulator.log").read_text(errors="replace"))
+        assert not overflows, "\n".join(["text leaves its tile:", *overflows[:20]])
 
 
 # CrossPointSettings::SHORT_PWRBTN::LOOKUP_WORD: Power opens the word-select overlay in a book.

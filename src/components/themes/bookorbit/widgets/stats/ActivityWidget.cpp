@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "StatsFigures.h"
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -23,10 +24,9 @@ class ActivityWidget final : public BookOrbitHomeWidget {
 
 void ActivityWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const BookOrbitHomeModel& model = context.model;
-  if (model.data.stats == nullptr) return context.tiles.drawTileFrame(at.rect);
   Figures figures;
-  addActivity(model, figures);
-  drawFigures(context, at, figures);
+  if (model.data.stats != nullptr) addActivity(model, figures);
+  drawFigures(context, at, tr(STR_HOME_ACTIVITY), &icon_home_activity_24, figures);
 }
 
 }  // namespace

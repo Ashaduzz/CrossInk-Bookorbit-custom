@@ -9,6 +9,7 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/BookType.h"
 #include "components/OptionLabels.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -288,13 +289,14 @@ class OptionPopup {
     const int selectionVPadding = metrics.optionPopupSelectionVPadding;
 
     const int optionLineHeight = renderer.getLineHeight(optionFontId);
-    const int titleLineHeight = renderer.getLineHeight(UI_12_FONT_ID);
+    const int titleFontId = BookType::titleFont(renderer, BOOK_12_FONT_ID, title.c_str());
+    const int titleLineHeight = renderer.getLineHeight(titleFontId);
     const int noteLineHeight = renderer.getLineHeight(UI_10_FONT_ID);
     const auto& note = selectedNote();
     const int noteHeight = note.visible() ? noteLineHeight * 2 + metrics.optionPopupTitleGap : 0;
     const int rowHeight = optionLineHeight + selectionVPadding * 2;
 
-    int maxTextWidth = renderer.getTextWidth(UI_12_FONT_ID, title.c_str(), EpdFontFamily::BOLD);
+    int maxTextWidth = renderer.getTextWidth(titleFontId, title.c_str(), EpdFontFamily::BOLD);
     const auto options = labels();
     for (size_t i = 0; i < options.size(); ++i) {
       const char* opt = options[i];
@@ -330,7 +332,7 @@ class OptionPopup {
         1, (maxDialogH - innerPadding * 2 - metrics.optionPopupTitleGap - noteHeight - rowHeight - footerSpace) /
                titleLineHeight);
     const auto titleLines =
-        renderer.wrappedText(UI_12_FONT_ID, title.c_str(), titleContentWidth, maxTitleLines, EpdFontFamily::BOLD);
+        renderer.wrappedText(titleFontId, title.c_str(), titleContentWidth, maxTitleLines, EpdFontFamily::BOLD);
     const int titleHeight = static_cast<int>(titleLines.size()) * titleLineHeight;
     const int maxListHeight = std::max(rowHeight, maxDialogH - innerPadding * 2 - titleHeight -
                                                       metrics.optionPopupTitleGap - noteHeight - footerSpace);
