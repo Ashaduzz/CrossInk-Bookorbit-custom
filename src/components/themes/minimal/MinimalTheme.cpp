@@ -397,7 +397,7 @@ void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char
     auto truncatedTitle = renderer.truncatedText(titleFontId, title, maxTitleWidth, EpdFontFamily::BOLD);
     // On the baseline the UI font has there, whichever font the title is in.
     const int baseline =
-        rect.y + UITheme::getInstance().getMetrics().batteryBarHeight + 3 + renderer.getFontAscenderSize(UI_12_FONT_ID);
+        rect.y + UITheme::getInstance().getMetrics().batteryBarHeight + renderer.getFontAscenderSize(UI_12_FONT_ID);
     renderer.drawText(titleFontId, rect.x + titleInsetX, baseline - renderer.getFontAscenderSize(titleFontId),
                       truncatedTitle.c_str(), true, EpdFontFamily::BOLD);
     renderer.drawLine(rect.x + titleInsetX, rect.y + rect.height - 2, titleRight - 1, rect.y + rect.height - 2, true);

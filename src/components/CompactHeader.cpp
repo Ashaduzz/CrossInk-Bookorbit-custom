@@ -17,7 +17,7 @@ constexpr int kHeaderHeight = 67;
 constexpr int kTouchHeaderHeight = 81;
 constexpr int kHeaderTopGap = 6;
 constexpr int kHeaderTitleLift = 5;
-constexpr int kHeaderBaselineLift = 2;
+constexpr int kHeaderBaselineLift = 6;
 
 int visibleHeaderHeight(const ThemeMetrics& metrics) {
   return std::min(metrics.headerHeight, kHeaderHeight + UITheme::getDisplayStatusBarHeightIncrease());

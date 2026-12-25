@@ -259,7 +259,6 @@ inline void drawUiTabBar(freeink::ui::Screen<MaxInteractions>& screen, freeink::
     fui::tabBar(screen.frame(), fui::Rect{slotX, rect.y, width, contentHeight}, tab);
   }
 
-  screen.target().fill(fui::Rect{rect.x, rect.y, rect.width, 1}, props.dividerPaint);
   if (props.divider) {
     screen.target().fill(fui::Rect{rect.x, static_cast<int16_t>(rect.bottom() - 1), rect.width, 1}, props.dividerPaint);
   }
