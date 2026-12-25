@@ -183,8 +183,9 @@ struct FakeStore {
                        "inline void loop() {} inline bool isTransferInProgress() { return false; } }\n",
     "activities/Activity.h": "#pragma once\nstruct Activity { bool isReaderActivity() const { return false; } "
                              "bool allowsHomeWifi() const { return true; } };\n",
-    "activities/ActivityManager.h": "#pragma once\nstruct FakeManager { void requestUpdate() {} bool allowsHomeWifi() "
-                                    "{ return true; } bool isReaderActivity() { return false; } } "
+    "activities/ActivityManager.h": "#pragma once\nstruct FakeManager { int repaints = 0; bool home = true, reader = false; "
+                                    "void requestUpdate() { ++repaints; } bool allowsHomeWifi() { return home; } "
+                                    "bool isReaderActivity() { return reader; } } "
                                     "inline activityManager;\n",
     "activities/reader/bookorbit/BookOrbitRecentBooksSync.h":
         "#pragma once\n#include <string>\nclass GfxRenderer;\nnamespace BookOrbitRecentBooksSync { "
@@ -199,6 +200,7 @@ CASES = r'''
 #include "HomeWifi.h"
 #include "SavedWifiConnect.h"
 #include "WifiCredentialStore.h"
+#include "activities/ActivityManager.h"
 unsigned long now = 1000;
 FakeWifi WiFi;
 constexpr const char* HINT = "/.crosspoint/wifi_join_hint.bin";
@@ -277,6 +279,25 @@ int main() {
   assert(!HomeWifi::isConnected());
   assert(run(13000));
 
+  // The status bar's icon stays on a screen that takes the radio over, and each change of
+  // the connection repaints that screen once. A book's page is never repainted for it.
+  HomeWifi::tick();
+  activityManager.home = false;
+  activityManager.repaints = 0;
+  HomeWifi::tick();
+  HomeWifi::tick();
+  assert(HomeWifi::showsIcon() && !HomeWifi::isConnected() && activityManager.repaints == 0);
+  WiFi.status_ = WL_DISCONNECTED;
+  HomeWifi::tick();
+  HomeWifi::tick();
+  assert(!HomeWifi::showsIcon() && activityManager.repaints == 1);
+  activityManager.reader = true;
+  WiFi.status_ = WL_CONNECTED;
+  HomeWifi::tick();
+  assert(activityManager.repaints == 1);
+  activityManager.home = true;
+  activityManager.reader = false;
+
   // The sleep sync's blocking join takes the same road.
   HomeWifi::stop();
   fresh({Air::Missed, Air::Missed, Air::Joins}, {"home"});
@@ -306,7 +327,7 @@ def main() -> None:
                         f"-I{root}", str(root / "cases.cpp"), str(root / "HomeWifi.cpp"),
                         str(root / "SavedWifiConnect.cpp"), "-o", str(executable)], check=True)
         subprocess.run([str(executable)], check=True)
-    print("PASS: background Wi-Fi joins: stale status, busy driver, slow address, retries, report")
+    print("PASS: background Wi-Fi joins: stale status, busy driver, slow address, retries, report, icon")
 
 
 if __name__ == "__main__":

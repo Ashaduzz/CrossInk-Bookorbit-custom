@@ -2,7 +2,7 @@
 
 Little Library is a personal build of [CrossInk-Bookorbit](https://github.com/agosez/CrossInk-Bookorbit) for one Xteink X4 Classic. The reader shows **Little Library** with an open-book logo on its boot and plain sleep screens, its web page answers at **http://library.local/**, and routers list it as **LittleLibrary-&lt;MAC&gt;**. The hotspot is still called `CrossPoint-Reader`. The notes below come from CrossInk-Bookorbit and still apply.
 
-**Wi-Fi at Home** (Settings → System, on by default): outside a book the reader joins your saved Wi-Fi in the background and shows a Wi-Fi icon next to the battery. While it shows, the web page, the Calibre plugin and WebDAV answer at http://library.local/, and screens that need Wi-Fi start straight away. It turns off in a book, in sleep, and after 10 minutes without a button press. File Transfer drops Join a Network and Calibre Wireless while it is on, shows OPDS Browser only once a server is saved, and no longer lists the Sync Server rows.
+**Wi-Fi at Home** (Settings → System, on by default): outside a book the reader joins your saved Wi-Fi in the background and shows a Wi-Fi icon next to the battery on every screen for as long as it is connected. On Home, the Library, Browse Files, File Transfer and Settings the web page, the Calibre plugin and WebDAV then answer at http://library.local/, and screens that need Wi-Fi start straight away. It turns off in a book, in sleep, and after 10 minutes without a button press. File Transfer drops Join a Network and Calibre Wireless while it is on, shows OPDS Browser only once a server is saved, and no longer lists the Sync Server rows.
 
 **One look throughout**: titles in a book typeface, large figures with small units, dotted lines from a title to its figure, and a clean outline around whatever is selected, from Home to the Library, settings, popups and Reading Stats. Text always fits its tile, however long the title or large the number.
 
@@ -74,7 +74,7 @@ Left and Right turn pages, Up and Down move between tiles. Opening Home never wa
 
 ![The web portal's Home Screen tab: page tabs, the layouts drawn to choose from, a list per slot, and the reader's own preview of the page](docs/images/bookorbit-home/portal.png)
 
-The web portal's **Home Screen** tab (http://library.local/ whenever the Wi-Fi icon shows next to the battery) does the same from a computer or phone. The reader draws a preview of the page, with its own data, as you go.
+The web portal's **Home Screen** tab (http://library.local/ while Home shows the Wi-Fi icon next to the battery) does the same from a computer or phone. The reader draws a preview of the page, with its own data, as you go.
 
 The [BookOrbit Home guide](docs/bookorbit-home.md) walks through every step, the layouts and the widgets.
 

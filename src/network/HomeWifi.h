@@ -39,8 +39,11 @@ void beforeOpeningBook(GfxRenderer& renderer, const std::string& path);
 // takes the connection over, so the caller leaves the radio on.
 bool keepManualConnection();
 
-// Joined and serving the web page: the status bar shows the Wi-Fi icon.
+// Wi-Fi at Home itself is joined and serving the web page.
 bool isConnected();
+// Joined to a network at all, by Wi-Fi at Home or by a screen that runs its own: the status
+// bar shows the Wi-Fi icon.
+bool showsIcon();
 // An upload is arriving: keep the device awake and the main loop at full speed.
 bool keepsDeviceAwake();
 
