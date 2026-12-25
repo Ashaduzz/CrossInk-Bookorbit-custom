@@ -26,6 +26,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "network/SavedWifiConnect.h"
 #include "network/WifiUtils.h"
 
 namespace fui = freeink::ui;
@@ -143,17 +144,6 @@ const char* wifiStatusName(const wl_status_t status) {
     default:
       return "UNKNOWN";
   }
-}
-
-bool wifiStatusIsConnectionFailure(const wl_status_t status) {
-  if (status == WL_CONNECT_FAILED || status == WL_NO_SSID_AVAIL) {
-    return true;
-  }
-#ifndef SIMULATOR
-  return status == WL_CONNECTION_LOST;
-#else
-  return false;
-#endif
 }
 
 }  // namespace
@@ -834,7 +824,12 @@ void WifiSelectionActivity::checkConnectionStatus() {
     return;
   }
 
-  if (wifiStatusIsConnectionFailure(status)) {
+  // The driver tries again by itself after a scan that missed the network or a lost beacon.
+  // For a network picked by hand, seen a moment ago, it gets the time to; the automatic join
+  // moves on to its own scan instead.
+  const bool settled =
+      autoConnecting || status == WL_CONNECT_FAILED || now - connectionStartTime >= DRIVER_RETRY_WINDOW_MS;
+  if (settled && SavedWifiConnect::isJoinFailure(status)) {
     connectionError = tr(STR_ERROR_GENERAL_FAILURE);
     if (status == WL_NO_SSID_AVAIL) {
       connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
@@ -858,8 +853,8 @@ void WifiSelectionActivity::checkConnectionStatus() {
   }
 
   // Check for timeout
-  const unsigned long timeoutMs = autoConnecting ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
-  if (millis() - connectionStartTime > timeoutMs) {
+  const unsigned long elapsed = millis() - connectionStartTime;
+  if (autoConnecting ? SavedWifiConnect::joinTimedOut(status, elapsed) : elapsed > CONNECTION_TIMEOUT_MS) {
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_CONNECTION_TIMEOUT);
     LOG_INF("WIFI", "Connection timed out: ssid=%s elapsed=%lums lastStatus=%d/%s", selectedSSID.c_str(),

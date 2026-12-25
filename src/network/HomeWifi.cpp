@@ -20,8 +20,7 @@
 #include "activities/reader/bookorbit/BookOrbitRecentBooksSync.h"
 
 namespace {
-// SavedWifiConnect's figures for one join and one scan.
-constexpr unsigned long JOIN_TIMEOUT_MS = 7000;
+// SavedWifiConnect's figure for one scan.
 constexpr unsigned long SCAN_TIMEOUT_MS = 10000;
 // A connection the driver has not recovered by itself in this long is dropped and rejoined.
 constexpr unsigned long LOST_TIMEOUT_MS = 10000;
@@ -44,7 +43,8 @@ State state = State::Off;
 std::vector<std::string> candidates;
 size_t next = 0;
 bool scanned = false;
-unsigned long deadline = 0;
+unsigned long stepStartedAt = 0;  // the current join or scan
+unsigned long failedAt = 0;
 unsigned long retryAt = 0;
 unsigned long backoffMs = FIRST_BACKOFF_MS;
 unsigned long lastInputAt = 0;
@@ -88,8 +88,10 @@ void radioOff() {
 
 void fail(const char* why) {
   LOG_INF("HOMEWIFI", "%s; retrying in %lus", why, backoffMs / 1000UL);
+  SavedWifiConnect::saveProblem(why);
   radioOff();
-  retryAt = millis() + backoffMs;
+  failedAt = millis();
+  retryAt = failedAt + backoffMs;
   backoffMs = std::min(backoffMs * 2, MAX_BACKOFF_MS);
   setState(State::Backoff);
 }
@@ -103,13 +105,15 @@ void connected() {
   trustedtime::startSync();
 }
 
-// The next candidate, then the scan once the first ones are used up.
+void tryAfterScan(int found);
+
+// The next candidate, then the scan once the last network joined did not answer.
 void tryNext() {
   while (next < candidates.size()) {
     const auto credential = WIFI_STORE.findCredential(candidates[next++]);
     if (!credential) continue;
     SavedWifiConnect::beginJoin(*credential);
-    deadline = millis() + JOIN_TIMEOUT_MS;
+    stepStartedAt = millis();
     setState(State::Joining);
     return;
   }
@@ -118,12 +122,11 @@ void tryNext() {
     return;
   }
   scanned = true;
-  WiFi.disconnect();
-  if (WiFi.scanNetworks(true) != WIFI_SCAN_RUNNING) {
-    fail("Background scan did not start");
+  if (!SavedWifiConnect::startScan()) {
+    tryAfterScan(WIFI_SCAN_FAILED);
     return;
   }
-  deadline = millis() + SCAN_TIMEOUT_MS;
+  stepStartedAt = millis();
   setState(State::Scanning);
 }
 
@@ -143,12 +146,7 @@ void startRound() {
   next = 0;
   scanned = false;
   const std::string last = WIFI_STORE.getLastConnectedSsid();
-  if (!last.empty()) {
-    // The usual network gets one retry before the scan: the first join after the
-    // radio starts sometimes times out on the device.
-    candidates.push_back(last);
-    candidates.push_back(last);
-  }
+  if (!last.empty()) candidates.push_back(last);
   tryNext();
 }
 
@@ -160,32 +158,33 @@ void advanceJoin() {
     connected();
     return;
   }
-  if (SavedWifiConnect::isJoinFailure(status) || static_cast<long>(millis() - deadline) >= 0) {
+  if (SavedWifiConnect::isJoinFailure(status) || SavedWifiConnect::joinTimedOut(status, millis() - stepStartedAt)) {
     LOG_INF("HOMEWIFI", "Could not join %s (status=%d)", candidates[next - 1].c_str(), static_cast<int>(status));
-    WiFi.disconnect();
     // A failed fast join gets one plain retry before the next candidate.
     if (SavedWifiConnect::noteJoinResult(false)) --next;
+    WiFi.disconnect();
     tryNext();
   }
+}
+
+// The saved networks the scan saw, the last one joined included. A scan that failed still
+// leaves that one to try.
+void tryAfterScan(const int found) {
+  SavedWifiConnect::networksToTry(found, candidates);
+  next = 0;
+  tryNext();
 }
 
 void advanceScan() {
   const int found = WiFi.scanComplete();
   if (found == WIFI_SCAN_RUNNING) {
-    if (static_cast<long>(millis() - deadline) >= 0) {
-      WiFi.scanDelete();
-      fail("Background scan timed out");
+    if (millis() - stepStartedAt >= SCAN_TIMEOUT_MS) {
+      LOG_INF("HOMEWIFI", "Background scan timed out");
+      tryAfterScan(WIFI_SCAN_FAILED);
     }
     return;
   }
-  if (found < 0) {
-    fail("Background scan failed");
-    return;
-  }
-  const std::string last = WIFI_STORE.getLastConnectedSsid();
-  SavedWifiConnect::savedNetworksFromScan(found, last, candidates);
-  next = 0;
-  tryNext();
+  tryAfterScan(found);
 }
 
 void watchConnection() {
@@ -200,8 +199,12 @@ void watchConnection() {
     activityManager.requestUpdate();
     LOG_INF("HOMEWIFI", "Connection lost; waiting for the driver to reconnect");
   } else if (millis() - lostSince >= LOST_TIMEOUT_MS) {
-    backoffMs = FIRST_BACKOFF_MS;
-    fail("Connection did not come back");
+    // The driver only calls the access point it was on. Another one of the same network may
+    // answer here (a mesh, or a router that restarted): a new round looks for it at once.
+    LOG_INF("HOMEWIFI", "Connection did not come back; joining again");
+    lostSince = 0;
+    radioOff();
+    setState(State::Off);
   }
 }
 
@@ -268,6 +271,10 @@ void HomeWifi::tick() {
 void HomeWifi::onUserInput() {
   lastInputAt = millis();
   if (state == State::IdleOff) setState(State::Off);
+  // Somebody is here and may be waiting for Wi-Fi: no more than the shortest wait for them.
+  if (state == State::Backoff && static_cast<long>(retryAt - failedAt) > static_cast<long>(FIRST_BACKOFF_MS)) {
+    retryAt = failedAt + FIRST_BACKOFF_MS;
+  }
 }
 
 void HomeWifi::onActivityEntering(const Activity& activity) {

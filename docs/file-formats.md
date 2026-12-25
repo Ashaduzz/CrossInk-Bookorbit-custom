@@ -1488,6 +1488,14 @@ Binary layout (the device's byte order):
 - `[37-42]` BSSID (6 bytes)
 - `[43]` channel (`uint8_t`)
 
+## `wifi_last_problem.txt`
+
+`/.crosspoint/wifi_last_problem.txt` holds the last time no saved network joined, in Wi-Fi at
+Home or in a sleep sync: a line with the UTC time and what gave up, then one line per attempt
+with the network, fast or full join, `WiFi.status()`, the driver's disconnect reason
+(`wifi_err_reason_t`) and how long it took. Each failed round replaces it. A successful join
+leaves it, so it can still be read afterwards. It holds no password.
+
 ## Home cover thumbs (`epub_<hash>/thumb_<W>x<H>_fit_v2.bmp`)
 
 The BookOrbit Home draws each book's cover from a thumb sized for its slot, kept in the

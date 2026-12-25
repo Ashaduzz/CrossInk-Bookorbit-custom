@@ -9,9 +9,10 @@ class GfxRenderer;
 //
 // On Home and the other screens that opt in (Activity::allowsHomeWifi), the radio joins
 // a saved network in the background, the way SavedWifiConnect::connect() does but one
-// step per main-loop pass, so nothing waits on it: the last network joined (with one
-// retry), then the other saved networks a scan finds, strongest first. A failed round
-// retries after 30 s, doubling up to 10 min. While connected the web page answers
+// step per main-loop pass, so nothing waits on it: the last network joined, then the saved
+// networks a scan finds, strongest first, that last one included. A failed round retries
+// after 30 s, doubling up to 10 min; a button press brings that back to 30 s. While
+// connected the web page answers
 // (HomeWebServer) and screens that need Wi-Fi reuse the connection.
 //
 // The radio goes off when a book opens, when the device sleeps, and after 10 minutes on
