@@ -398,8 +398,8 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     renderer.drawText(fontId, x + (alignRight ? allowedWidth - width : 0), textY, value, foregroundBlack);
   };
 
-  // Wi-Fi at Home's icon rides just left of the battery on the screens outside a book.
-  const bool wifiIcon = content.outsideReader && HomeWifi::isConnected();
+  // The Wi-Fi icon rides just left of the battery on every screen but a book's page.
+  const bool wifiIcon = content.outsideReader && HomeWifi::showsIcon();
   constexpr int wifiSlotWidth = WIFI_ICON_WIDTH + WIFI_ICON_GAP;
   const auto measureItem = [&](const ReaderStatusBarItem item, const int maxWidth) {
     const int width = measurePlainItem(item, maxWidth);

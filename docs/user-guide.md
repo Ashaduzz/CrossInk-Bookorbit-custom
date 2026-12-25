@@ -157,8 +157,8 @@ order.
 
 The File Transfer screen allows you to upload and manage files on the device.
 With **Wi-Fi at Home** on (Settings > System, the default), the web page already
-answers at **http://library.local/** whenever the Wi-Fi icon shows next to the
-battery, so File Transfer offers **Create Hotspot** and the nearby and USB
+answers at **http://library.local/** while this screen shows the Wi-Fi icon next to
+the battery, so File Transfer offers **Create Hotspot** and the nearby and USB
 options. With it off, choose **Join a Network**, **Calibre Wireless**, or
 **Create Hotspot** to start the web server for the selected mode. **OPDS
 Browser** appears once an OPDS server is saved in Settings > System > OPDS Servers.
@@ -322,7 +322,7 @@ For the full reference, see [Controls](./controls.md).
 - **Reading Stats**: Turn device-wide stats tracking on or off with **Track Reading Stats**. When tracking is on, you also get **Idle Time Threshold** and **All-time Stats** (**Automatic Backups**, **Backup Now**, and **Reset All-time Stats**). Turning tracking off pauses new per-book and all-time stats but keeps the history and Time Left pace estimates already saved on the device. Stats entries and recorded-stat displays in menus and themes are hidden while tracking is off; the Dashboard can still show a saved Time Left estimate. Turn tracking back on to see the saved history and resume recording. Time and pages from the off period are not added later. See [Reader Features](./reader-features.md#turn-tracking-on-or-off) for per-book controls.
 
 - **WiFi Networks**: Save the Wi-Fi networks the device uses for file transfers and firmware updates.
-- **Wi-Fi at Home**: On by default. Outside a book (Home, Library, Browse Files, File Transfer and Settings) the reader joins a saved network in the background, shows a Wi-Fi icon next to the battery, and serves the web page at http://library.local/. Wi-Fi turns off when you open a book, when the reader sleeps, and after 10 minutes without a button press; any press brings it back. A network joined by hand in WiFi Networks stays connected while this is on. With a BookOrbit account, opening a book while connected first pulls its position from BookOrbit, and the book opens there when that save is the newer one.
+- **Wi-Fi at Home**: On by default. Outside a book (Home, Library, Browse Files, File Transfer and Settings) the reader joins a saved network in the background, and serves the web page at http://library.local/. The Wi-Fi icon next to the battery shows on every screen while the reader is connected, also on those that use Wi-Fi themselves, such as the BookOrbit catalog, where the web page pauses. Wi-Fi turns off when you open a book, when the reader sleeps, and after 10 minutes without a button press; any press brings it back. A network joined by hand in WiFi Networks stays connected while this is on. With a BookOrbit account, opening a book while connected first pulls its position from BookOrbit, and the book opens there when that save is the newer one.
 
 - **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries) below.
 

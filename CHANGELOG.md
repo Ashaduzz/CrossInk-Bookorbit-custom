@@ -51,6 +51,7 @@ Little Library build for the Xteink X4 Classic. Based on CrossInk-Bookorbit v2.0
 
 ### Changed
 
+- **The Wi-Fi icon shows on every screen while the reader is connected**, not only on Home, the Library, Browse Files, File Transfer and Settings: the BookOrbit catalog, sync screens, menus and the screens inside Settings have it too, also when one of them joined the network itself. It goes as soon as the connection does. A book's page has none, because Wi-Fi turns off when you open a book.
 - **Folders, books and lists open with far fewer trips to the SD card.** The reader now reads the card a few blocks at a time and keeps the last megabyte in memory, so walking through folders, opening small files and looking things up mostly comes from memory. Anything written still goes to the card at once.
 - **Home opens sooner.** It reads only what the page on screen shows, and gets the other pages ready once that page is up. Before, it read the data of every page first.
 - **The Library keeps its list in memory** while you scroll, sort, search and filter, instead of reading each row from the card. Scanning the card and the widgets about your books use it too.
