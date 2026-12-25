@@ -15,7 +15,7 @@
 namespace {
 using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 
@@ -36,52 +36,66 @@ class CardWidget final : public BookOrbitHomeWidget {
                 BookOrbitHomeStops& stops) const override;
 };
 
-// The Library's books and the ones the catalog downloaded, over a bar of how full the
-// card is: its used and total space beside the bar, or under it in a tall tile.
+// The Library's books and the ones the catalog downloaded, with a bar of how full the card
+// is over its used and total space.
 void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
-  char books[12] = "-";
-  if (model.cardBookCount >= 0) snprintf(books, sizeof(books), "%ld", static_cast<long>(model.cardBookCount));
+  char count[24] = "";
+  if (model.cardBookCount >= 0) snprintf(count, sizeof(count), "%ld", static_cast<long>(model.cardBookCount));
   const Size size = at.size();
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_card_24, books, nullptr, tr(STR_HOME_ON_CARD));
-  tiles.drawTileHeader(tile, tr(STR_HOME_ON_CARD), &icon_home_card_24);
-  char server[12];
-  snprintf(server, sizeof(server), "%ld", static_cast<long>(model.serverBookCount));
-  const char* values[] = {books, server};
-  const char* labels[] = {tr(STR_HOME_BOOKS), tr(STR_BOOKORBIT)};
-  const bool tall = at.rows >= 2;
-  const int valueY = tile.y + (tall ? 44 : 30);
-  // Without an account nothing came from the catalog.
-  tiles.drawMetricColumns(tile, valueY, valueY, valueY + 44, values, labels, model.hasAccount ? 2 : 1);
-  if (model.cardTotalBytes == 0) return;
+  if (size == Size::S1x1) {
+    return tiles.drawCell(tile, &icon_home_card_24, count[0] != '\0' ? count : nullptr, tr(STR_HOME_ON_CARD));
+  }
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_ON_CARD), &icon_home_card_24);
+  if (count[0] == '\0') return tiles.drawNote(body, tr(STR_HOME_OPEN_LIBRARY));
+  char books[32];
+  snprintf(books, sizeof(books), "%s %s", count, tr(STR_HOME_BOOKS));
 
-  char used[8];
-  char total[8];
-  formatGigabytes(model.cardUsedBytes, used, sizeof(used));
-  formatGigabytes(model.cardTotalBytes, total, sizeof(total));
-  char space[24];
-  snprintf(space, sizeof(space), tr(STR_HOME_STORAGE_FORMAT), used, total);
-  const float fraction =
-      static_cast<float>(static_cast<double>(model.cardUsedBytes) / static_cast<double>(model.cardTotalBytes));
-  const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, space);
-  if (tall) {
-    constexpr int kBarHeight = 14;
-    tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 10 - kBarHeight, tile.width - 2 * kPad, kBarHeight,
-                          fraction);
-    tiles.drawTileFooter(tile, space);
-    char percent[8];
-    snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(fraction * 100.0f + 0.5f));
-    tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + tile.height - 26, percent);
-    return;
+  const bool hasSpace = model.cardTotalBytes > 0;
+  char space[24] = "";
+  float fraction = 0.0f;
+  if (hasSpace) {
+    char used[8];
+    char total[8];
+    formatGigabytes(model.cardUsedBytes, used, sizeof(used));
+    formatGigabytes(model.cardTotalBytes, total, sizeof(total));
+    snprintf(space, sizeof(space), tr(STR_HOME_STORAGE_FORMAT), used, total);
+    fraction = static_cast<float>(static_cast<double>(model.cardUsedBytes) / static_cast<double>(model.cardTotalBytes));
   }
   constexpr int kBarHeight = 10;
-  const int barY = tile.y + tile.height - kPad - kBarHeight;
-  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - 2 * kPad - textWidth - 8, kBarHeight, fraction);
-  renderer.drawText(SMALL_FONT_ID, tile.x + tile.width - kPad - textWidth,
-                    barY + (kBarHeight - renderer.getLineHeight(SMALL_FONT_ID)) / 2, space);
+  constexpr int kCaptionRoom = 21 + 8;
+  if (at.rows < 2) {
+    const int end = tiles.drawFigure(body, books, hasSpace ? space : nullptr, FigureSize::Large);
+    if (!hasSpace) return;
+    const int barX = size == Size::S4x1 ? body.x + body.width / 2 : end + 14;
+    const int barWidth = body.x + body.width - barX;
+    constexpr int kMinBar = 30;
+    if (barWidth >= kMinBar) {
+      tiles.drawProgressBar(barX, body.y + body.height - kCaptionRoom - kBarHeight - 4, barWidth, kBarHeight, fraction);
+    }
+    return;
+  }
+  const int barY = body.y + body.height - kCaptionRoom - kBarHeight;
+  // Without an account nothing came from the catalog.
+  constexpr int kRowHeight = 30;
+  const int listTop = barY - 8 - (model.hasAccount ? kRowHeight : 0);
+  tiles.drawFigure(Rect{body.x, body.y, body.width, listTop - 6 - body.y}, books, nullptr, FigureSize::Giant);
+  if (model.hasAccount) {
+    char server[12];
+    snprintf(server, sizeof(server), "%ld", static_cast<long>(model.serverBookCount));
+    const char* name = tr(STR_BOOKORBIT);
+    const char* value = server;
+    tiles.drawLedger(Rect{body.x, listTop, body.width, kRowHeight}, &name, &value, 1);
+  }
+  if (!hasSpace) return;
+  tiles.drawProgressBar(body.x, barY, body.width, kBarHeight, fraction);
+  char percent[8];
+  snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(fraction * 100.0f + 0.5f));
+  constexpr int kPercentWidth = 44;
+  tiles.drawCaption(Rect{body.x, body.y, body.width - kPercentWidth, body.height}, space);
+  tiles.drawRightAligned(SMALL_FONT_ID, body.x + body.width, body.y + body.height - 21, percent);
 }
 
 void CardWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

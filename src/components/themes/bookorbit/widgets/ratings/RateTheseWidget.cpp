@@ -31,12 +31,11 @@ void RateTheseWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   const Rect& tile = at.rect;
   char count[8];
   snprintf(count, sizeof(count), "%u", static_cast<unsigned>(ratings.toRateTotal));
-  if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_star_24, count, nullptr, tr(STR_HOME_TO_RATE));
-  tiles.drawTileHeader(tile, tr(STR_HOME_RATE_THESE), &icon_home_star_24);
+  if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_star_24, count, tr(STR_HOME_TO_RATE));
   if (ratings.toRateCount == 0) {
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_ALL_RATED), tile.width - 2 * kPad);
+    return tiles.drawNote(tiles.drawTile(tile, tr(STR_HOME_RATE_THESE), &icon_home_star_24), tr(STR_HOME_ALL_RATED));
   }
-  tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 7, count, true);
+  tiles.drawTileWith(tile, tr(STR_HOME_RATE_THESE), count);
   BookOrbitHomeRatingRows::drawRows(context, at, ratings.toRate, ratings.toRateCount);
 }
 

@@ -42,15 +42,13 @@ void MostReadWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
   if (at.size() == Size::S1x1) {
     const auto& books = RECENT_BOOKS.getBooks();
     if (recent.mostReadCount == 0 || recent.mostRead[0] >= books.size()) {
-      return tiles.drawCell(tile, &icon_home_clock_24, "-", nullptr, tr(STR_HOME_MOST_READ));
+      return tiles.drawCell(tile, &icon_home_clock_24, nullptr, tr(STR_HOME_MOST_READ));
     }
-    return tiles.drawCell(tile, &icon_home_clock_24, figures[0], nullptr,
+    return tiles.drawCell(tile, &icon_home_clock_24, figures[0],
                           BookOrbitHomeText::bookTitle(books[recent.mostRead[0]]));
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_MOST_READ), &icon_home_clock_24);
-  if (recent.mostReadCount == 0) {
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_NOTHING_YET), tile.width - 2 * kPad);
-  }
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_MOST_READ), &icon_home_clock_24);
+  if (recent.mostReadCount == 0) return tiles.drawNote(body, tr(STR_HOME_NOTHING_YET));
   BookOrbitHomeBookRows::drawRows(context, at, recent.mostRead, figures, recent.mostReadCount);
 }
 

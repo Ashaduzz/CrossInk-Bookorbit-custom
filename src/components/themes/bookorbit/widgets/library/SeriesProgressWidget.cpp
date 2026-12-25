@@ -21,7 +21,7 @@ using BookOrbitHomeLayout::kPad;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 
-constexpr int kSummaryHeight = 40;  // the count and its bar, between the header and the books
+constexpr int kSummaryHeight = 32;  // the count and its bar, between the name and the books
 constexpr int kBarHeight = 10;
 
 // The books' rows sit under the count and its bar.
@@ -55,19 +55,24 @@ int firstRow(const int count, const int current, const int rows) {
   return std::max(0, std::min(current - 1, count - rows));
 }
 
-// The count over a bar: the count as wide as it is, the bar in what is left.
-void drawSummary(const BookOrbitHomePageContext& context, const Rect& tile, const char* text, const float fraction) {
+// The count over its bar in a short tile, beside it over the books' rows.
+void drawSummary(const BookOrbitHomePageContext& context, const Rect& body, const bool stacked, const char* text,
+                 const float fraction) {
+  using FigureSize = BookType::FigureSize;
   const BookOrbitHomeTiles& tiles = context.tiles;
-  const int width = tile.width - 2 * kPad;
-  const int textY = tile.y + 36;
-  const int textWidth = context.renderer.getTextWidth(UI_10_FONT_ID, text, EpdFontFamily::BOLD);
-  constexpr int kGap = 10;
+  if (stacked) {
+    const int barY = body.y + body.height - kBarHeight - 2;
+    tiles.drawFigure(Rect{body.x, body.y, body.width, barY - 10 - body.y}, text, nullptr, FigureSize::Medium);
+    tiles.drawProgressBar(body.x, barY, body.width, kBarHeight, fraction);
+    return;
+  }
+  constexpr int kFigureHeight = 24;
+  constexpr int kGap = 12;
   constexpr int kMinBar = 40;
-  const bool bar = textWidth + kGap + kMinBar <= width;
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, textY, text, width, true);
-  if (!bar) return;
-  const int barX = tile.x + kPad + textWidth + kGap;
-  tiles.drawProgressBar(barX, textY + 6, tile.x + tile.width - kPad - barX, kBarHeight, fraction);
+  const int barX =
+      tiles.drawFigure(Rect{body.x, body.y, body.width, kFigureHeight}, text, nullptr, FigureSize::Small) + kGap;
+  const int barWidth = body.x + body.width - barX;
+  if (barWidth >= kMinBar) tiles.drawProgressBar(barX, body.y + 8, barWidth, kBarHeight, fraction);
 }
 
 class SeriesProgressWidget final : public BookOrbitHomeWidget {
@@ -87,16 +92,15 @@ void SeriesProgressWidget::draw(const BookOrbitHomePageContext& context, const B
   // "Book 2 of 3": the book being read's place among the series' books on the card.
   const unsigned place = current >= 0 ? books.seriesFirst + static_cast<unsigned>(current) + 1 : 0;
   if (at.size() == Size::S1x1) {
-    char value[16] = "-";
-    if (known) {
-      snprintf(value, sizeof(value), "%u/%u", place > 0 ? place : static_cast<unsigned>(books.seriesRead), total);
-    }
-    return tiles.drawCell(tile, &icon_home_series_24, value, nullptr, known ? books.series.c_str() : tr(STR_HOME_READ));
+    char value[16];
+    snprintf(value, sizeof(value), "%u/%u", place > 0 ? place : static_cast<unsigned>(books.seriesRead), total);
+    return tiles.drawCell(tile, &icon_home_series_24, known ? value : nullptr,
+                          known ? books.series.c_str() : tr(STR_HOME_SERIES));
   }
-  tiles.drawTileHeader(tile, known ? books.series.c_str() : tr(STR_HOME_SERIES_PROGRESS), &icon_home_series_24);
+  const Rect body =
+      tiles.drawTile(tile, known ? books.series.c_str() : tr(STR_HOME_SERIES_PROGRESS), &icon_home_series_24);
   if (!known) {
-    const char* why = !books.indexed ? tr(STR_HOME_OPEN_LIBRARY) : tr(STR_HOME_NO_SERIES_READING);
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, why, tile.width - 2 * kPad);
+    return tiles.drawNote(body, books.indexed ? tr(STR_HOME_NO_SERIES_READING) : tr(STR_HOME_OPEN_LIBRARY));
   }
   char summary[32];
   if (place > 0) {
@@ -104,13 +108,12 @@ void SeriesProgressWidget::draw(const BookOrbitHomePageContext& context, const B
   } else {
     snprintf(summary, sizeof(summary), tr(STR_HOME_OF_READ_FORMAT), static_cast<unsigned>(books.seriesRead), total);
   }
-  drawSummary(context, tile, summary, static_cast<float>(books.seriesRead) / static_cast<float>(total));
+  drawSummary(context, body, at.rows < 2, summary, static_cast<float>(books.seriesRead) / static_cast<float>(total));
   if (at.rows < 2) return;
   const BookOrbitHomeTile area = booksArea(at);
   const int start = firstRow(books.seriesCount, current, BookOrbitHomeBookRows::rowsIn(area));
   const char* titles[CardBooks::kSeries] = {};
   const char* figures[CardBooks::kSeries] = {};
-  bool bold[CardBooks::kSeries] = {};
   for (int i = start; i < books.seriesCount; i++) {
     const CardBooks::Book& book = books.seriesBooks[i];
     titles[i - start] = book.title.c_str();
@@ -118,9 +121,8 @@ void SeriesProgressWidget::draw(const BookOrbitHomePageContext& context, const B
                          : book.state == CardBooks::State::Finished ? tr(STR_HOME_READ)
                          : book.state == CardBooks::State::Started  ? tr(STR_HOME_STARTED)
                                                                     : nullptr;
-    bold[i - start] = book.current;
   }
-  BookOrbitHomeBookRows::drawTitleRows(context, area, titles, figures, books.seriesCount - start, bold);
+  BookOrbitHomeBookRows::drawTitleRows(context, area, titles, figures, books.seriesCount - start);
 }
 
 void SeriesProgressWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

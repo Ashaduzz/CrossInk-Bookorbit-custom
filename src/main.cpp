@@ -265,6 +265,17 @@ EpdFont ui12RegularFont(&inter_12_regular);
 EpdFont ui12BoldFont(&inter_12_bold);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
+// Bitter for titles and figures (components/BookType.h). Only the 12 point size has a regular.
+EpdFont book10BoldFont(&book_10_bold);
+EpdFont book12RegularFont(&book_12_regular);
+EpdFont book12BoldFont(&book_12_bold);
+EpdFont book14BoldFont(&book_14_bold);
+EpdFont number12Font(&number_12);
+EpdFont number16Font(&number_16);
+EpdFont number20Font(&number_20);
+EpdFont number26Font(&number_26);
+EpdFont number34Font(&number_34);
+
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
     case ESP_RST_POWERON:
@@ -1477,6 +1488,14 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(BOOK_10_FONT_ID, EpdFontFamily(&book10BoldFont));
+  renderer.insertFont(BOOK_12_FONT_ID, EpdFontFamily(&book12RegularFont, &book12BoldFont));
+  renderer.insertFont(BOOK_14_FONT_ID, EpdFontFamily(&book14BoldFont));
+  renderer.insertFont(NUMBER_12_FONT_ID, EpdFontFamily(&number12Font));
+  renderer.insertFont(NUMBER_16_FONT_ID, EpdFontFamily(&number16Font));
+  renderer.insertFont(NUMBER_20_FONT_ID, EpdFontFamily(&number20Font));
+  renderer.insertFont(NUMBER_26_FONT_ID, EpdFontFamily(&number26Font));
+  renderer.insertFont(NUMBER_34_FONT_ID, EpdFontFamily(&number34Font));
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.
   sdFontSystem.begin(renderer, loadReaderResources);

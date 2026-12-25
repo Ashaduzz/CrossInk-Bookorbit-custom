@@ -15,7 +15,7 @@
 
 namespace {
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeText::formatCount;
 
 // The goal's progress, and where in its year today falls. False outside the goal's year,
@@ -38,7 +38,7 @@ bool goalYearFraction(const BookOrbitHomeModel& model, float& fraction, uint32_t
 // to tell apart, for the caller to draw a bar instead.
 bool drawGoalBoxes(const BookOrbitHomePageContext& context, const Rect& area, const int goal, const int completed) {
   constexpr int kMinPitch = 10;
-  constexpr int kMaxPitch = 28;
+  constexpr int kMaxPitch = 36;
   int pitch = 0;
   int columns = 1;
   for (int count = 1; count <= goal; count++) {
@@ -88,10 +88,11 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   if (!snapshot || snapshot->goalBooks <= 0) {
     char value[12];
     formatCount(model.data.stats ? model.data.stats->completedBooks : 0, value, sizeof(value));
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_trophy_24, value, nullptr, tr(STR_HOME_FINISHED));
-    tiles.drawTileHeader(tile, tr(STR_HOME_FINISHED), &icon_home_trophy_24);
-    tiles.drawBigValue(tile, value, tr(STR_HOME_BOOKS));
-    tiles.drawTileFooter(tile, tr(STR_HOME_ON_THIS_DEVICE));
+    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_trophy_24, value, tr(STR_HOME_FINISHED));
+    char books[32];
+    snprintf(books, sizeof(books), "%s %s", value, tr(STR_HOME_BOOKS));
+    tiles.drawFigure(tiles.drawTile(tile, tr(STR_HOME_FINISHED), &icon_home_trophy_24), books,
+                     tr(STR_HOME_ON_THIS_DEVICE), at.rows >= 2 ? FigureSize::Giant : FigureSize::Large);
     return;
   }
 
@@ -99,47 +100,33 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const int goal = snapshot->goalBooks;
   char title[32];
   snprintf(title, sizeof(title), tr(STR_HOME_GOAL_FORMAT), static_cast<unsigned>(snapshot->goalYear));
-  if (size == Size::S1x1) {
-    char value[24];
-    snprintf(value, sizeof(value), "%ld/%d", static_cast<long>(completed), goal);
-    return tiles.drawCell(tile, &icon_home_trophy_24, value, nullptr, title);
-  }
-  tiles.drawTileHeader(tile, title, &icon_home_trophy_24);
-  char value[12];
-  snprintf(value, sizeof(value), "%ld", static_cast<long>(completed));
-  char unit[32];
-  snprintf(unit, sizeof(unit), tr(STR_HOME_OF_BOOKS_FORMAT), static_cast<unsigned>(goal));
-  tiles.drawBigValue(tile, value, unit);
+  char value[24];
+  snprintf(value, sizeof(value), "%ld/%d", static_cast<long>(completed), goal);
+  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_trophy_24, value, title);
+
+  const Rect body = tiles.drawTile(tile, title, &icon_home_trophy_24);
   float yearFraction = 0.0f;
   uint32_t paceBooks = 0;
+  char pace[32] = "";
   if (goalYearFraction(model, yearFraction, paceBooks)) {
-    char pace[32];
     snprintf(pace, sizeof(pace), tr(STR_HOME_ON_PACE_FORMAT), static_cast<unsigned>(paceBooks));
-    tiles.drawTileFooter(tile, pace);
   }
-
+  const char* caption = pace[0] != '\0' ? pace : tr(STR_HOME_BOOKS);
   const float progress = static_cast<float>(completed) / static_cast<float>(goal);
-  const int innerWidth = tile.width - 2 * kPad;
-  switch (size) {
-    case Size::S1x1:
-    case Size::S2x1:
-      return;
-    case Size::S4x1:
-      drawGoalBar(context, tile.x + tile.width / 2, tile.y + 46, tile.width / 2 - kPad, progress, yearFraction);
-      return;
-    case Size::S2x2: {
-      const Rect boxes{tile.x + kPad, tile.y + 74, innerWidth, tile.height - 74 - 34};
-      if (!drawGoalBoxes(context, boxes, goal, completed)) {
-        drawGoalBar(context, boxes.x, boxes.y + boxes.height / 2, boxes.width, progress, yearFraction);
-      }
-      return;
-    }
-    case Size::S4x2: {
-      const Rect boxes{tile.x + kPad, tile.y + 74, innerWidth, tile.height - 74 - 60};
-      drawGoalBoxes(context, boxes, goal, completed);
-      drawGoalBar(context, tile.x + kPad, tile.y + tile.height - 50, innerWidth, progress, yearFraction);
-      return;
-    }
+  if (at.rows < 2) {
+    const int figureWidth = size == Size::S4x1 ? body.width / 2 - 16 : body.width;
+    tiles.drawFigure(Rect{body.x, body.y, figureWidth, body.height}, value, caption, FigureSize::Large);
+    if (size != Size::S4x1) return;
+    const int barX = body.x + body.width / 2;
+    drawGoalBar(context, barX, body.y + body.height / 2 - 5, body.width / 2, progress, yearFraction);
+    return;
+  }
+  // The figure and the pace over a box a book, or a bar when the boxes would be specks.
+  constexpr int kFigureHeight = 66;
+  tiles.drawFigure(Rect{body.x, body.y, body.width, kFigureHeight}, value, caption, FigureSize::Huge);
+  const Rect boxes{body.x, body.y + kFigureHeight + 12, body.width, body.height - kFigureHeight - 12};
+  if (!drawGoalBoxes(context, boxes, goal, completed)) {
+    drawGoalBar(context, boxes.x, boxes.y + boxes.height / 2, boxes.width, progress, yearFraction);
   }
 }
 

@@ -34,37 +34,39 @@ class HighlightWidget final : public BookOrbitHomeWidget {
 
 void HighlightWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
-  tiles.drawTileFrame(tile);
-  if (!hasHighlight(context.model)) return;
-  const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
-  const Size size = at.size();
-  drawLucideIcon(renderer, icon_home_quote_24, tile.x + kPad - 2, tile.y + 6);
-  const int textWidth = tile.width - 2 * kPad;
-  if (size == Size::S1x1) {
-    const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-    int y = tile.y + 32;
-    const int lines = (tile.y + tile.height - 6 - y) / lineHeight;
-    for (const auto& line : renderer.wrappedText(SMALL_FONT_ID, snapshot.highlightText, textWidth, lines)) {
-      renderer.drawText(SMALL_FONT_ID, tile.x + kPad, y, line.c_str());
-      y += lineHeight;
-    }
+  const bool shown = hasHighlight(context.model);
+  if (at.size() == Size::S1x1) {
+    tiles.drawCell(tile, &icon_home_quote_24, nullptr, shown ? nullptr : tr(STR_HOME_HIGHLIGHT));
+    if (!shown) return;
+    tiles.drawWrapped(SMALL_FONT_ID, Rect{tile.x + kPad, tile.y + 36, tile.width - 2 * kPad, tile.height - 40},
+                      context.model.snapshot->highlightText, 3);
     return;
   }
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad + kIconSize + 4, tile.y + 6, tr(STR_HOME_HIGHLIGHT),
-                   textWidth - kIconSize - 4, true);
-  // A two-cell tile keeps its room for the text; the others name the book under it.
-  const bool hasBook = snapshot.highlightBook[0] != '\0' && size != Size::S2x1;
-  // Tight enough for two lines and the book in a one-row tile.
-  constexpr int kTextTop = 30;
-  const int lines = (tile.height - kTextTop - (hasBook ? 24 : 6)) / renderer.getLineHeight(UI_10_FONT_ID);
-  int y = tile.y + kTextTop;
-  for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, snapshot.highlightText, textWidth, lines)) {
-    renderer.drawText(UI_10_FONT_ID, tile.x + kPad, y, line.c_str());
-    y += renderer.getLineHeight(UI_10_FONT_ID);
+  if (!shown) {
+    return tiles.drawNote(tiles.drawTile(tile, tr(STR_HOME_HIGHLIGHT), &icon_home_quote_24), tr(STR_HOME_NOTHING_YET));
   }
-  if (hasBook) tiles.drawTileFooter(tile, snapshot.highlightBook);
+  const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
+  const char* quote = snapshot.highlightText;
+  const bool hasBook = snapshot.highlightBook[0] != '\0';
+  if (at.rows < 2) {
+    // The quote mark says what it is, which leaves the name's line to the book.
+    const Rect body =
+        tiles.drawTile(tile, hasBook ? snapshot.highlightBook : tr(STR_HOME_HIGHLIGHT), &icon_home_quote_24);
+    const int font = at.columns >= 4 ? BookType::titleFont(renderer, BOOK_12_FONT_ID, quote) : SMALL_FONT_ID;
+    tiles.drawWrapped(font, Rect{body.x, body.y, body.width, body.height + 4}, quote, 3);
+    return;
+  }
+  // The quote in the book face, halfway between the name and the book it is from.
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_HIGHLIGHT), &icon_home_quote_24);
+  if (hasBook) tiles.drawCaption(body, snapshot.highlightBook);
+  const int font = BookType::titleFont(renderer, BOOK_12_FONT_ID, quote);
+  const int lineHeight = renderer.getLineHeight(font);
+  const int height = body.height - (hasBook ? 26 : 0);
+  const int lines = static_cast<int>(renderer.wrappedText(font, quote, body.width, height / lineHeight).size());
+  const int spare = std::max(0, height - lines * lineHeight) / 2;
+  tiles.drawWrapped(font, Rect{body.x, body.y + spare, body.width, height - spare}, quote, 6);
 }
 
 void HighlightWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

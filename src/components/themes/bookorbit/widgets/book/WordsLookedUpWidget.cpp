@@ -29,54 +29,51 @@ class WordsLookedUpWidget final : public BookOrbitHomeWidget {
 
 void WordsLookedUpWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel::WordsSummary& words = context.model.savedWords;
   const Size size = at.size();
   if (size == Size::S1x1) {
     // A word is wider than a number: the newest one, fitted to the cell.
-    tiles.drawCell(tile, &icon_home_words_24, words.count > 0 ? nullptr : "-", nullptr, tr(STR_HOME_WORDS_LOOKED_UP));
+    tiles.drawCell(tile, &icon_home_words_24, nullptr, tr(STR_HOME_WORDS_LOOKED_UP));
     if (words.count > 0) {
-      tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, tile.y + BookOrbitHomeTiles::kCellValueTop + 8, words.words[0],
-                       tile.width - 2 * kPad, true);
+      const char* word = words.words[0];
+      const int width = tile.width - 2 * kPad;
+      const int font = BookType::titleFont(context.renderer, BOOK_10_FONT_ID, word);
+      const bool fits = context.renderer.getTextWidth(font, word, EpdFontFamily::BOLD) <= width;
+      tiles.drawFitted(fits ? font : SMALL_FONT_ID, tile.x + kPad, tile.y + 46, word, width, true);
     }
     return;
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_WORDS_LOOKED_UP), &icon_home_words_24);
-  if (words.count == 0) {
-    tiles.drawTileFooter(tile, tr(STR_HOME_NO_WORDS));
-    return;
-  }
-  const int width = tile.width - 2 * kPad;
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_WORDS_LOOKED_UP), &icon_home_words_24);
+  if (words.count == 0) return tiles.drawNote(body, tr(STR_HOME_NO_WORDS));
+  const bool defined = words.definition[0] != '\0';
   if (at.rows < 2) {
-    // A band: the newest word in bold, the start of its definition under it.
-    tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, tile.y + 37, words.words[0], width, true);
-    if (words.definition[0] != '\0') tiles.drawTileFooter(tile, words.definition);
+    // A band: the newest word, the start of its definition under it.
+    tiles.drawBookTitle(BOOK_14_FONT_ID, body, words.words[0], 1);
+    if (defined) tiles.drawCaption(body, words.definition);
     return;
   }
   // A tall tile: the newest word and the start of its definition, then the words before it,
   // one a line, in two columns when the tile is wide.
-  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID) + 4;
-  const int smallLine = renderer.getLineHeight(UI_10_FONT_ID);
-  const int bottom = tile.y + tile.height - kPad;
-  int y = tile.y + 40;
-  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y, words.words[0], width, true);
-  y += lineHeight;
-  if (words.definition[0] != '\0') {
-    // Leave a line for the older words when there are any.
-    const int room = (bottom - y - (words.count > 1 ? lineHeight : 0)) / smallLine;
-    for (const auto& line : renderer.wrappedText(UI_10_FONT_ID, words.definition, width, std::min(3, room))) {
-      renderer.drawText(UI_10_FONT_ID, tile.x + kPad, y, line.c_str());
-      y += smallLine;
-    }
-    y += 4;
-  }
+  constexpr int kWordHeight = 28;
   const int columns = at.columns >= 4 ? 2 : 1;
-  const int rows = std::max(0, (bottom - y) / lineHeight);
-  const int columnWidth = width / columns;
-  for (int i = 1; i < words.count && i - 1 < rows * columns; i++) {
-    const int x = tile.x + kPad + ((i - 1) / rows) * columnWidth;
-    tiles.drawFitted(UI_12_FONT_ID, x, y + ((i - 1) % rows) * lineHeight, words.words[i], columnWidth - kPad);
+  const int older = words.count - 1;
+  int y = tiles.drawBookTitle(BOOK_14_FONT_ID, body, words.words[0], 1) + 2;
+  if (defined) {
+    // Leave two lines for the older words when there are as many.
+    const int kept = std::min(2, (older + columns - 1) / columns) * kWordHeight + (older > 0 ? 8 : 0);
+    const int font =
+        columns > 1 ? BookType::titleFont(context.renderer, BOOK_12_FONT_ID, words.definition) : SMALL_FONT_ID;
+    y = tiles.drawWrapped(font, Rect{body.x, y, body.width, body.y + body.height - kept - y}, words.definition, 3);
+  }
+  const int bottom = body.y + body.height;
+  const int rows = std::max(0, std::min((older + columns - 1) / columns, (bottom - y - 4) / kWordHeight));
+  if (rows == 0) return;
+  const int columnWidth = (body.width - (columns - 1) * 20) / columns;
+  const int top = bottom - rows * kWordHeight;
+  for (int i = 0; i < older && i < rows * columns; i++) {
+    const Rect area{body.x + (i / rows) * (columnWidth + 20), top + (i % rows) * kWordHeight, columnWidth, kWordHeight};
+    tiles.drawBookTitle(BOOK_10_FONT_ID, area, words.words[i + 1], 1);
   }
 }
 

@@ -45,3 +45,14 @@
 #include <builtinFonts/inter_12_bold.h>
 #include <builtinFonts/inter_12_regular.h>
 #include <builtinFonts/inter_8_regular.h>
+
+// Book faces: titles and the Home tiles' figures.
+#include <builtinFonts/book_10_bold.h>
+#include <builtinFonts/book_12_bold.h>
+#include <builtinFonts/book_12_regular.h>
+#include <builtinFonts/book_14_bold.h>
+#include <builtinFonts/number_12.h>
+#include <builtinFonts/number_16.h>
+#include <builtinFonts/number_20.h>
+#include <builtinFonts/number_26.h>
+#include <builtinFonts/number_34.h>

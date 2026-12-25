@@ -16,6 +16,7 @@ using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
 using CardBooks = BookOrbitHomeCardBooks;
 using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 
@@ -47,16 +48,20 @@ void ToReadPileWidget::draw(const BookOrbitHomePageContext& context, const BookO
   const Rect& tile = at.rect;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const CardBooks& books = context.model.cardBooks;
-  char count[12] = "-";
-  if (books.indexed) snprintf(count, sizeof(count), "%u", static_cast<unsigned>(books.unstarted));
-  if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_books_24, count, nullptr, tr(STR_HOME_UNREAD));
-  tiles.drawTileHeader(tile, tr(STR_HOME_TO_READ), &icon_home_books_24);
-  if (!books.indexed) {
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_OPEN_LIBRARY),
-                            tile.width - 2 * kPad);
+  char count[24];
+  if (at.size() == Size::S1x1) {
+    snprintf(count, sizeof(count), "%u", static_cast<unsigned>(books.unstarted));
+    return tiles.drawCell(tile, &icon_home_books_24, books.indexed ? count : nullptr, tr(STR_HOME_UNREAD));
   }
-  tiles.drawBigValue(tile, count, tr(STR_HOME_UNOPENED), 34);
-  if (at.rows < 2) return;
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_TO_READ), &icon_home_books_24);
+  if (!books.indexed) return tiles.drawNote(body, tr(STR_HOME_OPEN_LIBRARY));
+  snprintf(count, sizeof(count), "%u %s", static_cast<unsigned>(books.unstarted), tr(STR_HOME_BOOKS));
+  if (at.rows < 2) {
+    tiles.drawFigure(body, count, tr(STR_HOME_UNOPENED), FigureSize::Large);
+    return;
+  }
+  tiles.drawFigure(Rect{body.x, body.y, body.width, tile.y + kCoverTop - 10 - body.y}, count, nullptr,
+                   FigureSize::Large);
   Rect slots[CardBooks::kPile];
   const int shown = coverSlots(at, books, slots);
   for (int i = 0; i < shown; i++) BookOrbitHomeCardBookCovers::draw(context, books.pile[i], slots[i]);

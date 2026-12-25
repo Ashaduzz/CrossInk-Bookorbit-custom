@@ -33,14 +33,16 @@ void GatheringDustWidget::draw(const BookOrbitHomePageContext& context, const Bo
   // Without the date nothing can be a month old.
   const bool known = books.indexed && model.hasToday;
   if (at.size() == Size::S1x1) {
-    char count[12] = "-";
-    if (known) snprintf(count, sizeof(count), "%u", static_cast<unsigned>(books.dusty));
-    return tiles.drawCell(tile, &icon_home_clock_24, count, nullptr, tr(STR_HOME_DUSTY));
+    char count[12];
+    snprintf(count, sizeof(count), "%u", static_cast<unsigned>(books.dusty));
+    return tiles.drawCell(tile, &icon_home_clock_24, known ? count : nullptr, tr(STR_HOME_DUSTY));
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_GATHERING_DUST), &icon_home_clock_24);
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_GATHERING_DUST), &icon_home_clock_24);
   if (!known || books.dustCount == 0) {
-    const char* why = !books.indexed ? tr(STR_HOME_OPEN_LIBRARY) : !model.hasToday ? "-" : tr(STR_HOME_NO_DUST);
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, why, tile.width - 2 * kPad);
+    const char* why = !books.indexed    ? tr(STR_HOME_OPEN_LIBRARY)
+                      : !model.hasToday ? tr(STR_BATTERY_NOT_ENOUGH_DATA)
+                                        : tr(STR_HOME_NO_DUST);
+    return tiles.drawNote(body, why);
   }
   const char* titles[CardBooks::kDust] = {};
   char days[CardBooks::kDust][12];

@@ -13,7 +13,7 @@
 
 namespace {
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using Ratings = BookOrbitHomeModel::Ratings;
 
 class RatingsSummaryWidget final : public BookOrbitHomeWidget {
@@ -35,47 +35,31 @@ void RatingsSummaryWidget::draw(const BookOrbitHomePageContext& context, const B
   char rated[24];
   snprintf(rated, sizeof(rated), tr(STR_HOME_RATED_FORMAT), static_cast<unsigned>(ratings.rated));
   const Size size = at.size();
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_stars_24, average, nullptr, rated);
-
   if (ratings.rated == 0) {
-    tiles.drawTileHeader(tile, tr(STR_HOME_RATINGS_SUMMARY), &icon_home_stars_24);
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_NO_RATINGS), tile.width - 2 * kPad);
+    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_stars_24, nullptr, tr(STR_HOME_RATINGS));
+    return tiles.drawNote(tiles.drawTile(tile, tr(STR_HOME_RATINGS), &icon_home_stars_24), tr(STR_HOME_NO_RATINGS));
   }
-  // The average takes the icon's place at the header's right, and the title the room left.
-  // A narrow tile tries a shorter title, then the bare number: "Ratings  4.3 average".
-  char fullAverage[32];
-  snprintf(fullAverage, sizeof(fullAverage), tr(STR_HOME_AVERAGE_FORMAT), average);
-  const char* const titles[] = {tr(STR_HOME_RATINGS_SUMMARY), tr(STR_HOME_RATINGS)};
-  const char* const averages[] = {fullAverage, average};
-  const char* title = titles[1];
-  const char* averageLabel = averages[1];
-  for (int i = 0; i < 4; i++) {
-    const char* tryTitle = titles[i / 2];
-    const char* tryAverage = averages[i % 2];
-    const int width = context.renderer.getTextWidth(UI_10_FONT_ID, tryTitle, EpdFontFamily::BOLD) +
-                      context.renderer.getTextWidth(UI_10_FONT_ID, tryAverage, EpdFontFamily::BOLD) + 3 * kPad;
-    if (width <= tile.width) {
-      title = tryTitle;
-      averageLabel = tryAverage;
-      break;
-    }
-  }
-  const int averageWidth = context.renderer.getTextWidth(UI_10_FONT_ID, averageLabel, EpdFontFamily::BOLD);
-  tiles.drawTileFrame(tile);
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 7, title, tile.width - 3 * kPad - averageWidth, true);
-  tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 7, averageLabel, true);
+  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_stars_24, average, rated);
 
   // One bar a star, 1 to 5.
   uint32_t counts[5];
   for (int i = 0; i < 5; i++) counts[i] = ratings.byStars[i];
-  const Rect chart{tile.x + kPad, tile.y + 36, tile.width - 2 * kPad, tile.height - 36 - 4};
   const char* digits = tr(STR_HOME_STAR_DIGITS);
-  if (size == Size::S2x1 || size == Size::S4x1) {
-    tiles.drawColumnChart(chart, counts, 5, -1, digits, size == Size::S4x1 ? 40 : 22);
+  if (at.rows < 2) {
+    // The average takes the icon's place at the name's right.
+    const Rect body = tiles.drawTileWith(tile, tr(STR_HOME_RATINGS), average);
+    tiles.drawColumnChart(Rect{body.x, body.y + 2, body.width, body.height + 2}, counts, 5, -1, digits, 40,
+                          size == Size::S4x1);
     return;
   }
-  tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - 26}, counts, 5, -1, digits, 40, true);
-  tiles.drawTileFooter(tile, rated);
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_RATINGS_SUMMARY), &icon_home_stars_24);
+  char fullAverage[32];
+  snprintf(fullAverage, sizeof(fullAverage), tr(STR_HOME_AVERAGE_FORMAT), average);
+  constexpr int kFigureHeight = 62;
+  tiles.drawFigure(Rect{body.x, body.y, body.width, kFigureHeight}, fullAverage, rated, FigureSize::Huge);
+  const int chartTop = body.y + kFigureHeight + 8;
+  tiles.drawColumnChart(Rect{body.x, chartTop, body.width, body.y + body.height + 4 - chartTop}, counts, 5, -1, digits,
+                        40, true);
 }
 
 }  // namespace

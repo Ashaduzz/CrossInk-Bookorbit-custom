@@ -56,6 +56,19 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   return freeink::ui::listVisibleRows(rect, props.rowHeight, props.rowGap);
 }
 
+// The rows of a list whose selected one stands in a ring, as drawSelectionRing() draws it.
+inline freeink::ui::StyleSet selectionRingStyles() {
+  namespace fui = freeink::ui;
+  fui::StyleSet styles;
+  styles.explicitlySet = true;
+  styles.selected.border = fui::Paint::solid(fui::Color::Black);
+  styles.selected.borderWidth = SelectionRing::kWidth;
+  styles.selected.radius = SelectionRing::kRadius;
+  styles.active = styles.selected;
+  styles.focused = styles.selected;
+  return styles;
+}
+
 // Merges the active UITheme's shape with uiScale-derived sizes. Touch builds
 // retain FreeInkUI's larger font-derived rows; button devices use the theme's
 // compact one-line/two-line metrics, scaled with the selected UI font size.
@@ -69,6 +82,11 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.listInset = static_cast<int16_t>(metrics.listInset);
   tokens.listSidePadding = static_cast<int16_t>(metrics.listSidePadding);
   tokens.listSelectionStyle = static_cast<fui::SelectionStyle>(metrics.listSelectionStyle);
+  if (metrics.listSelectionRing) {
+    // FreeInkUI has no ring of its own: with InvertFill it takes the row styles as they are.
+    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+    tokens.listRow = selectionRingStyles();
+  }
   tokens.listScrollWidth = static_cast<int16_t>(metrics.listScrollWidth);
   tokens.listScrollSide = static_cast<uint8_t>(metrics.listScrollSide);
   // The panel sits recessed behind the bezel, so an edge-hugging scroll

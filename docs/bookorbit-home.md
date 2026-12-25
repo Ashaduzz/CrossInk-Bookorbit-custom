@@ -221,6 +221,11 @@ without the badge slot. The last four, **Now reading**, **BookOrbit**, **My year
 Every widget comes in five sizes: 1×1, 2×1, 4×1, 2×2 and 4×2. A small tile keeps the
 essentials, and a large one adds details: a cover, a chart, more books.
 
+Text always fits its tile. A figure too wide for its tile is drawn smaller, then drops its
+least telling part: "245h 58m" becomes "245h", and 284,310 becomes "284k". A long title takes
+a second line where there is room, and otherwise ends in "…". Titles are set in the book
+typeface, or in the reader's usual font when that typeface has no letters for their script.
+
 | Widget | Shows |
 | --- | --- |
 | Current book | The book being read: its cover and progress, then its title, author and time left as the tile grows. |

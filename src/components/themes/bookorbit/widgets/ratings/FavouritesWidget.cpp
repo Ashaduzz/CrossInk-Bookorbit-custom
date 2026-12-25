@@ -30,17 +30,15 @@ void FavouritesWidget::draw(const BookOrbitHomePageContext& context, const BookO
   const Rect& tile = at.rect;
   if (at.size() == Size::S1x1) {
     if (ratings.favouriteCount == 0) {
-      return tiles.drawCell(tile, &icon_home_heart_24, "-", nullptr, tr(STR_HOME_FAVOURITES));
+      return tiles.drawCell(tile, &icon_home_heart_24, nullptr, tr(STR_HOME_FAVOURITES));
     }
     // The top book's stars as a number ("4.5"), its title under them.
     char stars[BookRatings::STARS_TEXT_LENGTH + 1];
     BookRatings::formatStars(ratings.favourites[0].quarters, stars, sizeof(stars));
-    return tiles.drawCell(tile, &icon_home_heart_24, stars, nullptr, ratings.favourites[0].title.c_str());
+    return tiles.drawCell(tile, &icon_home_heart_24, stars, ratings.favourites[0].title.c_str());
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_FAVOURITES), &icon_home_heart_24);
-  if (ratings.favouriteCount == 0) {
-    return tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 44, tr(STR_HOME_NO_RATINGS), tile.width - 2 * kPad);
-  }
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_FAVOURITES), &icon_home_heart_24);
+  if (ratings.favouriteCount == 0) return tiles.drawNote(body, tr(STR_HOME_NO_RATINGS));
   BookOrbitHomeRatingRows::drawRows(context, at, ratings.favourites, ratings.favouriteCount);
 }
 

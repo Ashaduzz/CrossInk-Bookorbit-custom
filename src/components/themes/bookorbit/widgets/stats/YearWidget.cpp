@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -26,7 +27,9 @@ constexpr int YEAR_WEEKS = BookOrbitHomeReadingData::YEAR_WEEKS;
 
 // The height the full heatmap, its months and its figures need; a taller tile shares the
 // rest between the gap under the header and the one above the figures.
-constexpr int kYearContentHeight = 172;
+constexpr int kYearContentHeight = 190;
+
+constexpr int kInitialsWidth = 16;  // left of the heatmap's rows
 
 // The heatmap's last weeks as columns of days, Monday on top.
 struct Heatmap {
@@ -62,7 +65,10 @@ void drawHeatmap(const BookOrbitHomePageContext& context, const Heatmap& map) {
     // Room for a short month name in any script: Arabic has no abbreviations (12 bytes).
     char token[16];
     copyToken(months, monday.month - 1, token, sizeof(token));
-    renderer.drawText(SMALL_FONT_ID, x, map.monthsY, token);
+    // The last one only where it ends with the grid.
+    const int right = map.x + map.weeks * map.pitch;
+    if (x + renderer.getTextWidth(SMALL_FONT_ID, token) > right) break;
+    context.tiles.drawFitted(SMALL_FONT_ID, x, map.monthsY, token, right - x);
   }
 
   for (uint16_t cellIndex = static_cast<uint16_t>(firstWeek * 7); cellIndex < reading.yearCellCount; cellIndex++) {
@@ -91,7 +97,8 @@ void drawHeatmapInitials(const BookOrbitHomePageContext& context, const int x, c
   for (const int day : {0, 3, 6}) {
     char initial[5];
     copyInitial(initials, day, initial, sizeof(initial));
-    context.renderer.drawText(SMALL_FONT_ID, x, map.y + day * map.pitch + map.cellSize / 2 - 11, initial);
+    context.tiles.drawFitted(SMALL_FONT_ID, x, map.y + day * map.pitch + map.cellSize / 2 - 11, initial,
+                             kInitialsWidth);
   }
 }
 
@@ -108,8 +115,8 @@ void formatDaysRead(const GfxRenderer& renderer, const BookOrbitHomeReadingData&
   snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead), tr(STR_HOME_DAYS));
 }
 
-// Days read, hours over the year and the best month, in count columns.
-void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& tile, const int y, const int count) {
+// Days read, hours over the year and the best month: the first count of them.
+void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& area, const int count) {
   const BookOrbitHomeReadingData& reading = context.model.reading;
   char hours[16];
   formatHours(reading.yearMinutes / 60u, hours, sizeof(hours));
@@ -117,14 +124,9 @@ void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& tile, 
   formatHours(reading.yearBestMonthMinutes / 60u, best, sizeof(best));
   char daysRead[8];
   snprintf(daysRead, sizeof(daysRead), "%u", static_cast<unsigned>(reading.yearDaysRead));
-  const std::array<std::pair<const char*, const char*>, 3> columns{
-      {{daysRead, tr(STR_HOME_DAYS_READ)}, {hours, tr(STR_HOME_OVER_A_YEAR)}, {best, tr(STR_HOME_BEST_MONTH)}}};
-  const int columnWidth = (tile.width - 2 * kPad) / count;
-  for (int i = 0; i < count; i++) {
-    const int x = tile.x + kPad + i * columnWidth;
-    context.renderer.drawText(UI_12_FONT_ID, x, y, columns[i].first, true, EpdFontFamily::BOLD);
-    context.tiles.drawFitted(SMALL_FONT_ID, x, y + 28, columns[i].second, columnWidth - 6);
-  }
+  const char* values[] = {daysRead, hours, best};
+  const char* labels[] = {tr(STR_HOME_DAYS_READ), tr(STR_HOME_OVER_A_YEAR), tr(STR_HOME_BEST_MONTH)};
+  context.tiles.drawFigureRow(area, values, labels, count, BookType::FigureSize::Large);
 }
 
 class YearWidget final : public BookOrbitHomeWidget {
@@ -148,25 +150,24 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       drawHeatmap(context, map);
       char daysRead[32];
       formatDaysRead(context.renderer, reading, tile.width - 2 * kPad, daysRead, sizeof(daysRead));
-      tiles.drawTileFooter(tile, daysRead);
+      tiles.drawCaption(Rect{tile.x + kPad, tile.y, tile.width - 2 * kPad, tile.height - 9}, daysRead);
       return;
     }
     case Size::S2x1:
-      tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
+      tiles.drawTile(tile, tr(STR_HOME_YEAR_IN_READING), &icon_home_year_24);
       map.weeks = weeksAcross(tile.width - 2 * kPad, map.pitch, map.cellSize);
       map.x = tile.x + tile.width - kPad - (map.weeks - 1) * map.pitch - map.cellSize;
       map.y = tile.y + 40;
       drawHeatmap(context, map);
       return;
     case Size::S4x1: {
-      tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
+      tiles.drawTile(tile, tr(STR_HOME_YEAR_IN_READING));
       map.pitch = 7;
       map.cellSize = 6;
       map.x = tile.x + tile.width - kPad - (map.weeks - 1) * map.pitch - map.cellSize;
       map.y = tile.y + 44;
       map.monthsY = tile.y + 10;
-      map.monthsMinX = tile.x + kPad + 12 +
-                       context.renderer.getTextWidth(UI_10_FONT_ID, tr(STR_HOME_YEAR_IN_READING), EpdFontFamily::BOLD);
+      map.monthsMinX = tile.x + kPad + 12 + context.renderer.getTextWidth(SMALL_FONT_ID, tr(STR_HOME_YEAR_IN_READING));
       drawHeatmap(context, map);
       drawHeatmapInitials(context, map.x - 14, map);
       return;
@@ -176,9 +177,8 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       break;
   }
 
-  tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_YEAR_IN_READING), &icon_home_year_24);
   const int spare = std::max(0, tile.height - kYearContentHeight) / 2;
-  constexpr int kInitialsWidth = 16;
   map.weeks = weeksAcross(tile.width - 2 * kPad - kInitialsWidth, map.pitch, map.cellSize);
   map.x = tile.x + tile.width - kPad - map.weeks * map.pitch;
   map.y = tile.y + 50 + spare;
@@ -186,7 +186,9 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   drawHeatmap(context, map);
   drawHeatmapInitials(context, tile.x + kPad - 2, map);
   // Half the width has room for two figures.
-  drawYearFigures(context, tile, map.y + 7 * map.pitch + 6 + spare, at.size() == Size::S4x2 ? 3 : 2);
+  const int figuresTop = map.y + 7 * map.pitch + 4;
+  drawYearFigures(context, Rect{body.x, figuresTop, body.width, body.y + body.height - figuresTop},
+                  at.size() == Size::S4x2 ? 3 : 2);
 }
 
 void YearWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

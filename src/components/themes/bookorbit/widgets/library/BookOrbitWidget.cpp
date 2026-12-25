@@ -17,7 +17,7 @@
 namespace {
 using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 using BookOrbitHomeText::copyInitial;
@@ -40,22 +40,6 @@ void formatSyncAge(const BookOrbitHomeSnapshot& snapshot, char* out, const size_
   }
 }
 
-void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
-  const BookOrbitHomeTiles& tiles = context.tiles;
-  const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
-  const int y = tile.y + 37;
-  if (!snapshot) {
-    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, y, tr(STR_HOME_NOT_SYNCED), tile.width - 2 * kPad);
-    return;
-  }
-  char age[16];
-  formatSyncAge(*snapshot, age, sizeof(age));
-  if (age[0] == '\0') return;
-  char text[32];
-  snprintf(text, sizeof(text), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
-  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - 2 * kPad, true);
-}
-
 class BookOrbitWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -69,43 +53,58 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   const BookOrbitHomeModel& model = context.model;
   const Size size = at.size();
   if (!model.hasAccount) {
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_books_24, nullptr, nullptr, tr(STR_LIBRARY));
-    tiles.drawTileHeader(tile, tr(STR_LIBRARY), &icon_home_books_24);
-    tiles.drawTileFooter(tile, tr(STR_BROWSE));
-    return;
+    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_books_24, nullptr, tr(STR_LIBRARY));
+    return tiles.drawCaption(tiles.drawTile(tile, tr(STR_LIBRARY), &icon_home_books_24), tr(STR_BROWSE));
   }
   const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
+  char age[16] = "";
+  if (snapshot) formatSyncAge(*snapshot, age, sizeof(age));
   if (size == Size::S1x1) {
-    char age[16] = "-";
-    if (snapshot) formatSyncAge(*snapshot, age, sizeof(age));
-    return tiles.drawCell(tile, &icon_home_refresh_24, age[0] != '\0' ? age : "-", nullptr, tr(STR_BOOKORBIT));
+    return tiles.drawCell(tile, &icon_home_refresh_24, age[0] != '\0' ? age : nullptr, tr(STR_BOOKORBIT));
   }
-  tiles.drawTileHeader(tile, tr(STR_BOOKORBIT), &icon_home_refresh_24);
-  drawSyncAge(context, tile);
-  tiles.drawTileFooter(tile, tr(STR_HOME_SYNC_NOW));
-  if (!snapshot || snapshot->displayName[0] == '\0') return;
-  switch (size) {
-    case Size::S1x1:
-    case Size::S2x1:
-      return;
-    case Size::S4x1:
-      tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 37, snapshot->displayName);
-      return;
-    case Size::S2x2:
-    case Size::S4x2:
-      break;
+  const bool named = snapshot && snapshot->displayName[0] != '\0';
+  const Rect body = tiles.drawTile(tile, tr(STR_BOOKORBIT), &icon_home_refresh_24);
+  // Without a sync there is nothing to say but how to make one.
+  if (age[0] == '\0') {
+    if (!snapshot) tiles.drawNote(Rect{body.x, body.y, body.width, 22}, tr(STR_HOME_NOT_SYNCED));
+    return tiles.drawCaption(body, tr(STR_HOME_SYNC_NOW));
   }
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 68, snapshot->displayName, tile.width - 2 * kPad);
-  if (size != Size::S4x2) return;
-  char books[12] = "-";
-  if (snapshot->totalBooks >= 0) formatCount(static_cast<uint32_t>(snapshot->totalBooks), books, sizeof(books));
-  char reading[12] = "-";
-  if (snapshot->continueTotal >= 0)
-    formatCount(static_cast<uint32_t>(snapshot->continueTotal), reading, sizeof(reading));
-  const char* values[] = {books, reading};
-  const char* labels[] = {tr(STR_HOME_BOOKS), tr(STR_HOME_READING)};
-  const int valueY = tile.y + 110;
-  tiles.drawMetricColumns(tile, valueY, valueY, valueY + 50, values, labels, 2);
+  char synced[32];
+  snprintf(synced, sizeof(synced), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
+  if (at.rows < 2) {
+    tiles.drawFigure(body, synced, tr(STR_HOME_SYNC_NOW), FigureSize::Large);
+    if (size == Size::S4x1 && named) {
+      const int half = body.width / 2;
+      const char* name = snapshot->displayName;
+      const int width = std::min(half - 14, context.renderer.getTextWidth(SMALL_FONT_ID, name));
+      tiles.drawFitted(SMALL_FONT_ID, body.x + body.width - width, body.y + body.height - 21, name, width);
+    }
+    return;
+  }
+  constexpr int kListHeight = 64;
+  const char* names[2] = {};
+  char numbers[2][12];
+  const char* values[2] = {numbers[0], numbers[1]};
+  int count = 0;
+  const auto addRow = [&](const char* name, const int32_t value) {
+    if (value < 0) return;
+    names[count] = name;
+    formatCount(static_cast<uint32_t>(value), numbers[count++], sizeof(numbers[0]));
+  };
+  addRow(tr(STR_HOME_BOOKS), snapshot->totalBooks);
+  addRow(tr(STR_HOME_READING), snapshot->continueTotal);
+  if (named) tiles.drawFitted(UI_10_FONT_ID, body.x, body.y, snapshot->displayName, body.width);
+  if (size == Size::S2x2) {
+    const int top = named ? 28 : 0;
+    tiles.drawFigure(Rect{body.x, body.y + top, body.width, body.height - top - kListHeight - 10}, synced,
+                     tr(STR_HOME_SYNC_NOW), FigureSize::Large);
+    tiles.drawLedger(Rect{body.x, body.y + body.height - kListHeight, body.width, kListHeight}, names, values, count);
+    return;
+  }
+  const int half = (body.width - 28) / 2;
+  tiles.drawFigure(Rect{body.x, body.y, half, body.height}, synced, tr(STR_HOME_SYNC_NOW), FigureSize::Huge);
+  tiles.drawLedger(Rect{body.x + half + 28, body.y + body.height - kListHeight, half, kListHeight}, names, values,
+                   count);
 }
 
 void BookOrbitWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

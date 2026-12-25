@@ -13,7 +13,7 @@
 namespace {
 using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kPad;
+using FigureSize = BookType::FigureSize;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
 
@@ -59,31 +59,25 @@ void BatteryWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
   const char* outlook = formatOutlook(device, outlookText, sizeof(outlookText));
   const Size size = at.size();
   if (size == Size::S1x1) {
-    const int days = daysLeft(device);
-    char caption[24];
-    if (!device.charging && days >= 0) {
-      snprintf(caption, sizeof(caption), tr(STR_HOME_DAYS_LEFT_FORMAT), static_cast<unsigned>(days));
-    }
-    return tiles.drawCell(tile, &icon_home_battery_24, percent, nullptr,
-                          device.charging ? tr(STR_HOME_CHARGING)
-                          : days >= 0     ? caption
-                                          : tr(STR_BATTERY));
+    const bool known = device.charging || daysLeft(device) >= 0;
+    return tiles.drawCell(tile, &icon_home_battery_24, percent, known ? outlook : tr(STR_BATTERY));
   }
-  tiles.drawTileHeader(tile, tr(STR_BATTERY), &icon_home_battery_24);
-  const bool tall = at.rows >= 2;
-  tiles.drawBigValue(tile, percent, nullptr, tall ? 40 : BookOrbitHomeTiles::kBigValueTop);
-  tiles.drawTileFooter(tile, outlook);
-  if (size == Size::S2x1) return;
-  // A bar of the level: beside the number in a band, across the tile under it otherwise.
-  constexpr int kBarHeight = 14;
+  const Rect body = tiles.drawTile(tile, tr(STR_BATTERY), &icon_home_battery_24);
+  constexpr int kBarHeight = 12;
+  constexpr int kCaptionRoom = 21 + 8;
   const float level = static_cast<float>(device.batteryPercent) / 100.0f;
-  if (!tall) {
-    const int x = tile.x + tile.width / 2;
-    tiles.drawProgressBar(x, tile.y + 46, tile.x + tile.width - kPad - x, kBarHeight, level);
+  if (at.rows < 2) {
+    // The level's bar beside the figure.
+    const int end = tiles.drawFigure(body, percent, outlook, FigureSize::Large);
+    const int barX = size == Size::S4x1 ? body.x + body.width / 2 : end + 14;
+    tiles.drawProgressBar(barX, body.y + body.height - kCaptionRoom - kBarHeight - 4, body.x + body.width - barX,
+                          kBarHeight, level);
     return;
   }
-  tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 14 - kBarHeight, tile.width - 2 * kPad, kBarHeight,
-                        level);
+  const int barY = body.y + body.height - kCaptionRoom - kBarHeight;
+  tiles.drawFigure(Rect{body.x, body.y, body.width, barY - 12 - body.y}, percent, nullptr, FigureSize::Giant);
+  tiles.drawProgressBar(body.x, barY, body.width, kBarHeight, level);
+  tiles.drawCaption(body, outlook);
 }
 
 void BatteryWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

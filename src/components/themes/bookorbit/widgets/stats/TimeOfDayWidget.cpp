@@ -7,6 +7,7 @@
 #include <numeric>
 
 #include "components/icons/afternoon.h"
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/icons/evening.h"
 #include "components/icons/morning.h"
 #include "components/icons/night.h"
@@ -40,37 +41,39 @@ const uint8_t* momentIcon(const size_t moment) {
 }
 
 void drawMoments(const BookOrbitHomePageContext& context, const Rect& tile, const MomentsStyle& style) {
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const auto& seconds = context.model.reading.timeOfDaySeconds;
   const uint64_t total = std::accumulate(seconds.begin(), seconds.end(), uint64_t{0});
   const uint32_t highest = std::max<uint32_t>(1, *std::max_element(seconds.begin(), seconds.end()));
   const int columnWidth = (tile.width - 2 * kPad) / static_cast<int>(seconds.size());
+  constexpr int kMaxBar = 56;
+  const int barWidth = std::min(kMaxBar, columnWidth - 16);
   constexpr int kLineHeight = 21;
   const int base = tile.y + tile.height - kIconSize - 8 - (style.hours ? kLineHeight : 0);
   const int chartTop = tile.y + 36 + (style.percentAbove ? kLineHeight : 0);
   const int chartHeight = base - chartTop;
   for (size_t i = 0; i < seconds.size(); i++) {
     const int x = tile.x + kPad + static_cast<int>(i) * columnWidth;
-    tiles.drawBar(x + 8, base, columnWidth - 16, chartHeight, seconds[i], highest, seconds[i] == highest);
+    tiles.drawBar(x + (columnWidth - barWidth) / 2, base, barWidth, chartHeight, seconds[i], highest,
+                  seconds[i] == highest);
     char percent[8] = "";
     if (total > 0) snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(seconds[i] * 100ull / total));
     const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent);
     if (style.percentAbove && total > 0) {
       const int barTop = base - std::max(3, static_cast<int>(chartHeight * seconds[i] / highest));
-      renderer.drawText(SMALL_FONT_ID, x + (columnWidth - percentWidth) / 2, barTop - kLineHeight, percent);
+      tiles.drawCentered(SMALL_FONT_ID, x + columnWidth / 2, barTop - kLineHeight, percent);
     }
     int iconX = x + (columnWidth - kIconSize) / 2;
     if (style.percentBeside && total > 0) {
       iconX = x + (columnWidth - kIconSize - 4 - percentWidth) / 2;
-      renderer.drawText(SMALL_FONT_ID, iconX + kIconSize + 4, base + 6, percent);
+      tiles.drawFitted(SMALL_FONT_ID, iconX + kIconSize + 4, base + 6, percent, percentWidth);
     }
-    renderer.drawIcon(momentIcon(i), iconX, base + 4, kIconSize, kIconSize);
+    tiles.drawStatsIcon(momentIcon(i), iconX, base + 4);
     if (style.hours) {
       char hours[16];
       formatHours(seconds[i] / 3600u, hours, sizeof(hours));
-      const int hoursWidth = renderer.getTextWidth(SMALL_FONT_ID, hours);
-      renderer.drawText(SMALL_FONT_ID, x + (columnWidth - hoursWidth) / 2, base + 4 + kIconSize + 2, hours);
+      tiles.drawCentered(SMALL_FONT_ID, x + columnWidth / 2, base + 4 + kIconSize + 2, hours);
     }
   }
   renderer.drawLine(tile.x + kPad, base, tile.x + tile.width - kPad - 1, base);
@@ -90,12 +93,11 @@ void TimeOfDayWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       const auto& seconds = context.model.reading.timeOfDaySeconds;
       const uint64_t total = std::accumulate(seconds.begin(), seconds.end(), uint64_t{0});
       const auto favourite = static_cast<size_t>(std::max_element(seconds.begin(), seconds.end()) - seconds.begin());
-      char share[8] = "-";
-      if (total > 0) snprintf(share, sizeof(share), "%d%%", static_cast<int>(seconds[favourite] * 100ull / total));
-      tiles.drawCell(tile, nullptr, share, nullptr,
-                     total > 0 ? I18n::getInstance().get(kMomentNames[favourite]) : tr(STR_HOME_TIME_OF_DAY));
-      if (total > 0)
-        context.renderer.drawIcon(momentIcon(favourite), tile.x + kPad - 2, tile.y + 8, kIconSize, kIconSize);
+      if (total == 0) return tiles.drawCell(tile, &icon_home_moments_24, nullptr, tr(STR_HOME_TIME_OF_DAY));
+      char share[8];
+      snprintf(share, sizeof(share), "%d%%", static_cast<int>(seconds[favourite] * 100ull / total));
+      tiles.drawCell(tile, nullptr, share, I18n::getInstance().get(kMomentNames[favourite]));
+      tiles.drawStatsIcon(momentIcon(favourite), tile.x + kPad - 2, tile.y + 9);
       return;
     }
     case Size::S2x1:
@@ -111,7 +113,7 @@ void TimeOfDayWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       style.hours = true;
       break;
   }
-  tiles.drawTileHeader(tile, tr(STR_HOME_TIME_OF_DAY));
+  tiles.drawTile(tile, tr(STR_HOME_TIME_OF_DAY), &icon_home_moments_24);
   drawMoments(context, tile, style);
 }
 

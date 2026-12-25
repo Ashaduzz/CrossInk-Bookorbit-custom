@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "MappedInputManager.h"
+#include "components/BookType.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -48,6 +49,21 @@ class FilenameUiFontScope {
  private:
   freeink::ui::GfxRendererTarget& target_;
 };
+// Sets a FreeInkUI screen's header title in the book face, as GUI.drawHeader and CompactHeader do.
+class HeaderFontScope {
+ public:
+  HeaderFontScope(freeink::ui::GfxRendererTarget& target, const GfxRenderer& renderer, const char* title)
+      : target_(target) {
+    target_.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, BookType::headerFont(renderer, title));
+  }
+  ~HeaderFontScope() { target_.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, uiScaleSpec().titleFontId); }
+  HeaderFontScope(const HeaderFontScope&) = delete;
+  HeaderFontScope& operator=(const HeaderFontScope&) = delete;
+
+ private:
+  freeink::ui::GfxRendererTarget& target_;
+};
+
 // Absolute content bounds always include calibration. Existing edge reserves
 // are minimum distances from the screen, so count each physical edge only once.
 template <size_t MaxInteractions>

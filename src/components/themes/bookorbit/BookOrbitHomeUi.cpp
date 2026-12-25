@@ -11,6 +11,7 @@
 
 #include "BookOrbitHomeCovers.h"
 #include "BookOrbitHomeText.h"
+#include "BookOrbitHomeTextCheck.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
@@ -839,7 +840,14 @@ void BookOrbitHomeUi::paintPage(const int page) {
     for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
       const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
       if (widget != nullptr) {
-        widget->draw(context, tileAt(page, slot));
+        const BookOrbitHomeTile tile = tileAt(page, slot);
+#ifdef SIMULATOR
+        BookOrbitHomeTextCheck::begin(tile.rect, I18N.get(BookOrbitHomeText::widgetName(shown.widgets[slot])));
+#endif
+        widget->draw(context, tile);
+#ifdef SIMULATOR
+        BookOrbitHomeTextCheck::end();
+#endif
       } else if (editing()) {
         drawEmptySlot(tileAt(page, slot));
       }

@@ -130,6 +130,7 @@ STR_HOME_RATED_FORMAT
 STR_HOME_AVERAGE_FORMAT
 STR_HOME_STAR_DIGITS
 STR_HOME_DOWNLOADS  # Downloads widget: name
+STR_HOME_IN_A_ROW  # Streak widget: under the days of the current streak
 STR_HOME_GOT  # Downloads widget: books downloaded last pass
 STR_HOME_LEFT_TO_GET  # Downloads widget: books still missing
 STR_HOME_IN_LIBRARY  # Downloads widget: books listed

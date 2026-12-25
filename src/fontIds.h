@@ -12,6 +12,14 @@
 #define UI_10_FONT_ID (219014595)
 #define UI_12_FONT_ID (1073124561)
 #define SMALL_FONT_ID (-995923120)
+#define BOOK_10_FONT_ID (-1061398331)
+#define BOOK_12_FONT_ID (1366944945)
+#define BOOK_14_FONT_ID (-1671725294)
+#define NUMBER_12_FONT_ID (839100127)
+#define NUMBER_16_FONT_ID (-1440507477)
+#define NUMBER_20_FONT_ID (-1049981355)
+#define NUMBER_26_FONT_ID (-1250526532)
+#define NUMBER_34_FONT_ID (94614815)
 
 // Font ID 0 is reserved as the "not found" sentinel.
 // Guard against any hash accidentally producing 0.
@@ -26,3 +34,11 @@ static_assert(BITTER_16_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(UI_10_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(UI_12_FONT_ID != 0, "Font ID collision with sentinel");
 static_assert(SMALL_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(BOOK_10_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(BOOK_12_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(BOOK_14_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(NUMBER_12_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(NUMBER_16_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(NUMBER_20_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(NUMBER_26_FONT_ID != 0, "Font ID collision with sentinel");
+static_assert(NUMBER_34_FONT_ID != 0, "Font ID collision with sentinel");

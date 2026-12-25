@@ -5,6 +5,7 @@
 
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -29,14 +30,19 @@ class BookStatsWidget final : public BookOrbitHomeWidget {
 void BookStatsWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const BookOrbitHomeModel& model = context.model;
   const BookReadingStats* stats = model.data.currentBookStats;
-  if (stats == nullptr || !model.hasCurrentBook()) return context.tiles.drawTileFrame(at.rect);
   Figures figures;
+  if (stats == nullptr || !model.hasCurrentBook()) {
+    return drawFigures(context, at, tr(STR_HOME_BOOK_STATS), &icon_home_chart_24, figures);
+  }
   char* time = figures.add(tr(STR_HOME_BOOK_TIME));
   snprintf(time, 16, "-");
   if (stats->totalReadingSeconds > 0) formatCompactReadingDuration(stats->totalReadingSeconds, time, 16);
   char* left = figures.add(tr(STR_HOME_TIME_LEFT));
   snprintf(left, 16, "-");
-  if (stats->estimatedTimeLeftSeconds > 0) formatCompactReadingDuration(stats->estimatedTimeLeftSeconds, left, 16);
+  if (stats->estimatedTimeLeftSeconds > 0) {
+    formatCompactReadingDuration(stats->estimatedTimeLeftSeconds, left, 16);
+    snprintf(figures.note, sizeof(figures.note), tr(STR_HOME_LEFT_FORMAT), left);
+  }
   snprintf(figures.add(tr(STR_HOME_SESSIONS)), 16, "%u", static_cast<unsigned>(stats->sessionCount));
   snprintf(figures.add(tr(STR_HOME_PAGES)), 16, "%lu", static_cast<unsigned long>(stats->totalPagesTurned));
   char* pace = figures.add(tr(STR_HOME_PER_PAGE));
@@ -58,7 +64,7 @@ void BookStatsWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   }
   // Lower case like the other labels: "Finished" is the Yearly goal tile's title.
   snprintf(figures.add(tr(STR_HOME_BOOKS_FINISHED)), 16, "%s", stats->isCompleted ? tr(STR_HOME_YES) : "-");
-  drawFigures(context, at, figures);
+  drawFigures(context, at, tr(STR_HOME_BOOK_STATS), &icon_home_chart_24, figures);
 }
 
 void BookStatsWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,

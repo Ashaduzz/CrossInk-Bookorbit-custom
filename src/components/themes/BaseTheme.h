@@ -25,6 +25,14 @@ struct Rect {
   explicit Rect(int x = 0, int y = 0, int width = 0, int height = 0) : x(x), y(y), width(width), height(height) {}
 };
 
+// How every list, menu and popup marks the row the buttons are on: the ring Home puts around
+// its tiles, which leaves the row's own words and icons as they are.
+namespace SelectionRing {
+constexpr int kWidth = 2;
+constexpr int kRadius = 8;
+}  // namespace SelectionRing
+void drawSelectionRing(const GfxRenderer& renderer, const Rect& rect);
+
 // Where a bitmap lands centered in target, shrunk to fit and never enlarged.
 Rect fittedBitmapRect(const Bitmap& bitmap, const Rect& target);
 
@@ -98,6 +106,7 @@ struct ThemeMetrics {
   int listInset;
   int listSidePadding;
   int listSelectionStyle;
+  bool listSelectionRing;  // a ring around the selected row, in place of listSelectionStyle
   int listScrollWidth;
   int listScrollSide;
   bool listTitleBold;
@@ -203,6 +212,7 @@ constexpr ThemeMetrics values = {.batteryWidth = StatusBarMetrics::batteryWidth,
                                  .listInset = 0,
                                  .listSidePadding = 20,
                                  .listSelectionStyle = 0,
+                                 .listSelectionRing = false,
                                  .listScrollWidth = 4,
                                  .listScrollSide = 0,
                                  .listTitleBold = false,

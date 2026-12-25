@@ -23,61 +23,41 @@ class BadgeWidget final : public BookOrbitHomeWidget {
 
 void BadgeWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const Size size = at.size();
   const bool hasBadge = context.model.snapshot && context.model.snapshot->badgeThreshold > 0;
   if (!hasBadge) {
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, "-", nullptr, tr(STR_HOME_NEXT_BADGE));
-    return tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
+    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, nullptr, tr(STR_HOME_NEXT_BADGE));
+    return tiles.drawNote(tiles.drawTile(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24), tr(STR_HOME_NOTHING_YET));
   }
   const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
   const float progress = static_cast<float>(snapshot.badgeProgress) / static_cast<float>(snapshot.badgeThreshold);
   char percent[8];
   snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(std::min(1.0f, progress) * 100.0f));
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, percent, nullptr, snapshot.badgeName);
+  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, percent, snapshot.badgeName);
 
-  tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
   char counts[24];
   snprintf(counts, sizeof(counts), tr(STR_HOME_BADGE_PROGRESS_FORMAT), static_cast<unsigned>(snapshot.badgeProgress),
            static_cast<unsigned>(snapshot.badgeThreshold));
-  const int innerWidth = tile.width - 2 * kPad;
-  switch (size) {
-    case Size::S1x1:
-    case Size::S2x1: {
-      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 34, snapshot.badgeName, innerWidth, true);
-      // 8 px above the footer, which sits 26 px from the bottom: a one-row tile is all
-      // the badge gets, 105 px on the X3.
-      constexpr int kBarHeight = 8;
-      tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 8 - kBarHeight, innerWidth, kBarHeight,
-                            progress);
-      tiles.drawTileFooter(tile, counts);
-      return;
-    }
-    case Size::S4x1: {
-      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 36, snapshot.badgeName, innerWidth, true);
-      constexpr int kBarHeight = 10;
-      const int barY = tile.y + tile.height - kPad - kBarHeight - 4;
-      const int countsWidth = renderer.getTextWidth(SMALL_FONT_ID, counts);
-      tiles.drawProgressBar(tile.x + kPad, barY, innerWidth - countsWidth - 10, kBarHeight, progress);
-      renderer.drawText(SMALL_FONT_ID, tile.x + tile.width - kPad - countsWidth, barY - 6, counts);
-      return;
-    }
-    case Size::S2x2:
-    case Size::S4x2:
-      break;
+  constexpr int kBarHeight = 10;
+  if (at.rows < 2) {
+    // The badge's name over its bar, with the share at the bar's end.
+    const Rect body = tiles.drawTile(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
+    const int barY = body.y + body.height - kBarHeight - 6;
+    tiles.drawBookTitle(BOOK_10_FONT_ID, Rect{body.x, body.y, body.width, barY - body.y}, snapshot.badgeName, 1);
+    const BookType::Figure share =
+        BookType::fitFigure(context.renderer, percent, body.width / 3, BookType::FigureSize::Small);
+    tiles.drawProgressBar(body.x, barY, body.width - share.width - 10, kBarHeight, progress);
+    tiles.drawFigure(Rect{body.x + body.width - share.width, barY - 12, share.width, kBarHeight + 18}, percent, nullptr,
+                     BookType::FigureSize::Small);
+    return;
   }
-  const int nameFont = size == Size::S4x2 ? UI_12_FONT_ID : UI_10_FONT_ID;
-  const int lineHeight = renderer.getLineHeight(nameFont);
-  int y = tile.y + 36;
-  for (const auto& line : renderer.wrappedText(nameFont, snapshot.badgeName, innerWidth, 2, EpdFontFamily::BOLD)) {
-    renderer.drawText(nameFont, tile.x + kPad, y, line.c_str(), true, EpdFontFamily::BOLD);
-    y += lineHeight;
-  }
-  tiles.drawBigValue(tile, percent, nullptr, std::max(y - tile.y + 4, tile.height / 2 - 20));
-  const int barHeight = size == Size::S4x2 ? 14 : 10;
-  tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 10 - barHeight, innerWidth, barHeight, progress);
-  tiles.drawTileFooter(tile, counts);
+  const Rect body = tiles.drawTile(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
+  tiles.drawBookTitle(size == Size::S4x2 ? BOOK_14_FONT_ID : BOOK_12_FONT_ID, body, snapshot.badgeName, 2);
+  const int barY = body.y + body.height - 22 - 8 - kBarHeight;
+  tiles.drawFigure(Rect{body.x, body.y, body.width, barY - 8 - body.y}, percent, nullptr, BookType::FigureSize::Huge);
+  tiles.drawProgressBar(body.x, barY, body.width, kBarHeight, progress);
+  tiles.drawCaption(body, counts);
 }
 
 }  // namespace

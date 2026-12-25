@@ -101,8 +101,8 @@ void drawShelfCell(const BookOrbitHomePageContext& context, const Rect& tile, co
                    const BookOrbitHomeShelf* fetched) {
   const BookOrbitHomeTiles& tiles = context.tiles;
   tiles.drawTileFrame(tile);
-  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 6, BookOrbitHomeText::shelfTitle(source),
-                   tile.width - 2 * kPad, true);
+  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 8, BookOrbitHomeText::shelfTitle(source),
+                   tile.width - 2 * kPad);
   if (fetched == nullptr || fetched->count == 0) return;
   const BookOrbitHomeShelf& shelf = *fetched;
   // A book row's cover, so that the cell shares its file with the bands.
@@ -112,8 +112,9 @@ void drawShelfCell(const BookOrbitHomePageContext& context, const Rect& tile, co
   if (shelf.count < 2) return;
   char more[8];
   snprintf(more, sizeof(more), "+%d", shelf.count - 1);
-  context.renderer.drawText(UI_12_FONT_ID, slot.x + slot.width + 10, slot.y + (slot.height - 30) / 2, more, true,
-                            EpdFontFamily::BOLD);
+  const int x = slot.x + slot.width + 8;
+  tiles.drawFigure(Rect{x, slot.y, tile.x + tile.width - 6 - x, slot.height / 2 + 12}, more, nullptr,
+                   BookType::FigureSize::Medium);
 }
 
 class ShelfWidget final : public BookOrbitHomeWidget {
@@ -129,16 +130,19 @@ class ShelfWidget final : public BookOrbitHomeWidget {
 // sync shows only its title until the next one.
 void ShelfWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
-  if (!snapshot || at.shelf == nullptr) return tiles.drawTileFrame(tile);
-  const int index = context.model.shelfIndex(*at.shelf);
-  const BookOrbitHomeShelf* fetched = index >= 0 ? &snapshot->shelves[index] : nullptr;
+  if (at.shelf == nullptr) return tiles.drawTileFrame(tile);
   const Size size = at.size();
+  if (!snapshot && size != Size::S1x1) {
+    const Rect body = tiles.drawTile(tile, BookOrbitHomeText::shelfTitle(*at.shelf), &shelfIcon(at.shelf->kind));
+    return tiles.drawNote(body, tr(STR_HOME_NOT_SYNCED));
+  }
+  const int index = snapshot ? context.model.shelfIndex(*at.shelf) : -1;
+  const BookOrbitHomeShelf* fetched = index >= 0 ? &snapshot->shelves[index] : nullptr;
   if (size == Size::S1x1) return drawShelfCell(context, tile, *at.shelf, fetched);
-  tiles.drawTileHeader(tile, BookOrbitHomeText::shelfTitle(*at.shelf), &shelfIcon(at.shelf->kind));
-  if (fetched == nullptr) return;
+  const Rect body = tiles.drawTile(tile, BookOrbitHomeText::shelfTitle(*at.shelf), &shelfIcon(at.shelf->kind));
+  if (fetched == nullptr || fetched->count == 0) return tiles.drawNote(body, tr(STR_HOME_NOTHING_YET));
   const BookOrbitHomeShelf& shelf = *fetched;
   const uint8_t onCardMask = context.model.shelfOnCard[static_cast<size_t>(index)];
 
@@ -150,13 +154,8 @@ void ShelfWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
     if (shelfInRows(size)) {
       drawShelfCover(context, book, slot, false);
       const int x = slot.x + slot.width + 8;
-      const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-      int y = rect.y + 3;
-      for (const auto& line : renderer.wrappedText(SMALL_FONT_ID, book.title, rect.x + rect.width - 4 - x,
-                                                   (rect.height - 3) / lineHeight)) {
-        renderer.drawText(SMALL_FONT_ID, x, y, line.c_str());
-        y += lineHeight;
-      }
+      tiles.drawWrapped(SMALL_FONT_ID, Rect{x, rect.y + 3, rect.x + rect.width - 4 - x, rect.height - 3}, book.title,
+                        3);
       continue;
     }
     drawShelfCover(context, book, slot, (onCardMask & (1u << i)) != 0);

@@ -10,6 +10,7 @@
 #include <cstdio>
 
 #include "MappedInputManager.h"
+#include "components/BookType.h"
 #include "components/CompactHeader.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -27,6 +28,8 @@ constexpr int kStandaloneNoRtcMaxVerticalOffset = 32;
 constexpr int kPerBookRtcTopCardMaxExtra = 84;
 // BookStatsActivity draws page dots just above the button hints, inside the last card's bottom edge.
 constexpr int kPageIndicatorClearance = 14;
+constexpr int kCardRuleInset = 10;
+constexpr int kChartBarH = 12;
 
 struct StatsLayout {
   int headerHeight;
@@ -265,22 +268,43 @@ void drawCenteredLabel(const GfxRenderer& renderer, const int fontId, const int 
   renderer.drawText(fontId, x + (w - textWidth) / 2, y, visible.c_str(), true, style);
 }
 
+// A card as on Home: a rounded outline, with a rule under its title.
+void drawCardFrame(const GfxRenderer& renderer, const int x, const int y, const int w, const int h, const int titleH) {
+  renderer.drawRoundedRect(x, y, w, h, 1, SelectionRing::kRadius, true);
+  renderer.drawLine(x + kCardRuleInset, y + titleH, x + w - 1 - kCardRuleInset, y + titleH);
+}
+
+// The title in the book face, or in fallbackFontId when that has no letters for it.
+void drawCardTitle(const GfxRenderer& renderer, const int x, const int y, const int w, const int titleH,
+                   const int fallbackFontId, const char* title) {
+  const int bookFontId = BookType::titleFont(renderer, BOOK_10_FONT_ID, title);
+  const int fontId = bookFontId == BOOK_10_FONT_ID ? bookFontId : fallbackFontId;
+  drawCenteredLabel(renderer, fontId, x + kCardRuleInset, w - 2 * kCardRuleInset,
+                    y + (titleH - renderer.getLineHeight(fontId)) / 2, title, true);
+}
+
 void drawStatCell(const GfxRenderer& renderer, const int x, const int w, const int y, const int h, const char* value,
                   const char* label) {
-  const int valueLineH = renderer.getLineHeight(UI_12_FONT_ID);
+  constexpr int kValueLabelGap = 6;
   const int labelLineH = renderer.getLineHeight(SMALL_FONT_ID);
-  const int totalTextH = valueLineH + 4 + labelLineH;
-  const int textY = y + (h - totalTextH) / 2;
-  drawCenteredLabel(renderer, UI_12_FONT_ID, x, w, textY, value, true);
-  drawCenteredLabel(renderer, SMALL_FONT_ID, x, w, textY + valueLineH + 4, label);
+  // The largest figure the row is tall enough for, cut to the cell.
+  const int maxValueH = h - labelLineH - kValueLabelGap * 2;
+  const auto largest = maxValueH >= BookType::figureHeight(BookType::FigureSize::Large) ? BookType::FigureSize::Large
+                       : maxValueH >= BookType::figureHeight(BookType::FigureSize::Medium)
+                           ? BookType::FigureSize::Medium
+                           : BookType::FigureSize::Small;
+  const auto figure = BookType::fitFigure(renderer, value, w - 12, largest);
+  // Every cell of a row keeps the same baseline, whatever size its own figure came to.
+  const int rowFigureH = BookType::figureHeight(largest);
+  const int top = y + (h - rowFigureH - kValueLabelGap - labelLineH) / 2;
+  BookType::drawFigure(renderer, figure.text, x + (w - figure.width) / 2, top + rowFigureH, figure.size);
+  drawCenteredLabel(renderer, SMALL_FONT_ID, x, w, top + rowFigureH + kValueLabelGap, label);
 }
 
 void drawSectionCard(const GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
                      const StatsLayout& layout) {
-  renderer.drawRect(x, y, w, h);
-  renderer.drawLine(x, y + layout.sectionTitleH, x + w, y + layout.sectionTitleH);
-  drawCenteredLabel(renderer, layout.sectionTitleFontId, x, w,
-                    y + (layout.sectionTitleH - renderer.getLineHeight(layout.sectionTitleFontId)) / 2, title, true);
+  drawCardFrame(renderer, x, y, w, h, layout.sectionTitleH);
+  drawCardTitle(renderer, x, y, w, layout.sectionTitleH, layout.sectionTitleFontId, title);
 }
 
 template <size_t N>
@@ -314,11 +338,12 @@ void drawHorizontalBars(GfxRenderer& renderer, const int x, const int y, const i
   for (size_t i = 0; i < N; ++i) {
     const int rowTop = contentTop + static_cast<int>(i) * rowStride;
     const int labelY = rowTop + (rowContentH - labelLineH) / 2;
-    const int barY = rowTop + (rowContentH - layout.barH) / 2;
+    const int barH = std::min(kChartBarH, layout.barH);
+    const int barY = rowTop + (rowContentH - barH) / 2;
     renderer.drawText(layout.chartLabelFontId, x + labelLeftPadding, labelY, I18N.get(labels[i]));
     if (maxValue > 0 && values[i] > 0) {
-      const int fillW = std::max(2, static_cast<int>((static_cast<uint64_t>(barW) * values[i]) / maxValue));
-      renderer.fillRect(barX, barY, fillW, layout.barH, true);
+      const int fillW = std::max(barH, static_cast<int>((static_cast<uint64_t>(barW) * values[i]) / maxValue));
+      renderer.fillRoundedRect(barX, barY, fillW, barH, barH / 2, Color::Black);
     }
   }
 }
@@ -327,12 +352,8 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
                           const std::string& bookTitle, const BookReadingStats& stats, const float progressPercent,
                           const bool hasEstimatedTimeLeft, const uint32_t estimatedTimeLeftSeconds,
                           const StatsLayout& layout) {
-  renderer.drawRect(x, y, w, h);
-  renderer.drawLine(x, y + layout.topCardTitleH, x + w, y + layout.topCardTitleH);
-  const std::string visibleTitle =
-      renderer.truncatedText(renderer.filenameFontId(UI_10_FONT_ID), bookTitle.c_str(), w - 20, EpdFontFamily::BOLD);
-  drawCenteredLabel(renderer, renderer.filenameFontId(UI_10_FONT_ID), x, w,
-                    y + (layout.topCardTitleH - renderer.getLineHeight(UI_10_FONT_ID)) / 2, visibleTitle.c_str(), true);
+  drawCardFrame(renderer, x, y, w, h, layout.topCardTitleH);
+  drawCardTitle(renderer, x, y, w, layout.topCardTitleH, renderer.filenameFontId(UI_10_FONT_ID), bookTitle.c_str());
 
   const bool showRtcStats = shouldShowRtcBasedStats();
   const int thirdW = w / 3;
@@ -430,11 +451,9 @@ void formatDailyDuration(const uint32_t seconds, char* buf, const size_t len) {
 void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
                          const GlobalReadingStats& stats, const StatsLayout& layout,
                          const DailyReadingStats::Summary* daily = nullptr, const uint16_t* streakOverride = nullptr) {
-  renderer.drawRect(x, y, w, h);
-  renderer.drawLine(x, y + layout.topCardTitleH, x + w, y + layout.topCardTitleH);
+  drawCardFrame(renderer, x, y, w, h, layout.topCardTitleH);
   const bool showRtcStats = shouldShowRtcBasedStats();
-  drawCenteredLabel(renderer, UI_10_FONT_ID, x, w,
-                    y + (layout.topCardTitleH - renderer.getLineHeight(UI_10_FONT_ID)) / 2, title, true);
+  drawCardTitle(renderer, x, y, w, layout.topCardTitleH, UI_10_FONT_ID, title);
 
   const int thirdW = w / 3;
   const int halfW = w / 2;
@@ -506,21 +525,15 @@ void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const 
 void drawDateField(const GfxRenderer& renderer, const int x, const int y, const int w, const char* text,
                    const bool selected) {
   const int h = renderer.getLineHeight(UI_12_FONT_ID) + 10;
-  renderer.fillRectDither(x, y, w, h, selected ? Color::LightGray : Color::White);
-  renderer.drawRect(x, y, w, h, true);
-  if (selected) {
-    renderer.drawRect(x + 1, y + 1, w - 2, h - 2, true);
-  }
+  renderer.drawRoundedRect(x, y, w, h, selected ? 3 : 1, SelectionRing::kRadius, true);
   drawCenteredLabel(renderer, UI_12_FONT_ID, x, w, y + 5, text);
 }
 
 // Home's Year in reading figures, in the stats page's own card style: two rows of three.
 void drawYearFiguresCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
                          const BookOrbitHomeReadingData& year, const bool fromServer, const StatsLayout& layout) {
-  renderer.drawRect(x, y, w, h);
-  renderer.drawLine(x, y + layout.topCardTitleH, x + w, y + layout.topCardTitleH);
-  drawCenteredLabel(renderer, UI_10_FONT_ID, x, w,
-                    y + (layout.topCardTitleH - renderer.getLineHeight(UI_10_FONT_ID)) / 2, title, true);
+  drawCardFrame(renderer, x, y, w, h, layout.topCardTitleH);
+  drawCardTitle(renderer, x, y, w, layout.topCardTitleH, UI_10_FONT_ID, title);
   const int thirdW = w / 3;
   const int rowH = (h - layout.topCardTitleH) / 2;
   const int row1 = y + layout.topCardTitleH;

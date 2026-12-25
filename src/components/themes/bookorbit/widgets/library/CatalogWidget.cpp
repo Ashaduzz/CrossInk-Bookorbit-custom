@@ -7,18 +7,15 @@
 #include <cstdio>
 
 #include "LinkTile.h"
-#include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
-#include "fontIds.h"
 
 namespace {
 using Action = BookOrbitHomeStops::Action;
 using Size = BookOrbitHomeSize;
-using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kPad;
 using BookOrbitHomeLayout::kRingOutset;
 using BookOrbitHomeLayout::kTileRadius;
@@ -60,10 +57,13 @@ class CatalogWidget final : public BookOrbitHomeWidget {
 
 void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  GfxRenderer& renderer = context.renderer;
+  const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
-  if (!snapshot) return tiles.drawTileFrame(tile);
+  if (!snapshot) {
+    if (at.size() == Size::S1x1) return tiles.drawCell(tile, &icon_home_books_24, nullptr, tr(STR_HOME_CATALOG));
+    return tiles.drawNote(tiles.drawTile(tile, tr(STR_HOME_CATALOG), &icon_home_books_24), tr(STR_HOME_NOT_SYNCED));
+  }
   char collections[32];
   formatCollections(*snapshot, collections, sizeof(collections));
   const Size size = at.size();
@@ -72,25 +72,27 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
       return drawLink(context, at, tr(STR_HOME_CATALOG), icon_home_books_24, snapshot->totalBooks, tr(STR_HOME_BOOKS),
                       collections);
     }
-    tiles.drawTileFrame(tile);
-    drawLinkBody(context, tile, tr(STR_HOME_CATALOG), icon_home_books_24, snapshot->totalBooks, tr(STR_HOME_BOOKS),
-                 collections);
-    // Under the number, what else the catalog is browsed by.
-    const struct {
-      const freeink::Icon& icon;
-      const char* name;
-      int32_t value;
-    } rows[] = {{icon_home_authors_24, tr(STR_HOME_AUTHORS), snapshot->authors},
-                {icon_home_series_24, tr(STR_HOME_SERIES), snapshot->series}};
-    int y = tile.y + 82;
-    for (const auto& row : rows) {
-      drawLucideIcon(renderer, row.icon, tile.x + kPad, y);
-      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad + kIconSize + 8, y, row.name, tile.width / 2);
-      char value[12] = "-";
-      if (row.value >= 0) snprintf(value, sizeof(value), "%ld", static_cast<long>(row.value));
-      tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, y, value, true);
-      y += 40;
+    // The books over what else the catalog is browsed by.
+    const Rect body = tiles.drawTile(tile, tr(STR_HOME_CATALOG), &icon_home_books_24);
+    char books[24] = "";
+    if (snapshot->totalBooks >= 0) {
+      snprintf(books, sizeof(books), "%ld %s", static_cast<long>(snapshot->totalBooks), tr(STR_HOME_BOOKS));
     }
+    constexpr int kListHeight = 64;
+    tiles.drawFigure(Rect{body.x, body.y, body.width, body.height - kListHeight - 12}, books, collections,
+                     BookOrbitHomeTiles::FigureSize::Giant);
+    const char* names[2] = {};
+    char numbers[2][12];
+    const char* values[2] = {numbers[0], numbers[1]};
+    int count = 0;
+    const auto addRow = [&](const char* name, const int32_t value) {
+      if (value < 0) return;
+      names[count] = name;
+      snprintf(numbers[count++], sizeof(numbers[0]), "%ld", static_cast<long>(value));
+    };
+    addRow(tr(STR_HOME_AUTHORS), snapshot->authors);
+    addRow(tr(STR_HOME_SERIES), snapshot->series);
+    tiles.drawLedger(Rect{body.x, body.y + body.height - kListHeight, body.width, kListHeight}, names, values, count);
     return;
   }
 

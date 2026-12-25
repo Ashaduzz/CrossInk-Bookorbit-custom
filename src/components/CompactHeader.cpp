@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <string>
 
+#include "BookType.h"
 #include "HeaderDate.h"
 #include "UITheme.h"
 #include "fontIds.h"
@@ -62,10 +63,11 @@ void drawTitle(const GfxRenderer& renderer, const char* title, const bool showDa
   const int titleRightX = std::min(batteryStartX, dateStartX) - metrics.contentSidePadding;
   const int maxTitleWidth = std::max(1, titleRightX - titleX);
   const int baselineY = titleBaselineY(renderer, metrics, header);
-  const std::string visibleTitle = renderer.truncatedText(UI_12_FONT_ID, title, maxTitleWidth, EpdFontFamily::BOLD);
+  const int titleFontId = BookType::headerFont(renderer, title);
+  const std::string visibleTitle = renderer.truncatedText(titleFontId, title, maxTitleWidth, EpdFontFamily::BOLD);
 
-  renderer.drawText(UI_12_FONT_ID, titleX, baselineY - renderer.getFontAscenderSize(UI_12_FONT_ID),
-                    visibleTitle.c_str(), true, EpdFontFamily::BOLD);
+  renderer.drawText(titleFontId, titleX, baselineY - renderer.getFontAscenderSize(titleFontId), visibleTitle.c_str(),
+                    true, EpdFontFamily::BOLD);
   if (showDate) {
     drawHeaderDateAtBaseline(renderer, pageWidth, baselineY);
   }
