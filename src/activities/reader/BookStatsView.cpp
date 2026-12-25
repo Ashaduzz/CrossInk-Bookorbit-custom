@@ -283,6 +283,11 @@ void drawCardTitle(const GfxRenderer& renderer, const int x, const int y, const 
                     y + (titleH - renderer.getLineHeight(fontId)) / 2, title, true);
 }
 
+// "5h 17m", in whole minutes read, as Home's tiles count them.
+void formatCellDuration(const uint32_t seconds, char* buf, const size_t len) {
+  formatCompactReadingDuration(seconds / 60 * 60, buf, len);
+}
+
 void drawStatCell(const GfxRenderer& renderer, const int x, const int w, const int y, const int h, const char* value,
                   const char* label) {
   constexpr int kValueLabelGap = 6;
@@ -293,7 +298,7 @@ void drawStatCell(const GfxRenderer& renderer, const int x, const int w, const i
                        : maxValueH >= BookType::figureHeight(BookType::FigureSize::Medium)
                            ? BookType::FigureSize::Medium
                            : BookType::FigureSize::Small;
-  const auto figure = BookType::fitFigure(renderer, value, w - 12, largest);
+  const auto figure = BookType::fitFigure(renderer, value, w - 20, largest);
   // Every cell of a row keeps the same baseline, whatever size its own figure came to.
   const int rowFigureH = BookType::figureHeight(largest);
   const int top = y + (h - rowFigureH - kValueLabelGap - labelLineH) / 2;
@@ -365,7 +370,7 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   snprintf(buf, sizeof(buf), "%u", static_cast<unsigned>(stats.sessionCount));
   drawStatCell(renderer, x, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_SESSIONS_LBL));
 
-  BookReadingStats::formatDuration(stats.totalReadingSeconds, buf, sizeof(buf));
+  formatCellDuration(stats.totalReadingSeconds, buf, sizeof(buf));
   drawStatCell(renderer, x + thirdW, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_TIME_LBL));
 
   if (progressPercent >= 0.0f) {
@@ -376,7 +381,7 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
   drawStatCell(renderer, x + thirdW * 2, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_PROGRESS_LBL));
 
   const uint32_t avgSecs = stats.sessionCount > 0 ? stats.totalReadingSeconds / stats.sessionCount : 0;
-  BookReadingStats::formatDuration(avgSecs, buf, sizeof(buf));
+  formatCellDuration(avgSecs, buf, sizeof(buf));
   drawStatCell(renderer, x, thirdW, y + layout.topCardTitleH + rowH, rowH, buf, tr(STR_STATS_AVG_SESSION_LBL));
 
   uint32_t fallbackEstimateSeconds = 0;
@@ -439,13 +444,13 @@ void drawPerBookStatsCard(GfxRenderer& renderer, const int x, const int y, const
                finished ? tr(STR_STATS_FINISHED_DATE) : tr(STR_STATS_EST_FINISH_DATE));
 }
 
-// A day with no reading is a real zero, not "< 1 min".
+// A day with no reading is a real zero, not "<1m".
 void formatDailyDuration(const uint32_t seconds, char* buf, const size_t len) {
   if (seconds == 0) {
-    snprintf(buf, len, "0 min");
+    snprintf(buf, len, "0m");
     return;
   }
-  BookReadingStats::formatDuration(seconds, buf, len);
+  formatCellDuration(seconds, buf, len);
 }
 
 void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const int w, const int h, const char* title,
@@ -464,14 +469,14 @@ void drawGlobalStatsCard(GfxRenderer& renderer, const int x, const int y, const 
   snprintf(buf, sizeof(buf), "%lu", static_cast<unsigned long>(stats.totalSessions));
   drawStatCell(renderer, x, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_SESSIONS_LBL));
 
-  BookReadingStats::formatDuration(stats.totalReadingSeconds, buf, sizeof(buf));
+  formatCellDuration(stats.totalReadingSeconds, buf, sizeof(buf));
   drawStatCell(renderer, x + thirdW, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_TIME_LBL));
 
   snprintf(buf, sizeof(buf), "%.1f", pagesPerMinute(stats.totalPagesTurned, stats.totalReadingSeconds));
   drawStatCell(renderer, x + thirdW * 2, thirdW, y + layout.topCardTitleH, rowH, buf, tr(STR_STATS_PAGES_PER_MIN));
 
   const uint32_t avgSecs = stats.totalSessions > 0 ? stats.totalReadingSeconds / stats.totalSessions : 0;
-  BookReadingStats::formatDuration(avgSecs, buf, sizeof(buf));
+  formatCellDuration(avgSecs, buf, sizeof(buf));
   if (showRtcStats) {
     drawStatCell(renderer, x, thirdW, y + layout.topCardTitleH + rowH, rowH, buf, tr(STR_STATS_AVG_SESSION_LBL));
   } else {
