@@ -4,13 +4,13 @@ Little Library is a personal build of [CrossInk-Bookorbit](https://github.com/ag
 
 **Wi-Fi at Home** (Settings → System, on by default): outside a book the reader joins your saved Wi-Fi in the background and shows a Wi-Fi icon next to the battery on every screen for as long as it is connected. On Home, the Library, Browse Files, File Transfer and Settings the web page, the Calibre plugin and WebDAV then answer at http://library.local/, and screens that need Wi-Fi start straight away. It turns off in a book, in sleep, and after 10 minutes without a button press. File Transfer drops Join a Network and Calibre Wireless while it is on, shows OPDS Browser only once a server is saved, and no longer lists the Sync Server rows.
 
-**One look throughout**: titles in a book typeface, large figures with small units, dotted lines from a title to its figure, and a clean outline around whatever is selected, from Home to the Library, settings, popups and Reading Stats. Text always fits its tile, however long the title or large the number.
-
 **Set Up Wi-Fi from Phone** (top of every Wi-Fi network list, and in File Transfer): the reader shows a QR code; scan it with your phone to join the reader, pick your Wi-Fi on the page that opens, and paste or type its password there instead of on the reader. An Android Wi-Fi share QR screenshot fills in both.
 
 **Reading extras**: a **Previously…** card when you come back to a book after a few days (Settings → Reader → Recap After Time Away), a **Peek Page** you pin from the reader menu's Location tab and open with one press of the power button, and **Sleep at Chapter End** in the menu's More tab. See the [reader features guide](docs/reader-features.md#previously-recap).
 
 **Dashboard sleep screen** (Settings → Display → Sleep Screen → Dashboard): asleep inside a book it shows the last lines of the page you were on under the chapter name; asleep outside a book it lists your three latest books in rows, with their covers, chapters, time read and progress.
+
+**One look throughout**: titles in a book typeface, large figures with small units, dotted lines from a title to its figure, and a clean outline around whatever is selected, from Home to the Library, settings, popups and Reading Stats. Text always fits its tile, however long the title or large the number.
 
 **Dictionary and My Words**: put a StarDict dictionary in a `dictionaries` folder on the SD card and **Look Up Word** appears in the reader menu. Every word it finds is saved with the start of its definition, and **My Words** (from the **Words looked up** Home widget) lists them all, newest first, readable even without the dictionary on the card. See the [Dictionary guide](docs/dictionary.md#my-words).
 
