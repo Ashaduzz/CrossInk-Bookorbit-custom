@@ -285,7 +285,9 @@ def scenario_home_series_widgets() -> None:
 EVERY_TILE_SIZE = [[0, 0, 4, 2], [0, 2, 2, 2], [2, 2, 2, 1], [2, 3, 1, 1], [3, 3, 1, 1], [0, 4, 4, 1]]
 # BookOrbitHomePages::Widget: the shelf of a list from BookOrbit, which the portal offers by its source.
 SHELF_WIDGET = 14
-LONG_TITLES = ("The Extraordinarily Long and Complete Unabridged Chronicle, Volume {}", "Incomprehensibilities {}")
+# The last one breaks before its number in a half-width tile, under letters that reach below their line.
+LONG_TITLES = ("The Extraordinarily Long and Complete Unabridged Chronicle, Volume {}", "Incomprehensibilities {}",
+               "Integrating Joyfully {}")
 LONG_AUTHOR = "Bartholomew Featherstonehaugh-Cholmondeley and Others"
 
 

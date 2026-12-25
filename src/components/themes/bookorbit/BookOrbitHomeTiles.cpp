@@ -364,7 +364,10 @@ std::vector<std::string> titleLines(const GfxRenderer& renderer, const int font,
 
 void BookOrbitHomeTiles::drawBookLine(const Rect& row, const char* title, const char* value) const {
   constexpr int kMinLeader = 14;
-  constexpr int kLinePitch = 23;
+  // Under 24 a figure on the second line would touch the first line's descenders.
+  constexpr int kMinLinePitch = 24;
+  constexpr int kMaxLinePitch = 25;
+  const int linePitch = std::min(kMaxLinePitch, std::max(kMinLinePitch, row.height / 2));
   const int font = BookType::titleFont(renderer, BOOK_10_FONT_ID, title);
   const int right = row.x + row.width;
   Figure figure;
@@ -373,18 +376,18 @@ void BookOrbitHomeTiles::drawBookLine(const Rect& row, const char* title, const 
     figure = BookType::fitFigure(renderer, value, row.width / 2, FigureSize::Small);
     width -= figure.width + kMinLeader;
   }
-  const auto lines = titleLines(renderer, font, title, row.width, width, row.height >= 2 * kLinePitch);
+  const auto lines = titleLines(renderer, font, title, row.width, width, row.height >= 2 * kMinLinePitch);
   if (lines.empty()) return;
   // The figure stands on the last line, at the end of its leader.
-  const int below = static_cast<int>(lines.size() - 1) * kLinePitch;
+  const int below = static_cast<int>(lines.size() - 1) * linePitch;
   const int first = row.y + (row.height + BookType::figureHeight(FigureSize::Small) - below) / 2;
   int baseline = first;
   for (const std::string& line : lines) {
     drawLine(font, row.x, baseline - renderer.getFontAscenderSize(font), line.c_str(), true, true);
-    baseline += kLinePitch;
+    baseline += linePitch;
   }
   if (value == nullptr) return;
-  baseline -= kLinePitch;
+  baseline -= linePitch;
   drawFigureAt(figure, right - figure.width, baseline, true);
   const std::string& last = lines.back();
   const bool cut = last.size() >= 3 && (last.compare(last.size() - 3, 3, "...") == 0 ||
