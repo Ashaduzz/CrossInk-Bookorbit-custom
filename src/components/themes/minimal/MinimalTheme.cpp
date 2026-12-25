@@ -656,7 +656,10 @@ void MinimalTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCo
   const MenuGrid grid = menuGrid(renderer, buttonCount);
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int titleY = kTitleRowTop + UITheme::getTopStatusBarInset(renderer);
-  renderer.drawText(BookType::titleFont(renderer, BOOK_14_FONT_ID, tr(STR_MENU)), safe.x + kMargin, titleY - 3,
+  const int titleFontId = BookType::titleFont(renderer, BOOK_14_FONT_ID, tr(STR_MENU));
+  // A pixel under the UI font's baseline: the book face's taller capitals stay in the calibrated area.
+  const int titleBaseline = titleY + renderer.getFontAscenderSize(UI_12_FONT_ID) + 1;
+  renderer.drawText(titleFontId, safe.x + kMargin, titleBaseline - renderer.getFontAscenderSize(titleFontId),
                     tr(STR_MENU), true, EpdFontFamily::BOLD);
 
   const int pageItems = grid.pageItems();
